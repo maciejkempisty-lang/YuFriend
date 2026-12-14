@@ -33,7 +33,19 @@ func run() -> void:
 	check(app.bond_label.text == "Nierozłączni ♥2" and is_equal_approx(app.bond_bar.value, 35), "header and bar show heart progress")
 	check(app.bond_detail.text == "Do ♥3: 35% · dziś +17,5", "target and daily gain visible")
 	check(app.bond_detail.get_global_rect().end.x <= 320 and app.bond_label.get_global_rect().end.x <= 320, "header fits narrow phone")
+	# A correct string can still render as a blank gap on iOS.
+	for font in [app.bond_label.get_theme_font("font"), app.bold_font]:
+		check(font.fallbacks.any(func(f): return f.has_char(0x2665)), "bundled heart glyph works without a system font")
 	await shot("header-320")
+	var screenshot := root.get_texture().get_image()
+	for label: Label in [app.bond_label, app.bond_detail]:
+		var box := Rect2i(label.get_global_rect()).intersection(screenshot.get_used_rect())
+		var heart_pixels := 0
+		for y in range(box.position.y, box.end.y):
+			for x in range(box.position.x, box.end.x):
+				var pixel := screenshot.get_pixel(x, y)
+				if pixel.r - pixel.g > 0.18: heart_pixels += 1
+		check(heart_pixels >= 12, "visible heart in " + label.text)
 	ProgressionPanels.bond(app)
 	await process_frame
 	for child in app.get_children():

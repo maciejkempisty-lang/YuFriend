@@ -428,6 +428,9 @@ func _build_theme() -> void:
 	bold_font = FontVariation.new()
 	bold_font.base_font = regular.base_font
 	bold_font.variation_opentype = {weight_axis: 800.0}
+	var heart := GameIcons.heart_font()
+	regular.fallbacks = [heart]
+	bold_font.fallbacks = [heart]
 	app_theme.default_font = regular
 	app_theme.default_font_size = 16
 	app_theme.set_color("font_color", "Label", INK)

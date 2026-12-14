@@ -35,6 +35,30 @@ const PATHS := {
 }
 static var _cache: Dictionary = {}
 
+# Nunito lacks U+2665. Supply just the heart so existing labels and Album
+# entries keep their original text and use the same icon on every platform.
+static func heart_font() -> FontFile:
+	const HEART := 0x2665
+	const EM := 48
+	const SIZE := Vector2i(EM, 0)
+	var image := Image.new()
+	# The label tint multiplies the bitmap color.
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 24 24" fill="#ff4862">%s</svg>' % [EM, EM, PATHS.heart]
+	var font := FontFile.new()
+	if image.load_svg_from_string(svg) != OK: return font
+	font.allow_system_fallback = false
+	font.fixed_size = EM
+	font.fixed_size_scale_mode = TextServer.FIXED_SIZE_SCALE_ENABLED
+	font.set_cache_ascent(0, EM, 40)
+	font.set_cache_descent(0, EM, 8)
+	font.set_texture_image(0, SIZE, 0, image)
+	font.set_glyph_texture_idx(0, SIZE, HEART, 0)
+	font.set_glyph_uv_rect(0, SIZE, HEART, Rect2(0, 0, EM, EM))
+	font.set_glyph_size(0, SIZE, HEART, Vector2(EM, EM))
+	font.set_glyph_offset(0, SIZE, HEART, Vector2(0, -40))
+	font.set_glyph_advance(0, EM, HEART, Vector2(EM, 0))
+	return font
+
 static func texture(key: String, color: Color = Color("24483d")) -> Texture2D:
 	var cache_key := key + color.to_html()
 	if _cache.has(cache_key): return _cache[cache_key]
