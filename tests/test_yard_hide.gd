@@ -9,6 +9,7 @@ func check(ok: bool, label: String) -> void:
 func game() -> GameSession:
 	var session := GameSession.new()
 	session.pet = PetState.create(42)
+	session.storage = SaveSystem.new(preload("res://tests/helper_paths.gd").data_root().path_join("hide-round-%d/pet.json" % Time.get_ticks_usec()))
 	session.pet.skills.sit.mastery = 100
 	session.pet.yard_record = 4.5
 	session.pet.decor = ["rug"]

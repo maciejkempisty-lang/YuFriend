@@ -21,6 +21,8 @@ func _initialize() -> void:
 	game.free()
 	game = GameSession.new()
 	game.pet = PetState.create(42)
+	var path := preload("res://tests/helper_paths.gd").data_root() + "/yuf-stabilization-%s/pet.json" % Time.get_ticks_usec()
+	game.storage = SaveSystem.new(path)
 	game.pet.needs.hygiene = 40
 	game.pet.needs.energy = 15
 	check(not game.start_bath(), "exhausted dog cannot start bath")
@@ -37,8 +39,6 @@ func _initialize() -> void:
 	check(not game.finish_bath() and game.pet.needs.energy == 55, "duplicate completion cannot charge twice")
 	game.cancel_bath()
 	check(not game.start_bath(), "clean dog is directed to brushing instead of repeated baths")
-	var path := preload("res://tests/helper_paths.gd").data_root() + "/yuf-stabilization-%s/pet.json" % Time.get_ticks_usec()
-	game.storage = SaveSystem.new(path)
 	game.pet.skills.sit.mastery = 100
 	game.pet.yard_record = 4.5
 	var picture := Image.create(4, 4, false, Image.FORMAT_RGBA8)

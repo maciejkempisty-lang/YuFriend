@@ -27,13 +27,15 @@ static func start_bath(s: GameSession) -> bool:
 
 static func finish_bath(s: GameSession) -> bool:
 	if not s.in_bath or not s.bath.active or s.bath.stage != 3 or s.bath.settled or not s.writable or s.suspended: return false
-	s.bath.settled = true
+	var before := s.pet.to_dict()
 	NeedsSystem.change(s.pet, {"hygiene": 45, "energy": -5, "fullness": -2})
 	s._note("clean", false)
 	s.pet.remember("first_bath", "Pierwsza kąpiel", "Piana, woda, miękki ręcznik i radosne otrzepywanie.")
+	if not s.commit_action(before, "Nie udało się zapisać kąpieli. Spróbuj ponownie."): return false
+	s.bath.settled = true
 	s.sound_requested.emit("success")
-	s.say("Kąpiel skończona: +45 czystości, −5 energii, −2 sytości.")
-	s.flush()
+	var gain := roundi(float(s.pet.needs.hygiene) - float(before.needs.hygiene))
+	s.say("Kąpiel skończona. +%d czystości, −5 energii, −2 sytości." % gain)
 	s.changed.emit()
 	return true
 

@@ -331,6 +331,7 @@ func _test_session_interruptions() -> void:
 	var game := GameSession.new()
 	game.local_clock = func(): return 100 * 86400.0 + 12 * 3600.0
 	game.pet = PetState.create(42)
+	game.storage = SaveSystem.new(directory.path_join("movement.json"))
 	var targets: Array[Vector2] = []
 	game.destination_requested.connect(func(point: Vector2): targets.append(point))
 	game.move_to(Vector2(1200, 310))

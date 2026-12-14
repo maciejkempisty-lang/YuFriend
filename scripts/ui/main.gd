@@ -72,6 +72,9 @@ var bond_label: Label
 var bond_detail: Label
 var message_label: Label
 var footer_label: Label
+var retry_button: Button
+var bypass_trial := false
+var trial_retry: ConfirmationDialog
 var practice_label: Label
 var mastery_label: Label
 var mastery_bar: ProgressBar
@@ -215,7 +218,11 @@ func _ready() -> void:
 		checked_trial_argument = true
 		if OS.get_cmdline_user_args().has("--care-trial") and CareTrial.enter(path).is_empty():
 			initial_care_trial = "menu"
-	var trial_path := CareTrial.selected(path)
+	var marked := CareTrial.marked(path)
+	var trial_path := "" if bypass_trial else CareTrial.selected(path)
+	var invalid_trial := marked and trial_path.is_empty() and not bypass_trial
+	if invalid_trial and CareTrial.readable(path).status == "ok":
+		CareTrial.leave(path)
 	if not trial_path.is_empty():
 		session.trial_live_path = live_save_path
 		path = trial_path
@@ -236,7 +243,9 @@ func _ready() -> void:
 	session.sound_requested.connect(effects.play_effect)
 	if trial_path.is_empty(): session.away_report_ready.connect(_show_reunion)
 	room.sound_requested.connect(effects.play_effect)
-	session.start(path)
+	session.start(path, not marked and not bypass_trial)
+	if bypass_trial: session.say("Powrót jest tymczasowy. Nie można usunąć znacznika próby. Sprawdź wolne miejsce.")
+	if invalid_trial and session.writable: session.say("Nie udało się otworzyć próby. Wróciliśmy do Twojego psa. Pliki próby zachowano.")
 	if trial_path.is_empty(): reminders.start(path)
 	reminders_toggle.visible = trial_path.is_empty()
 	reminders_status.visible = trial_path.is_empty()
@@ -254,7 +263,7 @@ func _ready() -> void:
 
 func _show_care_trial() -> void:
 	if settings_dialog.visible: _hide_settings()
-	trial_switch.text = "Wróć do swojej Glorii" if not session.trial_live_path.is_empty() else "Otwórz kopię"
+	trial_switch.text = "Wróć do swojego psa" if not session.trial_live_path.is_empty() else "Otwórz kopię"
 	trial_dialog.show()
 	trial_dialog.move_to_front()
 	_fit_care_trial()
@@ -275,12 +284,24 @@ func _select_care_scenario(which: String) -> void:
 		else: session.say("Dokończ bieżącą czynność na kopii i spróbuj ponownie.")
 	else: _switch_care_save(which, false)
 
-func _switch_care_save(which: String, returning: bool) -> void:
+func _switch_care_save(which: String, returning: bool, discard_trial: bool = false) -> void:
+	if returning:
+		var original := CareTrial.readable(live_save_path)
+		if original.status != "ok" or original.pet.pet_id != session.pet.pet_id:
+			trial_dialog.hide()
+			session.say("Nie można odczytać głównego zapisu tego psa. Kopia pozostaje otwarta.")
+			return
 	session.suspend_session()
 	var error := ""
-	if not session.save_ok: error = "Nie udało się zapisać ostatniej chwili."
-	elif returning:
-		if not CareTrial.leave(live_save_path): error = "Nie udało się zamknąć próby."
+	var skip_marker := false
+	if returning and not session.save_ok and not discard_trial:
+		session.resume_session()
+		trial_retry.popup()
+		_position_dialog(trial_retry, Vector2i(336, 230))
+		return
+	if returning:
+		skip_marker = not CareTrial.leave(live_save_path)
+	elif not session.save_ok: error = "Nie udało się zapisać ostatniej chwili."
 	else: error = CareTrial.enter(live_save_path)
 	if not error.is_empty():
 		session.resume_session()
@@ -290,6 +311,7 @@ func _switch_care_save(which: String, returning: bool) -> void:
 	var next: GameUI = load("res://scenes/Main.tscn").instantiate()
 	next.save_path_override = save_path_override
 	next.initial_care_trial = which
+	next.bypass_trial = skip_marker
 	if get_tree().change_scene_to_node(next) != OK:
 		next.free()
 		if returning: CareTrial.enter(live_save_path)
@@ -618,6 +640,11 @@ func _build_ui() -> void:
 	footer_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer_label.hide()
 	add_child(footer_label)
+	retry_button = _button("Ponów", func():
+		if session.flush(true): session.say("Postęp zapisany.")
+		else: session.say("Zapis nadal się nie udał. Sprawdź wolne miejsce."))
+	retry_button.hide()
+	add_child(retry_button)
 	_build_companion_card()
 	_build_dialogs()
 
@@ -993,6 +1020,17 @@ func _build_dialogs() -> void:
 	settings_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_scroll.add_child(settings_box)
 	settings_box.add_child(_button("Próba opieki na kopii", _show_care_trial))
+	trial_retry = ConfirmationDialog.new()
+	trial_retry.title = "Nie udało się zapisać próby"
+	trial_retry.dialog_text = "Ostatnie zmiany w próbie mogą przepaść. Główny zapis jest bezpieczny."
+	trial_retry.ok_button_text = "Ponów"
+	trial_retry.cancel_button_text = "Zostań"
+	trial_retry.add_button("Wróć bez zapisu próby", true, "leave")
+	trial_retry.confirmed.connect(_switch_care_save.bind("", true))
+	trial_retry.custom_action.connect(func(_action):
+		trial_retry.hide()
+		_switch_care_save("", true, true))
+	add_child(trial_retry)
 	trial_dialog = PanelContainer.new()
 	trial_dialog.add_theme_stylebox_override("panel", _style(CREAM, 18, 18))
 	trial_dialog.z_index = 101
@@ -1278,7 +1316,8 @@ func _fit_room() -> void:
 		room.training_area = stage.intersection(safe_rect).grow(-12)
 	room.overlay_left = header_x
 	room.overlay_right = minf(scene_width - 12, safe_rect.end.x - 12)
-	_place(footer_label, Rect2(panel_x + 8, nav_y - 44, panel_width - 16, 42))
+	_place(footer_label, Rect2(panel_x + 8, nav_y - 44, panel_width - (96 if retry_button.visible else 16), 42))
+	_place(retry_button, Rect2(panel_x + panel_width - 86, nav_y - 46, 80, 44))
 	room.update_placement()
 	_position_feedback()
 	_position_companion()
@@ -1847,10 +1886,11 @@ func _refresh() -> void:
 	training_hint.add_theme_color_override("font_color", Color("8a5f24") if rewarding else INK)
 	training_footer.text = "Skupienie %d%%" % roundi(100 - pet.fatigue)
 	var had_warning := footer_label.visible
+	retry_button.visible = session.writable and not session.save_ok
 	footer_label.visible = not session.writable or not session.save_ok
 	if had_warning != footer_label.visible: _fit_room()
 	if not session.writable: footer_label.text = "Nie udało się odczytać postępu. Zapis zachowano."
-	elif not session.save_ok: footer_label.text = "Postęp czeka na zapis. Sprawdź wolne miejsce."
+	elif not session.save_ok: footer_label.text = "Błąd zapisu. Sprawdź wolne miejsce."
 	var today_parent: Node = album_actions if selected_tab == "journal" else today_home
 	if today_button.get_parent() != today_parent:
 		today_button.reparent(today_parent)

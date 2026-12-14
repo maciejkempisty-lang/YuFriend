@@ -129,9 +129,12 @@ func _apply_care_effects(action: String, changes: Dictionary, by_player: bool = 
 			if float(before[need]) < 60 and gains.has(need): wellbeing.shared_time(action, 3.0)
 	care_completed.emit(action, gains)
 
-func start(save_path: String = "user://pet.json") -> void:
+func start(save_path: String = "user://pet.json", allow_new: bool = true) -> void:
 	storage = SaveSystem.new(save_path)
 	var loaded := storage.load_pet()
+	if not allow_new and loaded.status == "new":
+		loaded.status = "invalid"
+		loaded.writable = false
 	newly_created = loaded.status == "new"
 	pet = loaded.pet
 	# Seed only a new mobile playtest pet; existing saves keep their name.
@@ -160,8 +163,6 @@ func start(save_path: String = "user://pet.json") -> void:
 	elif not news.is_empty():
 		last_message = news
 	active = true
-	if pet.resting and not DailyRhythm.should_sleep(pet, _local_now()) and float(pet.needs.energy) >= NeedsSystem.WAKE_ENERGY:
-		pet.resting = false
 	if pet.resting:
 		activity = "sleep"
 		place_requested.emit("rest")
@@ -202,6 +203,9 @@ func _process(delta: float) -> void:
 		_settle_touch_game()
 	wake_report_left = maxf(0, wake_report_left - delta)
 	if scheduled_sleep: NeedsSystem.advance_sleep(pet, delta)
+	elif pet.resting and pet.rhythm.has("manual_left"):
+		NeedsSystem.advance_manual_nap(pet, delta)
+		if not pet.resting: _wake(false)
 	else: NeedsSystem.advance(pet, delta)
 	wellbeing.observe(pet, emotional_awake and not is_sleeping())
 	if is_sleeping():
@@ -510,6 +514,7 @@ func arrive_at(token: int) -> void:
 			night_sleep = DailyRhythm.phase(pet, _local_now()) == "night"
 			DailyRhythm.note_nap(pet, _local_now())
 			pet.resting = true
+			if not scheduled_sleep: NeedsSystem.begin_manual_nap(pet)
 			_sleep_elapsed = 0
 			activity = "sleep"
 			activity_left = 0
@@ -545,7 +550,7 @@ func arrive_at(token: int) -> void:
 	if by_player and action in ["feed", "rest", "play", "toys"]: _note("play" if action == "toys" else action)
 	if action in ["window", "door"]: _observe(action)
 	elif not by_player and action in ["rest", "toys"]: _observe("play" if action == "toys" else action)
-	flush()
+	flush(true)
 	changed.emit()
 
 func _wake(by_player: bool = true) -> void:
@@ -563,6 +568,7 @@ func _wake(by_player: bool = true) -> void:
 	if _woken_at_night: groggy_left = 180.0
 	_brain_left = 12.0
 	pet.resting = false
+	pet.rhythm.erase("manual_left")
 	_sleep_elapsed = 0
 	activity = "idle"
 	activity_left = 0
@@ -599,7 +605,7 @@ func _pet() -> bool:
 		cooldowns.pet = CARE_COOLDOWNS.pet
 		pet.remember("pet", "Coraz bliżej", "Pierwsze głaskanie i odrobina zaufania.")
 		_note("pet")
-		flush()
+		flush(true)
 	attention_requested.emit(true)
 	clip_requested.emit("petted_stand")
 	sound_requested.emit("pet")
@@ -663,7 +669,7 @@ func act(action: String, by_player: bool = true) -> bool:
 	say("Kilka ruchów szczotką i sierść znów jest miękka.")
 	pet.remember("clean", "Mały rytuał pielęgnacji", "Spokojne czesanie i chwila bliskości.")
 	if by_player: _note(action)
-	flush()
+	flush(true)
 	changed.emit()
 	return true
 
@@ -787,6 +793,7 @@ func begin_training(key: String, guided: bool, marker: bool = false, gentle: boo
 		say("Poczekaj, aż piesek skończy tę czynność.")
 		return false
 	var tired := pet.fatigue >= 50
+	var before := pet.to_dict()
 	var result := training.begin(pet, key, guided, -1, marker, gentle)
 	if not result.ok:
 		say(result.message)
@@ -796,13 +803,16 @@ func begin_training(key: String, guided: bool, marker: bool = false, gentle: boo
 	activity_left = 0
 	record_training_start(guided, tired)
 	activity = "idle"
+	if not commit_action(before, "Nie udało się zapisać początku ćwiczenia. Spróbuj ponownie."):
+		training.cancel()
+		changed.emit()
+		return false
 	performance_done = false
 	pose = "sit" if key in ["sit", "paw", "stay"] and training.will_succeed else "stand"
 	var clip: String = {"come": "walk", "sit": "sit_down", "paw": "give_paw", "lie": "lie_down", "bow": "play_bow", "bark": "bark_stand", "stay": "sit_down", "spin": "spin", "roll": "roll"}[key] if training.will_succeed else "head_tilt_stand"
 	attention_requested.emit(true)
 	if not training.marker_mode: performance_requested.emit(clip, training.trial_id)
 	say(result.message)
-	flush()
 	changed.emit()
 	return true
 
@@ -828,12 +838,7 @@ func give_reward(kind: String) -> bool:
 	SharedActivities.record(pet, "training")
 	var adventure_completed := DailyAdventure.record(pet, "trick", _local_now())
 	_note("reward_" + kind)
-	if not flush():
-		pet = PetState.from_dict(before)
-		wellbeing.begin(pet, 0, false)
-		say("Nie udało się zapisać ćwiczenia. Postęp pozostaje bez zmian.")
-		changed.emit()
-		return false
+	if not commit_action(before, "Nie udało się zapisać ćwiczenia. Postęp pozostaje bez zmian."): return false
 	if adventure_completed: result.message += " Przygoda ukończona! Pamiątka w Albumie."
 	sound_requested.emit("success")
 	if kind == "treat": sound_requested.emit("treat")
@@ -852,11 +857,21 @@ func rename_pet(value: String) -> bool:
 	var clean := value.strip_edges().replace("\n", " ").replace("\t", " ")
 	if not writable or clean.is_empty(): return false
 	pet.pet_name = clean.left(24)
-	flush()
+	var saved := flush(true)
 	changed.emit()
-	return true
+	return saved
 
-func flush() -> bool:
+# Rewards and attempts must commit once or roll back the entire action.
+func commit_action(before: Dictionary, failure: String) -> bool:
+	if flush(): return true
+	pet = PetState.from_dict(before)
+	wellbeing.begin(pet, 0, false)
+	say(failure)
+	changed.emit()
+	return false
+
+# Ordinary care is retryable. Keep its emotions and time with its needs.
+func flush(keep_pending: bool = false) -> bool:
 	if pet == null or storage == null: return false
 	# A late focus-out/close after pause must not move either absence watermark.
 	if suspended: return save_ok
@@ -866,10 +881,11 @@ func flush() -> bool:
 		return false
 	var emotion_before := pet.emotion.duplicate(true)
 	var seen_before := pet.last_seen_at
+	if not pet.resting: pet.rhythm.erase("manual_left")
 	wellbeing.save_into(pet, _local_now())
 	pet.last_seen_at = maxf(pet.last_seen_at, Time.get_unix_time_from_system())
 	save_ok = storage.save_pet(pet)
-	if not save_ok:
+	if not save_ok and not keep_pending:
 		pet.emotion = emotion_before
 		pet.last_seen_at = seen_before
 		wellbeing.begin(pet, 0, false)
@@ -891,7 +907,7 @@ func suspend_session() -> void:
 	_cancel_motion()
 	activity_left = 0
 	activity = "sleep" if is_sleeping() else "idle"
-	flush()
+	flush(true)
 	suspended = true
 
 func resume_session() -> void:
@@ -1193,11 +1209,7 @@ func _settle_touch_game() -> void:
 	fetch.reset()
 	if fetch_round: outdoor_commands.offer_recall(fetch_origin)
 	if kind == "ball": play.reset()
-	var saved := flush()
-	if not saved:
-		pet = PetState.from_dict(before)
-		wellbeing.begin(pet, 0, false)
-		say("Nie udało się zapisać rundy. Postęp pozostał bez zmian.")
+	var saved := commit_action(before, "Nie udało się zapisać rundy. Postęp pozostał bez zmian.")
 	if kind in SkillPlaySystem.EXTRA and saved:
 		if SkillRecords.write(storage.path, play):
 			play.best_record = SkillRecords.read(storage.path, play.record_key())
@@ -1271,6 +1283,14 @@ func _sync_rhythm_on_return(away: float = 0.0) -> void:
 	if DailyRhythm.should_sleep(pet, _local_now()):
 		_enter_sleep("night" if DailyRhythm.phase(pet, _local_now()) == "night" else "nap", false)
 		place_requested.emit("rest")
+	elif pet.resting and pet.rhythm.has("manual_left"):
+		scheduled_sleep = false
+		night_sleep = false
+		automatic_nap = false
+		activity = "sleep"
+		pose = "sleep"
+		place_requested.emit("rest")
+		clip_requested.emit("sleep")
 	else:
 		scheduled_sleep = false
 		night_sleep = false
@@ -1295,7 +1315,10 @@ func _tick_rhythm(delta: float) -> void:
 	if scheduled_sleep:
 		if not due: _wake(false)
 		return
-	if is_sleeping(): return
+	if is_sleeping():
+		if due and pet.rhythm.has("manual_left"):
+			_enter_sleep("night" if DailyRhythm.phase(pet, _local_now()) == "night" else "nap", false)
+		return
 	# A started action finishes; an open training tab or repeated strokes do not
 	# postpone the whole day's sleep. Manual wake grants one bounded visit.
 	if not due:
@@ -1383,6 +1406,7 @@ func _enter_sleep(kind: String, observe: bool = true) -> void:
 	activity = "sleep"
 	activity_left = 0
 	pose = "sleep"
+	pet.rhythm.erase("manual_left")
 	if automatic_nap: DailyRhythm.note_nap(pet, _local_now())
 	clip_requested.emit("sleep")
 	say(DailyRhythm.sleep_label(pet, _local_now()))

@@ -289,9 +289,11 @@ func _test_life_ui() -> void:
 	game.pet.yard_routines.outday = previous_outday
 	game.suspend_session()
 	game.pet.last_seen_at = Time.get_unix_time_from_system() - 3600
+	game.pet.emotion.at = game.pet.last_seen_at
+	game.pet.emotion.pause_until = game.pet.last_seen_at
 	game.pet.life.away_report = {}
 	game.resume_session()
-	check(app.reunion_dialog.visible and app.reunion_text.text.contains("Gloria") and app.reunion_text.text.contains("Albumie"), "return presents the dog-specific story")
+	check(app.reunion_dialog.visible and app.reunion_text.text.begins_with(game.reunion_greeting(3600).text) and app.reunion_text.text.contains("Albumie"), "return presents the dog-specific story")
 	await capture("23-life-reunion.png")
 	check(app.reunion_dialog.size.y <= root.size.y - 40, "return story fits the phone viewport")
 	app.reunion_dialog.hide()

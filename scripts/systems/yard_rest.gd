@@ -51,6 +51,7 @@ func arrived(s: GameSession) -> void:
 	if phase == "walk_bed":
 		var before := s.pet.to_dict()
 		s.pet.resting = s.pet.needs.energy < NeedsSystem.WAKE_ENERGY
+		if s.pet.resting: NeedsSystem.begin_manual_nap(s.pet)
 		if not s.flush():
 			s.pet = PetState.from_dict(before)
 			finish(s, "Nie udało się zapisać odpoczynku.")

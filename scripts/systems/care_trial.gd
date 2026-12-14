@@ -7,12 +7,27 @@ static func _root(live_path: String) -> String:
 static func copy_path(live_path: String, pet_id: String) -> String:
 	return _root(live_path).path_join(pet_id.sha256_text()).path_join("pet.json")
 
+static func marked(live_path: String) -> bool:
+	return FileAccess.file_exists(_root(live_path).path_join("active"))
+
+# Reading a marker must never create a new puppy or alter either save.
+static func readable(path: String) -> Dictionary:
+	var source := SaveSystem.new(path)
+	var result := source._read(path)
+	if result.status in ["missing", "invalid"]: result = source._read(path + ".bak")
+	return result
+
 static func selected(live_path: String) -> String:
 	var marker := _root(live_path).path_join("active")
 	if not FileAccess.file_exists(marker): return ""
 	var key := FileAccess.get_file_as_string(marker).strip_edges()
 	if key.length() != 64 or not key.is_valid_hex_number(false): return ""
-	return _root(live_path).path_join(key).path_join("pet.json")
+	var path := _root(live_path).path_join(key).path_join("pet.json")
+	var copy := readable(path)
+	if copy.status != "ok" or copy.pet.pet_id.sha256_text() != key: return ""
+	var original := readable(live_path)
+	if original.status == "ok" and original.pet.pet_id != copy.pet.pet_id: return ""
+	return path
 
 static func enter(live_path: String) -> String:
 	var source := SaveSystem.new(live_path)
@@ -40,7 +55,7 @@ static func enter(live_path: String) -> String:
 			return "Nie udało się zweryfikować kopii."
 		if DirAccess.rename_absolute(target + ".new", target) != OK: return "Nie udało się zachować kopii."
 	var copy := SaveSystem.new(destination).load_pet()
-	if not copy.writable or copy.pet.pet_id != pet.pet_id: return "Nie udało się odczytać kopii Glorii."
+	if not copy.writable or copy.pet.pet_id != pet.pet_id: return "Nie udało się odczytać kopii zapisu."
 	var marker := ProjectSettings.globalize_path(_root(live_path).path_join("active"))
 	var out := FileAccess.open(marker + ".new", FileAccess.WRITE)
 	if out == null: return "Nie udało się otworzyć próby."

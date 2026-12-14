@@ -43,7 +43,10 @@ static func show_plan(app: GameUI) -> void:
 	app._update_attention()
 
 static func open_activity(app: GameUI, task: String) -> void:
-	if task == "album":
+	if task == "wake":
+		app._select_tab("care")
+		if app.session.is_sleeping(): app.session.act("rest")
+	elif task == "album":
 		app._select_tab("journal")
 	elif task == "trick":
 		app._select_tab("training")

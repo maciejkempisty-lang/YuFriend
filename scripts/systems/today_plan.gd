@@ -4,7 +4,13 @@ extends RefCounted
 # A read-only view over existing progress, never another daily checklist or save.
 static func suggestions(pet: PetState, local_seconds: float) -> Array[Dictionary]:
 	var condition := CareEpisode.kind(pet)
-	if DailyRhythm.phase(pet, local_seconds) == "night" or (pet.resting and not condition.is_empty()):
+	if pet.resting:
+		var label := DailyRhythm.sleep_label(pet, local_seconds) if DailyRhythm.should_sleep(pet, local_seconds) else "Krótka drzemka. Możesz dać mi jeszcze chwilę."
+		return [
+			{"id": "wake", "title": "Czas na sen", "detail": label, "button": "Obudź"},
+			{"id": "album", "title": "Wasze wspomnienia", "detail": "Zajrzyj do Albumu w czasie drzemki.", "button": "Otwórz Album"},
+		]
+	if DailyRhythm.phase(pet, local_seconds) == "night":
 		return [
 			{"id": "rest", "title": "Spokojny wieczór", "detail": "Pora odpocząć. Wspólne zabawy mogą poczekać.", "button": "Czas odpocząć"},
 			{"id": "album", "title": "Wasze wspomnienia", "detail": "Możesz zajrzeć do Albumu, gdy piesek śpi.", "button": "Otwórz Album"},

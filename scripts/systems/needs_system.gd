@@ -52,10 +52,24 @@ static func advance_sleep(pet: PetState, seconds: float) -> void:
 		pet.needs[key] = clampf(float(pet.needs[key]) - rate * seconds / 3600.0, 15.0, 100.0)
 	pet.fatigue = maxf(0, pet.fatigue - seconds * 0.35)
 
+static func begin_manual_nap(pet: PetState) -> void:
+	var net_rate := 0.8 - float(LOSS_PER_HOUR.energy) / 3600.0
+	pet.rhythm.manual_left = maxf(6, (WAKE_ENERGY - float(pet.needs.energy)) / net_rate)
+
+static func advance_manual_nap(pet: PetState, seconds: float) -> void:
+	var rest := minf(seconds, float(pet.rhythm.manual_left))
+	_advance_chunk(pet, rest, false)
+	pet.rhythm.manual_left = maxf(0, float(pet.rhythm.manual_left) - rest)
+	if pet.rhythm.manual_left <= 0.000001:
+		pet.rhythm.erase("manual_left")
+		pet.resting = false
+		_advance_chunk(pet, seconds - rest, true)
+
 static func catch_up_rhythm(pet: PetState, now: float, local_now: float) -> float:
 	var elapsed := clampf(now - pet.last_seen_at, 0, MAX_OFFLINE_SECONDS)
 	var cursor := local_now - maxf(0, now - pet.last_seen_at)
 	var remaining := elapsed
+	if not pet.resting: pet.rhythm.erase("manual_left")
 	# Hour boundaries include every sleep/wake transition, even with a half-hour offset.
 	while remaining > 0.000001:
 		var offset := float(pet.rhythm.offset_minutes) * 60
@@ -63,12 +77,19 @@ static func catch_up_rhythm(pet: PetState, now: float, local_now: float) -> floa
 		if float(pet.rhythm.awake_until) > cursor:
 			boundary = minf(boundary, float(pet.rhythm.awake_until))
 		var step := minf(remaining, maxf(0.000001, boundary - cursor))
-		pet.resting = DailyRhythm.should_sleep(pet, cursor)
-		if pet.resting: advance_sleep(pet, step)
-		else: _advance_chunk(pet, step, true)
+		if DailyRhythm.should_sleep(pet, cursor):
+			pet.rhythm.erase("manual_left")
+			pet.resting = true
+			advance_sleep(pet, step)
+		elif pet.rhythm.has("manual_left"):
+			advance_manual_nap(pet, step)
+		else:
+			pet.resting = false
+			_advance_chunk(pet, step, true)
 		cursor += step
 		remaining -= step
 	# Needs freeze after eight hours; the displayed rhythm still follows today's clock.
-	pet.resting = DailyRhythm.should_sleep(pet, local_now)
+	if DailyRhythm.should_sleep(pet, local_now): pet.rhythm.erase("manual_left")
+	pet.resting = DailyRhythm.should_sleep(pet, local_now) or pet.rhythm.has("manual_left")
 	pet.last_seen_at = maxf(pet.last_seen_at, now)
 	return elapsed

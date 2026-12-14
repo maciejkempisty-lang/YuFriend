@@ -120,7 +120,7 @@ static func choose_hide_bush(s: GameSession, spot: int) -> bool:
 	if event.is_empty(): return false
 	s.player_activity()
 	s._handle_hide_event(event)
-	return true
+	return event != "found" or s.save_ok
 
 
 static func _tick_hide(s: GameSession, delta: float) -> void:
@@ -150,6 +150,7 @@ static func _handle_hide_event(s: GameSession, event: String) -> void:
 
 static func _finish_hide(s: GameSession) -> void:
 	if s.hide_game.phase != "found" or not s.writable or s.suspended: return
+	var before := s.pet.to_dict()
 	var mode := s.hide_game.kind
 	var spot := s.hide_game.hiding_spot
 	s.hide_game.reset() # Consume the result before emitting any signals or granting rewards.
@@ -163,14 +164,15 @@ static func _finish_hide(s: GameSession) -> void:
 		s._apply_care_effects("play", {"play": 12, "contact": 6, "energy": -2})
 		BondLevels.add(s.pet, 0.5, s._local_now())
 		s._note("play")
-	s.yard_rest.note_play()
 	s.pet.remember("yard_hide_" + mode, "Smakołyk w krzakach" if mode == "treat" else "Ogon zdradził kryjówkę", "Pierwsza ukończona runda chowanego na podwórku.", now)
+	s.activity = "idle"
+	if not s.commit_action(before, "Nie udało się zapisać chowanego. Postęp pozostał bez zmian."): return
+	s.yard_rest.note_play()
 	s.activity = "happy"
 	s.activity_left = 1.4
 	s.clip_requested.emit("tail_wag_stand")
 	s.sound_requested.emit("success")
 	s.say(("Smakołyk znaleziony!" if mode == "treat" else "Jest piesek! Ogon go zdradził!") + (" +0,5 więzi." if rewarded else " Brawo! Nagrody odpoczywają 30 s."))
-	s.flush()
 	s.changed.emit()
 
 

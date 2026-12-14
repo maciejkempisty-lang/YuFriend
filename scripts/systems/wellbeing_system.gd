@@ -94,7 +94,7 @@ func save_into(pet: PetState, local_now: float = -1.0) -> void:
 	if local_now < 0: local_now = PersonalitySystem.local_now()
 	var pause_until := now
 	if pet.resting and not DailyRhythm.should_sleep(pet, local_now):
-		pause_until += maxf(0, (NeedsSystem.WAKE_ENERGY - float(pet.needs.energy)) / 0.8)
+		pause_until += float(pet.rhythm.get("manual_left", maxf(0, (NeedsSystem.WAKE_ENERGY - float(pet.needs.energy)) / 0.8)))
 	pet.emotion = {"zone": float(Time.get_time_zone_from_system().bias) * 60, "offset": pet.rhythm.offset_minutes, "awake_until": pet.rhythm.awake_until, "pause_until": pause_until, "parts": parts.duplicate(true), "joy": joy, "lonely": lonely_seconds, "awake": awake_seconds, "at": saved_at}
 
 	if settling_left > 0: pet.emotion.settling_left = settling_left

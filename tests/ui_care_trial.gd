@@ -146,7 +146,7 @@ func _run() -> void:
 	check(original == FileAccess.get_sha256(live), "all three scenarios left the live save byte-identical")
 	app.today_button.pressed.emit()
 	await frames()
-	tap(button(app.trial_dialog, "Wróć do swojej Glorii"))
+	tap(button(app.trial_dialog, "Wróć do swojego psa"))
 	await frames()
 	app = current_scene
 	check(app.session.storage.path == live and app.session.pet.pet_id == dog.pet_id and app.today_button.text == "Dziś" and app.session.pet.care_episode.is_empty(), "return to original dog")

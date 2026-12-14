@@ -20,6 +20,7 @@ static func valid(value: Variant) -> bool:
 		if value[key] < -1 or value[key] != floor(value[key]): return false
 	for key in ["awake_until", "wake_notice_at"]:
 		if not PetState.valid_number(value.get(key)) or value[key] < 0: return false
+	if value.has("manual_left") and (not PetState.valid_number(value.manual_left) or value.manual_left < 0 or value.manual_left > 110): return false
 	return value.nap_at >= 0
 
 static func adapt(pet: PetState, local_seconds: float) -> bool:

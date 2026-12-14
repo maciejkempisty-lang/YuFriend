@@ -118,11 +118,12 @@ struct PetSnapshot: Codable, Equatable {
     var yardMess: Bool? = nil
     var rhythmOffset: Int? = nil
     var awakeUntil: Double? = nil
+    var manualLeft: Double? = nil
     var emotion: PetEmotion? = nil
     var careEpisode: PetCareEpisode? = nil
 
     var isValid: Bool {
-        (careEpisode?.isValid ?? true) && (emotion == nil || emotion!.isValid) && version == 1 && (rhythmOffset == nil || (-30...180).contains(rhythmOffset!)) &&
+        (manualLeft.map { (0...110).contains($0) } ?? true) && (careEpisode?.isValid ?? true) && (emotion == nil || emotion!.isValid) && version == 1 && (rhythmOffset == nil || (-30...180).contains(rhythmOffset!)) &&
         (awakeUntil == nil || (awakeUntil!.isFinite && awakeUntil! >= 0)) && (outingDay == nil || outingDay! >= -1) && !petID.isEmpty && petID.count <= 200 &&
         !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && name.count <= 100 &&
         savedAt.isFinite && savedAt >= 0 && sociability.isFinite && (0...1).contains(sociability) &&
@@ -138,6 +139,10 @@ struct PetSnapshot: Codable, Equatable {
 
     func widgetTimelineDates(from now: Date) -> [Date] {
         var dates = (0...32).map { now.addingTimeInterval(Double($0) * 900) }
+        if resting, let manualLeft {
+            let wake = Date(timeIntervalSince1970: savedAt + manualLeft)
+            if wake > now && !dates.contains(wake) { dates.append(wake); dates.sort() }
+        }
         if let care = careEpisode?.active(at: now), care.until > now.timeIntervalSince1970 {
             let end = Date(timeIntervalSince1970: care.until)
             if end < now.addingTimeInterval(Self.maxOffline), !dates.contains(end) {
@@ -162,7 +167,7 @@ struct PetSnapshot: Codable, Equatable {
                 struct Traits: Decodable { let sociability: Double }
                 struct Life: Decodable { let mood: String }
                 struct Yard: Decodable { let outday: Int; let mess: Bool? }
-                struct Rhythm: Decodable { let offset_minutes: Int; let awake_until: Double? }
+                struct Rhythm: Decodable { let offset_minutes: Int; let awake_until: Double?; let manual_left: Double? }
                 let emotion: PetEmotion?
                 let care_episode: PetCareEpisode?
                 let rhythm: Rhythm?
@@ -186,6 +191,7 @@ struct PetSnapshot: Codable, Equatable {
                           outingDay: pet.yard_routines?.outday, yardMess: pet.yard_routines?.mess,
                           rhythmOffset: save.schema_version >= 17 ? pet.rhythm?.offset_minutes : nil,
                           awakeUntil: save.schema_version >= 17 ? pet.rhythm?.awake_until : nil,
+                          manualLeft: pet.rhythm?.manual_left,
                           emotion: pet.emotion?.isEmpty == true ? nil : pet.emotion, careEpisode: pet.care_episode)
         return result.isValid ? result : nil
     }
@@ -232,23 +238,28 @@ struct PetSnapshot: Codable, Equatable {
         var cursor = min(now, savedAt) + zone
         var remaining = min(Self.maxOffline, max(0, now - savedAt))
         var values = needs
+        var nap = resting ? manualLeft ?? 0 : 0
         let offset = Double(rhythmOffset ?? 0) * 60
         while remaining > 0.000001 {
             var boundary = (floor((cursor - offset) / 3600) + 1) * 3600 + offset
             if let awakeUntil, awakeUntil > cursor { boundary = min(boundary, awakeUntil) }
-            let step = min(remaining, max(0.000001, boundary - cursor))
             let asleep = sleeping(atLocal: cursor)
+            if asleep { nap = 0 }
+            if nap > 0.000001 { boundary = min(boundary, cursor + nap) }
+            let step = min(remaining, max(0.000001, boundary - cursor))
             for need in PetNeed.allCases {
                 var rate = need.hourlyLoss
                 if asleep { rate = need == .energy ? -13 : rate * 0.35 }
+                else if nap > 0.000001 && need == .energy { rate -= 0.8 * 3600 }
                 if need == .contact { rate *= 0.7 + sociability * 0.6 }
                 values[need.rawValue] = min(100, max(15, values[need.rawValue, default: 0] - rate * step / 3600))
             }
+            nap = max(0, nap - step)
             cursor += step
             remaining -= step
         }
         let hour = (Int(floor((now + zone - offset) / 3600)) % 24 + 24) % 24
-        return PetStatus(snapshot: self, needs: values, resting: sleeping(atLocal: now + zone),
+        return PetStatus(snapshot: self, needs: values, resting: sleeping(atLocal: now + zone) || nap > 0.000001,
                          stale: now - savedAt >= Self.maxOffline, emotionLabel: emotionalLabel(at: date, calendar: calendar),
                          quietHours: !(6..<19).contains(hour), care: projectedCare(at: date, calendar: calendar))
     }

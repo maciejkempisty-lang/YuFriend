@@ -79,6 +79,17 @@ func _initialize() -> void:
 				NeedsSystem.catch_up_rhythm(pet, start + elapsed, start + elapsed)
 				emotion.catch_up(pet, start + elapsed, start + elapsed)
 				fixtures.append({"save": save, "at": start + elapsed, "needs": pet.needs.duplicate(), "resting": pet.resting, "utc": true, "emotion": emotion.label()})
+	for minute in [10, 59]:
+		for energy in [30.0, 84.0]:
+			for elapsed in [-30, 0, 1, 6, 30, 60, 70, 600]:
+				var start: float = 100 * 86400.0 + 12 * 3600 + minute * 60
+				var pet := PetState.create(59, start)
+				pet.needs.energy = energy
+				pet.resting = true
+				NeedsSystem.begin_manual_nap(pet)
+				var save := {"schema_version": SaveSystem.VERSION, "pet": pet.to_dict()}
+				NeedsSystem.catch_up_rhythm(pet, start + elapsed, start + elapsed)
+				fixtures.append({"save": save, "at": start + elapsed, "needs": pet.needs.duplicate(), "resting": pet.resting, "utc": true})
 	var output := FileAccess.open(args[0], FileAccess.WRITE)
 	if output == null:
 		quit(1)

@@ -47,7 +47,9 @@ func _run() -> void:
 	await capture("30-invitation.png")
 	check(app.companion_card.visible and app.companion_title.text.contains("Gloria") and app.companion_action.text.contains("piłkę"), "invitation presents a named dog and an actionable response")
 	check(app.companion_card.size.y < 180 and app.companion_card.get_rect().end.y < app.care_buttons.play.get_global_rect().position.y, "invitation stays compact and leaves the room and care controls visible")
-	step(1.2)
+	for tick in 160:
+		if app.room.carrying_ball and app.room.ball_art.ball_held: break
+		step(0.02)
 	check(app.room.carrying_ball and app.room.ball_art.ball_held, "the dog brings the real ball back in its mouth")
 	await capture("30-ball-return.png")
 	step(5)
