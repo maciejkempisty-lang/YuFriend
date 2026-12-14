@@ -6,7 +6,13 @@
 
 Przed pracami i bezpośrednio przed instalacją skopiowano Documents. Po instalacji porównano sumy SHA-256 wszystkich 47 plików, w tym dwóch zapisów, kopii, znacznika aktywnej próby, zdjęć, rekordów i ustawień. Wszystkie były identyczne. Główna gra i próba opieki pozostają rozdzielone. Widżet i przypomnienia korzystają z zapisu głównego. Kopie i logi znajdują się lokalnie poza historią Git.
 
-iOS odmówił pierwszego uruchomienia z powodu blokady ekranu. Sprawdzono uruchomienie sceny na kopii danych w Godocie na Macu z pakietu PCK podpisanej aplikacji. Pierwsze otwarcie na telefonie po odblokowaniu pozostaje do potwierdzenia. [Pakiety i zakres kontroli](wdrozenie-59-61.md).
+Po odblokowaniu telefonu o 19:42 uruchomiono build 61. Zrzut z fizycznego urządzenia potwierdził powrót do pokoju w aktywnej próbie, planowy sen do 21:00 i brak okna wymuszającego wybór scenariusza. Po ponad minucie działał ten sam proces. Pierwszy automatyczny zapis nastąpił po około 25 sekundach.
+
+Dwie kolejne kopie Documents po uruchomieniu zawierały wszystkie 47 plików. Plik główny i jego kopia pozostały identyczne bajt po bajcie. W aktywnej próbie zachowały się tożsamość psa, więź, dziewięć komend i ich forma, wszystkie trwałe osiągnięcia i wspomnienia, pliki zdjęć, ogródek, rekordy i ustawienia. Gra rozliczyła nieobecność. Nowa relacja z powrotu zastąpiła najstarszy z dziesięciu bieżących wpisów w Albumie. Włączone przypomnienia miały 23 oczekujące pozycje. Ich doręczenie wymaga osobnego sprawdzenia.
+
+Na odizolowanej kopii pobranej po automatycznym zapisie przeszły 22 dodatkowe sprawdzenia w Godocie na Macu z pakietu PCK podpisanej aplikacji. Obejmowały odczyt obu zapisów i obu kopii zapasowych, profil, „Dziś”, trening, zdjęcie w Albumie i powrót do głównego psa po wymuszonej awarii zapisu. Na urządzeniu pozostawiono aktywną próbę i śpiącego psa. [Pakiety i zakres kontroli](wdrozenie-59-61.md).
+
+**Usterka wizualna.** Na zrzucie z iPhone’a w nagłówku „Nierozłączni 3” brakuje serca przed cyfrą. Poziom jest obliczany prawidłowo. Dołączony Nunito nie zawiera znaku U+2665. W kolejnej wersji można użyć istniejącej ikony serca lub fontu uzupełniającego.
 
 ## Historia instalacji
 
