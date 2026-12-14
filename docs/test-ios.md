@@ -1,5 +1,17 @@
 # Test YuFriend na iPhonie
 
+## Build 62 · serce przy poziomie więzi
+
+14 grudnia 2026 dodano do obu odmian Nunito znak U+2665 z [ikony serca gry](../scripts/ui/game_icons.gd). Gra używa go również w szczegółach więzi i tekstach zapisanych wcześniej w Albumie. Zmiana dotyczy wyświetlania. Wartości więzi, progi i format zapisu v19 pozostają bez zmian.
+
+[Test interfejsu](../tests/ui_bond_hearts.gd) sprawdza dostępność znaku i kolorowe piksele serca przy bieżącym poziomie oraz następnym celu na ekranie 320 px. Z pakietu podpisanej aplikacji wykonano lokalnie 26 kontroli na odizolowanej kopii obu zapisów, w tym kontrolę widocznego serca na ekranie o szerokości 430 px. Zweryfikowano też podpis aplikacji i rozszerzenia widżetu oraz zgodność grupy danych z wersją 61.
+
+**Wynik na iPhonie 15 Pro Max.** 14 grudnia 2026 o 20:10 zainstalowano YuFriend 0.1.0 (62) jako aktualizację wersji 61. Odczyt z telefonu potwierdził numer 62. Na zrzucie z urządzenia widać „Nierozłączni ♥3”. W obszarze serca poprzedni zrzut zawierał 0 czerwonych pikseli, a nowy 562.
+
+Przed aktualizacją wykonano dwie niezależne kopie katalogu Documents. Sumy SHA-256 wszystkich 47 plików były identyczne w obu kopiach i bezpośrednio po instalacji. Gra otworzyła aktywną próbę opieki. Po uruchomieniu i po automatycznym zapisie około 25 sekund później potwierdzono zachowanie więzi, dziewięciu komend, osiągnięć, wpisów w Albumie, zdjęć, rekordów i ustawień w obu zapisach. Pliki głównego zapisu i jego kopii pozostały identyczne. Zmieniły się tylko zapis próby i jego kopia oraz dwa pliki stanu przypomnień. Kopie i zrzuty pozostają poza historią Git.
+
+**Testy lokalne.** Przeszło 215 sprawdzeń więzi, 49 z 49 zestawów logiki i 43 z 43 zestawów interfejsu w końcowym przebiegu. Wcześniejsze przebiegi bez trybu okna zawsze na wierzchu wykazały niestabilność testów `ui_ambient` i `ui_stage2`. Dla `ui_ambient` odtworzono błąd podczas utraty aktywności okna. Dodatkowy test symulatora iOS 27.2 nie doszedł do uruchomienia gry. Dostarczona biblioteka Godota dla symulatora zawiera tylko kod x86_64, a ten symulator wymaga arm64. Wersję arm64 na telefon sprawdzono na fizycznym urządzeniu.
+
 ## Aktualizacja z buildu 58 do 61
 
 14 grudnia 2026 na fizycznym iPhonie 15 Pro Max zainstalowano YuFriend 0.1.0 (61) w miejscu wersji 58, bez odinstalowania aplikacji. Informacje z urządzenia potwierdziły numer 61. Podpis, grupa aplikacji oraz identyfikator odpowiadały poprzedniej instalacji.
@@ -12,7 +24,7 @@ Dwie kolejne kopie Documents po uruchomieniu zawierały wszystkie 47 plików. Pl
 
 Na odizolowanej kopii pobranej po automatycznym zapisie przeszły 22 dodatkowe sprawdzenia w Godocie na Macu z pakietu PCK podpisanej aplikacji. Obejmowały odczyt obu zapisów i obu kopii zapasowych, profil, „Dziś”, trening, zdjęcie w Albumie i powrót do głównego psa po wymuszonej awarii zapisu. Na urządzeniu pozostawiono aktywną próbę i śpiącego psa. [Pakiety i zakres kontroli](wdrozenie-59-61.md).
 
-**Usterka wizualna.** Na zrzucie z iPhone’a w nagłówku „Nierozłączni 3” brakuje serca przed cyfrą. Poziom jest obliczany prawidłowo. Dołączony Nunito nie zawiera znaku U+2665. W kolejnej wersji można użyć istniejącej ikony serca lub fontu uzupełniającego.
+**Usterka wizualna.** Na zrzucie z iPhone’a w nagłówku „Nierozłączni 3” brakuje serca przed cyfrą. Poziom jest obliczany prawidłowo. Dołączony Nunito nie zawiera znaku U+2665. Poprawkę zawiera build 62.
 
 ## Historia instalacji
 
