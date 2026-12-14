@@ -293,6 +293,11 @@ func _test_life_ui() -> void:
 	game.pet.emotion.pause_until = game.pet.last_seen_at
 	game.pet.life.away_report = {}
 	game.resume_session()
+	check(not app.reunion_dialog.visible and app.reunion_pending and app.album_reunion.visible, "one quiet greeting, history only on request")
+	var entries := game.pet.journal.filter(func(e): return e.key == "away_%d" % int(game.pet.life.away_report.until))
+	check(entries.size() == 1, "one Album entry per return")
+	app._select_tab("journal")
+	app.album_reunion.pressed.emit()
 	check(app.reunion_dialog.visible and app.reunion_text.text.begins_with(game.reunion_greeting(3600).text) and app.reunion_text.text.contains("Albumie"), "return presents the dog-specific story")
 	await capture("23-life-reunion.png")
 	check(app.reunion_dialog.size.y <= root.size.y - 40, "return story fits the phone viewport")

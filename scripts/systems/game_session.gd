@@ -72,6 +72,8 @@ var _yard_dark_idle := 0.0
 var in_bath := false
 var bath := BathSystem.new()
 var sniff_spot := -1
+var learn_sniff := false
+var place_visit_at := 0.0
 const YARD_FINDS := ["Gładki kamyk", "Złoty liść", "Ulubiony patyk"]
 var performance_done: bool = true
 var _approach_token: int = 0
@@ -149,6 +151,8 @@ func start(save_path: String = "user://pet.json", allow_new: bool = true) -> voi
 	var seen := pet.last_seen_at
 	var was_resting := pet.resting
 	var away := maxf(0, now - seen)
+	if place_visit_at == 0 or away > SharedActivities.VISIT_GAP:
+		place_visit_at = SharedActivities.visit_start(pet, now, away)
 	episode.note_absence(self, seen, now, _local_now())
 	NeedsSystem.catch_up_rhythm(pet, now, _local_now())
 	wellbeing.begin(pet, away)
@@ -451,6 +455,7 @@ func _cancel_motion() -> void:
 	visitors.cancel()
 	outdoor_commands.cancel()
 	sniff_spot = -1
+	learn_sniff = false
 	_reward_from_training = false
 	_sequence.clear()
 	_sequence_id = ""
@@ -632,7 +637,7 @@ func act(action: String, by_player: bool = true) -> bool:
 		if yard_rest.active():
 			yard_rest.finish(self)
 			return true
-		return yard_rest.start(self, "bed")
+		return yard_rest.start(self, "bed", false, by_player)
 	if in_yard and action in ["feed", "rest", "toys", "window", "door", "clean"]:
 		say("Wróćmy do domu, żeby się tym zająć.")
 		return false
@@ -720,7 +725,8 @@ func destination_reached() -> void:
 	if str(invitation.get("kind", "")).begins_with("yard_"):
 		_travel_left = 0
 		invitation.arrived = true
-		clip_requested.emit("sniff" if invitation.kind == "yard_hide" else "tail_wag_stand")
+		if YardInvitations.is_place(invitation.kind): clip_requested.emit("head_tilt_stand")
+		else: clip_requested.emit("sniff" if invitation.kind == "yard_hide" else "tail_wag_stand")
 		changed.emit()
 		return
 	if home_drink.active():
@@ -921,6 +927,8 @@ func resume_session() -> void:
 	var seen := pet.last_seen_at
 	var was_resting := pet.resting
 	var away := maxf(0, now - seen)
+	if place_visit_at == 0 or away > SharedActivities.VISIT_GAP:
+		place_visit_at = SharedActivities.visit_start(pet, now, away)
 	episode.note_absence(self, seen, now, _local_now())
 	NeedsSystem.catch_up_rhythm(pet, now, _local_now())
 	wellbeing.returned(pet, away)

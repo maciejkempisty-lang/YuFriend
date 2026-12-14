@@ -44,11 +44,15 @@ func run() -> void:
 	await shot("decor-room")
 	await app._capture_photo(false)
 	check(game.pet.photos.size() == 1, "camera saves actual scene")
+	check(app.photos_list.get_child_count() == 0, "Home does not build the photo list")
 	var photo: Dictionary = game.pet.photos[0]
 	print("PHOTO_PATH ", KeepsakeSystem.photo_path(game.storage.path, photo.id))
 	app._select_tab("journal")
 	await shot("album")
 	check(app.photos_list.get_child_count() == 1, "album renders captured photo")
+	var first_box: Node = app.photos_list.get_child(0)
+	for i in 4: await process_frame
+	check(first_box.find_children("*", "TextureRect", true, false)[0].texture != null, "visible photo is decoded")
 	app._select_tab("care")
 	app._toggle_yard(false)
 	await app._capture_photo(false)
@@ -106,7 +110,32 @@ func run() -> void:
 	await process_frame
 	check(game.pet.photos.size() == 1 and app.photos_list.get_child_count() == 1, "confirmed removal updates album immediately")
 	check(game.storage.load_pet().pet.photos.size() == 1, "confirmed removal persists")
+	check(app.photos_list.get_child(0) == first_box, "unchanged photo keeps its texture and controls")
+	app._select_tab("care")
+	var file := KeepsakeSystem.photo_path(game.storage.path, photo.id)
+	for index in 23:
+		var id := "abc%02d" % index
+		check(DirAccess.copy_absolute(file, KeepsakeSystem.photo_path(game.storage.path, id)) == OK, "synthetic photo copy")
+		game.pet.photos.append({"id": id, "caption": "Wspomnienie", "at": photo.at})
+	app._refresh()
+	check(app.photos_list.get_child_count() == 1, "new album entries deferred while at home")
+	var start := Time.get_ticks_usec()
+	app._select_tab("journal")
+	print("ALBUM 24, open tab before layout (microseconds) ", Time.get_ticks_usec()-start)
+	for i in 7: await process_frame
+	var decoded := 0
+	for box in app.photos_list.get_children():
+		if not box.has_meta("preview"): decoded += 1
+	print("ALBUM decoded near top ", decoded)
+	check(app.photos_list.get_child_count() == 24 and decoded > 0 and decoded < 6, "only photos near the viewport decoded")
+	var scroll: ScrollContainer = app.photos_list.get_parent().get_parent()
+	var last: Control = app.photos_list.get_child(23)
+	scroll.scroll_vertical = int(last.position.y + app.photos_list.position.y)
+	for i in 5: await process_frame
+	check(not last.has_meta("preview") and last.find_children("*", "TextureRect", true, false)[0].texture != null, "last photo decoded after scrolling")
+	app.music.stop()
+	app.effects.stop_all()
 	app.queue_free()
-	await process_frame
+	await create_timer(0.25).timeout
 	print("EXTRAS FAILURES: ", failed)
 	quit(1 if failed else 0)

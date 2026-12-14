@@ -59,6 +59,5 @@ func run() -> void:
 	await shot("decor")
 	close()
 	print("DIG UI FAILURES: ", failed)
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	quit(1 if failed else 0)

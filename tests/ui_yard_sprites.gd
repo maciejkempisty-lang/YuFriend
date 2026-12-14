@@ -96,8 +96,7 @@ func run() -> void:
 	app.set_process(false)
 	app.music.stop()
 	app.effects.stop_all()
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	await process_frame
 	print("YARD SPRITES UI: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

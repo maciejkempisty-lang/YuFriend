@@ -60,6 +60,22 @@ func _initialize() -> void:
 		var p: PetState = s.storage.load_pet().pet
 		check(p.pet_name == "Luna" and p.needs.fullness == 57 and p.emotion.lonely == 4100, "one full effect after retry")
 		s.free()
+	# Recover from a valid backup when the destination name is temporarily occupied.
+	var swap := game("final-rename")
+	swap.pet.needs.fullness = 35
+	swap.wellbeing.lonely_seconds = 5000
+	check(swap.flush() and swap.flush(), "two good copies before final rename")
+	var destination := ProjectSettings.globalize_path(swap.storage.path)
+	var preserved := destination + ".preserved"
+	var recovery_hash := FileAccess.get_sha256(destination + ".bak")
+	check(DirAccess.rename_absolute(destination, preserved) == OK and DirAccess.make_dir_absolute(destination) == OK, "block last rename only")
+	check(swap.act("feed"), "feed before last rename")
+	swap.arrive_at(swap._approach_token)
+	check(not swap.save_ok and FileAccess.file_exists(destination + ".tmp") and swap.storage.last_error.contains("zatwierdzić"), "final rename refused")
+	check(not recovery_hash.is_empty() and FileAccess.get_sha256(destination + ".bak") == recovery_hash, "good recovery copy survives")
+	DirAccess.remove_absolute(destination)
+	check(swap.flush(true) and swap.storage.load_pet().pet.needs.fullness == 57 and swap.storage.load_pet().pet.emotion.lonely == 4100, "last-rename retry commits the one pending meal")
+	swap.free()
 	var tx := game("rollback")
 	var block := ProjectSettings.globalize_path(tx.storage.path + ".tmp")
 	DirAccess.make_dir_absolute(block)

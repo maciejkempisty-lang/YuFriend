@@ -64,7 +64,6 @@ func run() -> void:
 		check(guests.has("bird") and guests.has("butterfly") and guests.has("cat"), "one real yard visit automatically reaches all three guests at %d" % width)
 		check(app.room.fence_visitor.visible and app.room.fence_visitor.kind == "cat", "automatic cat renders at %d" % width)
 		check(app.session.pet.bond == before_bond, "waiting for animals grants no artificial bond")
-		app.queue_free()
-		await process_frame
+		await preload("res://tests/helper_scene.gd").close(app)
 	print("AUTOMATIC NPC UI RESULTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

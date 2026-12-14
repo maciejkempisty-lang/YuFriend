@@ -86,7 +86,6 @@ func run() -> void:
  check(app._sit_explanation().contains("smakołyk"), "new learner receives lure explanation")
  app.session.pet.skills.sit.mastery = 50
  check(app._sit_explanation().contains("krótki"), "middle mastery receives short gesture explanation")
- app.queue_free()
- await process_frame
+ await preload("res://tests/helper_scene.gd").close(app)
  print("SIT TUTORIAL UI FAILURES: ", failed)
  quit(1 if failed else 0)

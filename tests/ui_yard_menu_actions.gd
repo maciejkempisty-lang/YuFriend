@@ -232,8 +232,7 @@ func run() -> void:
 			check(not app.yard_menu.visible, "active state dismisses choices: " + kind)
 	app.music.stop()
 	app.effects.stop_all()
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	await process_frame
 	print("YARD MENU ACTIONS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

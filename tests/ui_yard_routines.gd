@@ -67,6 +67,5 @@ func run() -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("/tmp/yuf-garden-overview.png")
 	print("GARDEN UI FAILURES: ", failed)
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	quit(1 if failed else 0)

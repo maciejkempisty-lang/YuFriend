@@ -63,8 +63,7 @@ func run() -> void:
 	app._select_tab("journal")
 	await shot("album-390")
 	print("BOND HEART UI FAILURES: ", failed)
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	quit(1 if failed else 0)
 func find_button(node: Node, title: String) -> Button:
 	if node is Button and node.text == title: return node

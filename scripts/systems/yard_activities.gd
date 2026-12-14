@@ -28,7 +28,7 @@ static func change_yard(s: GameSession, enabled: bool) -> bool:
 	return true
 
 
-static func start_sniff(s: GameSession, spot: int = -1) -> bool:
+static func start_sniff(s: GameSession, spot: int = -1, learn: bool = true) -> bool:
 	if not s.in_yard or not s.writable or s.suspended or s.busy(false) or s.is_sleeping() or spot < -1 or spot >= s.YARD_FINDS.size(): return false
 	if CareEpisode.kind(s.pet) == CareEpisode.SICK:
 		s.say(CareEpisode.refusal(s.pet))
@@ -36,7 +36,9 @@ static func start_sniff(s: GameSession, spot: int = -1) -> bool:
 	if float(s.pet.needs.energy) < 25:
 		s.say("Najpierw wróćmy do domu odpocząć.")
 		return false
+	learn = learn and spot >= 0 and s.invitation.get("kind", "") != "yard_bush_%d" % spot
 	s._cancel_motion()
+	s.learn_sniff = learn
 	s.sniff_spot = 0
 	for index in s.YARD_FINDS.size():
 		if not s.pet.milestones.has("yard_find_%d" % index):
@@ -64,6 +66,8 @@ static func _finish_sniff(s: GameSession) -> void:
 		s.pet.remember(key, "Znalezisko: " + label, "Pierwszy skarb odkryty podczas węszenia na podwórku.")
 		NeedsSystem.change(s.pet, {"play": 5, "energy": -2})
 		s.sound_requested.emit("success")
+	if s.learn_sniff: SharedActivities.record_place(s.pet, "bush_%d" % s.sniff_spot, s.place_visit_at)
+	s.learn_sniff = false
 	s.sniff_spot = -1
 	s.activity = "idle"
 	s.activity_left = 0

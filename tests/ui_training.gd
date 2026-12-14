@@ -69,8 +69,7 @@ func run() -> void:
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("/tmp/yuf-practice-ui-%d.png" % width)
 	await check_training_camera(app)
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	await process_frame
 	print("Training UI failures: ", failures)
 	quit(1 if failures else 0)

@@ -144,8 +144,7 @@ func run() -> void:
 	check(not game.in_yard and not app.room.in_yard and app.room.station_nodes.food.visible, "night return restores actual room and props")
 	tick(1200)
 	check(game.is_sleeping() and app.room.animator.current == "sleep", "yard night return reaches bed and sleep animation")
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	await process_frame
 	print("YARD FAILURES: ", failed)
 	quit(1 if failed else 0)

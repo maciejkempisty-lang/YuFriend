@@ -97,8 +97,7 @@ func _run() -> void:
 		app.session.player_activity()
 	await test_room_strokes()
 	app.session.active = false
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	print("WELLBEING UI RESULTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 

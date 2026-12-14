@@ -105,8 +105,7 @@ func run() -> void:
 	var loaded := game.storage.load_pet()
 	check(loaded.pet.pet_id == identity and loaded.pet.skills.sit.mastery == 100 and loaded.pet.yard_record == 4.5, "real reload keeps identity mastery and fetch record")
 	check(loaded.pet.milestones.has("yard_hide_treat") and loaded.pet.milestones.has("yard_hide_dog"), "both memories survive reload")
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	await process_frame
 	print("YARD HIDE UI RESULTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

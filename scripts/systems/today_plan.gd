@@ -27,5 +27,11 @@ static func suggestions(pet: PetState, local_seconds: float) -> Array[Dictionary
 		result.append({"id": task, "title": {"garden": "Zajrzyjcie do ogródka", "trick": "Chwila ze sztuczką", "treasure": "Zapachy i skarby"}[task],
 			"detail": "Miła chwila już za Wami. Powtórka? Tylko jeśli chcecie." if task in state.done else {"garden": "Posadź, podlej lub obejrzyj roślinę.", "trick": "Wybierz dowolną sztuczkę i nagródź pieska.", "treasure": "Powęszcie przy krzakach lub zajrzyjcie do piaskownicy."}[task],
 			"button": "Do treningu" if task == "trick" else ("Do ogródka" if task == "garden" else "Poszukajmy")})
+	# One occasional suggestion, with no quota, bonus or additional progress.
+	var favorite := SharedActivities.favorite(pet)
+	if int(state.day) % 2 == 0 and not SharedActivities.quiet(pet) and not DailyRhythm.quiet(pet, local_seconds) and not DailyRhythm.should_sleep(pet, local_seconds) and pet.needs.energy >= 45 and pet.needs.fullness > 25 and pet.needs.hygiene > 25 and pet.fatigue < 75:
+		var game := "agility" if favorite == "timed_course" else favorite
+		if game in ["ball", "tug", "cups", "cups2", "tag", "frisbee", "freestyle", "bubbles", "agility"] and ActivityAccess.requirement(pet, game).is_empty():
+			result.append({"id": "play/" + game, "title": "Ulubiona zabawa", "detail": "Może znowu " + str(SharedActivities.LABELS[favorite]) + "?", "button": "Pobawmy się"})
 	result.append({"id": "together", "title": "Po prostu razem", "detail": "Pogłaszcz pieska lub popatrz, jak odpoczywa. Bez zadań.", "button": "Do pieska"})
 	return result

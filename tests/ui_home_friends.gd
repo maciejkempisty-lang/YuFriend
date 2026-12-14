@@ -80,7 +80,6 @@ func run() -> void:
   check(VisitorMemory.level(app.session.pet, 'cat') == 1 and not app.visitor_dialog.visible, 'greeting advances relationship and closes menu')
   app.music.stop()
   app.effects.stop_all()
-  app.queue_free()
-  await process_frame
+  await preload("res://tests/helper_scene.gd").close(app)
  print('HOME FRIENDS UI: %d passed, %d failed' % [passed, failed])
  quit(1 if failed else 0)

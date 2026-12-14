@@ -93,6 +93,5 @@ func run() -> void:
 	app.room._interact(sandbox)
 	check(s.activity == "dig_walk" and not s.visitors.active(), "first sandbox tap starts digging during a visit")
 	print("UI VISITORS RESULTS: %d passed, %d failed" % [passed, failed])
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	quit(1 if failed else 0)

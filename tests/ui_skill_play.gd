@@ -95,7 +95,6 @@ func run() -> void:
    check(app.session.play.kind.is_empty(), 'close cancels ' + kind)
   app.music.stop()
   app.effects.stop_all()
-  app.queue_free()
-  await process_frame
+  await preload("res://tests/helper_scene.gd").close(app)
  print('SKILL UI: %d passed, %d failed' % [passed, failed])
  quit(1 if failed else 0)

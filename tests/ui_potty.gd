@@ -50,7 +50,6 @@ func run() -> void:
 	app.session.change_yard(false)
 	app._refresh()
 	check(not app.potty_action.visible, "cleanup hidden at home")
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	print("POTTY UI FAILURES: ", failures)
 	quit(1 if failures else 0)

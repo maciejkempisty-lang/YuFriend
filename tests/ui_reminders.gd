@@ -105,8 +105,7 @@ func _run() -> void:
 	app.session.sound_requested.emit("success")
 	check(pulses.size() == 2 and not app.haptics.enabled, "Vibration opt-out silences events")
 	app.session.active = false
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	for filename in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(filename))
 	DirAccess.remove_absolute(directory)
 	print("REMINDER UI RESULTS: %d passed, %d failed" % [passed, failed])

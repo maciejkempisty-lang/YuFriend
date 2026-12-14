@@ -120,8 +120,7 @@ func _run() -> void:
 	advance(0.1)
 	app._companion_act()
 	check(app.session._pending_action == "feed", "wake bubble leads to real feeding")
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	for file in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(file))
 	DirAccess.remove_absolute(directory)
 	print("RHYTHM UI RESULTS: %d passed, %d failed" % [passed, failed])

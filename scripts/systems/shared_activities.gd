@@ -4,6 +4,9 @@ extends RefCounted
 const KEYS := ["ball", "tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles", "cuddle", "training", "yard_course", "timed_course"]
 const LABELS := {"ball": "piłka", "tug": "przeciąganie liny", "cups": "szukanie smakołyka", "tag": "berek", "cups2": "kubki", "frisbee": "frisbee", "freestyle": "taniec", "bubbles": "bańki", "cuddle": "przytulanie", "training": "trening", "yard_course": "tor przeszkód", "timed_course": "tor na czas"}
 const QUIET_SECONDS := 180.0
+const PLACE_NAMES := {"bush_0": "lewy krzak", "bush_1": "środkowy krzak", "bush_2": "prawy krzak", "shade": "legowisko w cieniu"}
+const PLACE_WINDOW := 8
+const VISIT_GAP := 300.0
 
 static func initial() -> Dictionary:
 	return {"counts": {}, "recent": [], "quiet_until": 0.0, "last_counted_at": 0.0}
@@ -18,7 +21,53 @@ static func valid(value: Variant) -> bool:
 	if value.has("last_cuddle_at") and (not PetState.valid_number(value.last_cuddle_at) or value.last_cuddle_at < 0): return false
 	for key in ["quiet_until", "last_counted_at"]:
 		if not PetState.valid_number(value.get(key)) or value[key] < 0: return false
+	var places: Variant = value.get("places", [])
+	if not places is Array or places.size() > PLACE_WINDOW: return false
+	var previous := INF
+	for visit in places:
+		if not visit is Dictionary or not PetState.valid_number(visit.get("at")) or visit.at <= 0 or visit.at >= previous: return false
+		if not visit.get("spots") is Array or visit.spots.is_empty() or visit.spots.size() > PLACE_NAMES.size(): return false
+		for place in visit.spots:
+			if not place is String or not PLACE_NAMES.has(place) or visit.spots.count(place) != 1: return false
+		previous = visit.at
 	return true
+
+# Treat a quick relaunch and a short pause as the same visit.
+static func visit_start(pet: PetState, now: float, away: float) -> float:
+	var places: Array = pet.social.get("activities", {}).get("places", [])
+	if not places.is_empty() and away <= VISIT_GAP: return places[0].at
+	return floorf(now)
+
+static func record_place(pet: PetState, place: String, visit_at: float) -> bool:
+	if not PLACE_NAMES.has(place) or not is_finite(visit_at) or visit_at <= 0: return false
+	var memory: Dictionary = pet.social.get("activities", initial()).duplicate(true)
+	var places: Array = memory.get("places", [])
+	if not places.is_empty() and visit_at < places[0].at: return false
+	if places.is_empty() or visit_at > places[0].at:
+		places.push_front({"at": visit_at, "spots": []})
+		if places.size() > PLACE_WINDOW: places.resize(PLACE_WINDOW)
+	if place in places[0].spots: return false
+	places[0].spots.push_front(place)
+	memory.places = places
+	pet.social.activities = memory
+	var favorite_spot := favorite_place(pet)
+	if not favorite_spot.is_empty():
+		pet.remember("favorite_place", "Nasze ulubione miejsce", "Dobrze znam ten zakątek. To %s. Wrócimy tu razem?" % PLACE_NAMES[favorite_spot])
+	return true
+
+static func favorite_place(pet: PetState, before: float = INF) -> String:
+	# Newest choice breaks a tie. Never suggest the spot the player just chose.
+	var counts := {}
+	for visit in pet.social.get("activities", {}).get("places", []):
+		if visit.at >= before: continue
+		for place in visit.spots: counts[place] = int(counts.get(place, 0)) + 1
+	var best := ""
+	var most := 2
+	for place in counts:
+		if counts[place] > most:
+			best = place
+			most = counts[place]
+	return best
 
 static func record(pet: PetState, kind: String, now: float = -1) -> void:
 	if kind not in KEYS: return

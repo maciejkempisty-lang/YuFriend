@@ -90,6 +90,36 @@ func run() -> void:
 	check(DiagnosticReport.make(s).last_issue == "door_blocked", "anonymous category of last blocked action")
 	local -= 3600
 	s._sync_rhythm_on_return()
+	var long_name := "ŁapkaŻółćŚnieżynkaŁapkaŻ"
+	check(long_name.length() == 24 and s.rename_pet(long_name), "24-letter name with Polish characters")
+	s.start_touch_game("cups2")
+	s.play.advance(10)
+	app._refresh()
+	await shot("podpowiedz-320")
+	check(app.play_cue.text == "Podpowiedz" and app.name_label.text == long_name and app.today_button.get_global_rect().end.x < root.size.x, "long name does not displace hint or Today")
+	s.cancel_touch_game()
+	var now := floorf(Time.get_unix_time_from_system())
+	s.place_visit_at = now
+	for offset in [2400, 1800, 1200]: SharedActivities.record_place(s.pet, "bush_1", now - offset)
+	s.weather.override_kind = "sun"
+	s.pet.needs.energy = 85
+	s.pet.needs.fullness = 85
+	s.pet.needs.hygiene = 85
+	s.change_yard(true)
+	app._refresh()
+	check(s.offer_initiative("yard_bush_1", now), "known place invitation")
+	s.destination_reached()
+	app.room.pet_world = YardInvitations.POINTS.yard_bush_1
+	app.room.look_at_world(app.room.pet_world)
+	app.room.update_placement()
+	app._refresh()
+	await shot("ulubione-320")
+	check(app.yard_invite_accept.is_visible_in_tree() and app.yard_invite_accept.text == "Powąchaj" and app.yard_invite_later.is_visible_in_tree(), "accept or skip the known place")
+	app._on_room_care_requested("yard_bush_1")
+	check(s.activity == "sniff_walk" and s.sniff_spot == 1 and not s.learn_sniff and s.invitation.is_empty(), "touching the invited bush goes straight to sniff without training preference")
+	s.destination_reached()
+	s._finish_sniff()
+	s.change_yard(false)
 	s.pet.care_episode = CareEpisode._new_state(s.pet, CareEpisode.SICK, Time.get_unix_time_from_system(), 0)
 	AdventurePanel.show_plan(app)
 	await process_frame

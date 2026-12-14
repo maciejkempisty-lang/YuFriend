@@ -102,8 +102,7 @@ func run() -> void:
 	root.add_child(again)
 	await process_frame
 	check(again.room.yard_seen.has(bush), "tried places survive a restart")
-	again.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(again)
 
 	print("YARD PLACES FAILURES: %d" % failed)
 	quit(1 if failed > 0 else 0)

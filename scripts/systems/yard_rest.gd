@@ -12,6 +12,7 @@ var after_play := false
 var idle_left := 6.0
 var cooldown := 0.0
 var then_rest := false
+var learn_rest := false
 
 func active() -> bool: return not phase.is_empty()
 func note_play() -> void:
@@ -24,14 +25,16 @@ func readiness(s: GameSession, kind: String) -> String:
 	if s.pet.needs.energy < 28: return "Bardzo zmęczone łapki — odpocznijmy w domu."
 	if kind == "bed" and s.weather.kind(s) == "rain": return "Pada. Na drzemkę lepiej wrócić do domu."
 	return ""
-func start(s: GameSession, kind: String, chain: bool = false) -> bool:
+func start(s: GameSession, kind: String, chain: bool = false, learn: bool = true) -> bool:
 	if kind not in ["bed", "drink"]: return false
 	var reason := readiness(s, kind)
 	if not reason.is_empty():
 		s.say(reason)
 		return false
+	learn = learn and not chain and kind == "bed" and s.invitation.get("kind", "") != "yard_shade"
 	s._cancel_invitation()
 	s._cancel_motion()
+	learn_rest = learn
 	s._follow_target = Vector2.INF
 	after_play = false
 	cooldown = 120
@@ -98,6 +101,11 @@ func advance(s: GameSession, delta: float) -> void:
 		finish(s, "Chwila przerwy. Możecie spróbować ponownie.")
 		return
 	if phase == "rest":
+		if learn_rest and elapsed >= 3:
+			learn_rest = false
+			var before := s.pet.to_dict()
+			if SharedActivities.record_place(s.pet, "shade", s.place_visit_at):
+				s.commit_action(before, "Nie udało się zapisać wspólnej chwili w cieniu.")
 		if not s.pet.resting and elapsed >= 8: finish(s, "Miło poleżeć razem. Gotowa na dalszy dzień.")
 		return
 	if phase == "drink":
@@ -109,8 +117,9 @@ func advance(s: GameSession, delta: float) -> void:
 		if elapsed >= 4.2:
 			var rest_next := then_rest and s.weather.kind(s) != "rain"
 			finish(s, "Woda wypita. Teraz chwila spokoju.")
-			if rest_next: start(s, "bed")
+			if rest_next: start(s, "bed", false, false)
 func cancel(s: GameSession) -> void:
+	learn_rest = false
 	if phase == "rest": s.pet.resting = false
 	phase = ""
 	then_rest = false

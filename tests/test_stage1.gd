@@ -59,6 +59,8 @@ func run() -> void:
 	app.session.local_clock = func(): return now
 	root.add_child(app)
 	app.session.set_process(false)
+	await process_frame
+	await process_frame
 	app.app_foreground = true
 	app._show_settings()
 	app._update_attention()
@@ -71,7 +73,6 @@ func run() -> void:
 		if child is Window: child.hide()
 	app._update_attention()
 	check(not app.modal_shade.visible and app.session.attention_available, "closing windows restores attention")
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	print("STAGE1 FAILURES: ",failed)
 	quit(1 if failed else 0)

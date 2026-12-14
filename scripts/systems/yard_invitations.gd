@@ -2,12 +2,19 @@ class_name YardInvitations
 extends RefCounted
 
 const WORDS := {
+	"yard_bush_0": ["Pamiętasz ten krzak po lewej? Sprawdzimy zapach?", "Powąchaj"],
+	"yard_bush_1": ["Lubię ten środkowy krzak. Co tu dziś pachnie?", "Powąchaj"],
+	"yard_bush_2": ["Znam ten krzak po prawej! Podejdziemy razem?", "Powąchaj"],
+	"yard_shade": ["Tu w cieniu jest nam dobrze. Poleżymy razem?", "Odpocznij"],
 	"yard_ball": ["Piłka czeka na trawie. Rzucisz mi?", "Rzuć piłkę"],
 	"yard_hide": ["W krzakach tyle zapachów! Schowasz smakołyk?", "Schowaj"],
 	"yard_puddle": ["Tu jest kałuża! Popluskamy razem?", "Do kałuży"],
 	"yard_sprinkler": ["Woda tak śmiesznie pryska! Pobiegamy?", "Do wody"]
 }
-const POINTS := {"yard_ball": Vector2(760, 330), "yard_hide": Vector2(350, 302), "yard_puddle": Vector2(396, 315), "yard_sprinkler": Vector2(1206, 315)}
+const POINTS := {"yard_shade": YardRest.BED, "yard_bush_0": Vector2(350, 302), "yard_bush_1": Vector2(750, 302), "yard_bush_2": Vector2(1150, 302), "yard_ball": Vector2(760, 330), "yard_hide": Vector2(350, 302), "yard_puddle": Vector2(396, 315), "yard_sprinkler": Vector2(1206, 315)}
+
+static func is_place(kind: String) -> bool:
+	return kind.begins_with("yard_") and SharedActivities.PLACE_NAMES.has(kind.trim_prefix("yard_"))
 
 static func options(s: GameSession) -> Dictionary:
 	if not CareEpisode.kind(s.pet).is_empty(): return {}
@@ -19,6 +26,11 @@ static func options(s: GameSession) -> Dictionary:
 		for spot in ["puddle", "sprinkler"]:
 			if s.weather.water_reason(s, spot).is_empty():
 				result["yard_" + spot] = water_weight + (0.5 if s.pet.milestones.has("water_" + spot) else 0)
+	var favorite := SharedActivities.favorite_place(s.pet, s.place_visit_at)
+	if not favorite.is_empty() and s.weather.kind(s) != "rain" and s.care_before_company().is_empty() and not DailyRhythm.should_sleep(s.pet, s._local_now()):
+		var places: Array = s.pet.social.activities.places
+		if places[0].at < s.place_visit_at or favorite not in places[0].spots:
+			result["yard_" + favorite] = 2.0
 	return result
 
 static func offer(s: GameSession, requested: String = "", now: float = -1, roll: float = -1) -> bool:
@@ -60,6 +72,7 @@ static func accept(s: GameSession) -> bool:
 	var key: String = s.invitation.get("kind", "")
 	if not options(s).has(key) or not s.play_readiness().is_empty(): return false
 	if key in ["yard_puddle", "yard_sprinkler"] and not s.water.readiness(s).is_empty(): return false
+	if is_place(key) and SharedActivities.quiet(s.pet): return false
 	s._finish_invitation("accepted")
 	s.player_activity()
 	match key:
@@ -67,4 +80,7 @@ static func accept(s: GameSession) -> bool:
 			s.ball_aim_requested.emit()
 			return true
 		"yard_hide": return s.start_hide("treat")
+		"yard_shade": return s.yard_rest.start(s, "bed", false, false)
+		"yard_bush_0", "yard_bush_1", "yard_bush_2":
+			return YardActivities.start_sniff(s, int(key.trim_prefix("yard_bush_")), false)
 		_: return s.water.start(s, key.trim_prefix("yard_"))

@@ -105,6 +105,9 @@ var settings_close_top: Button
 var settings_scroll: ScrollContainer
 var profile_life: Label
 var profile_social: Label
+var reunion_pending := false
+var reunion_link: Button
+var album_reunion: Button
 var reunion_dialog: AcceptDialog
 var reunion_text: Label
 var text_dialog: AcceptDialog
@@ -245,7 +248,7 @@ func _ready() -> void:
 	haptics_toggle.disabled = not haptics.supported
 	session.sound_requested.connect(haptics.play_event)
 	session.sound_requested.connect(effects.play_effect)
-	if trial_path.is_empty(): session.away_report_ready.connect(_show_reunion)
+	session.away_report_ready.connect(_show_reunion)
 	room.sound_requested.connect(effects.play_effect)
 	session.start(path, not marked and not bypass_trial)
 	if bypass_trial: session.say("Powrót jest tymczasowy. Nie można usunąć znacznika próby. Sprawdź wolne miejsce.")
@@ -257,12 +260,12 @@ func _ready() -> void:
 	reminders_toggle.disabled = not reminders.supported
 	reminders_status.text = reminders.status_text()
 	_refresh()
-	_show_feedback(session.last_message)
+	if not reunion_pending or not session.save_ok or bypass_trial or invalid_trial: _show_feedback(session.last_message)
 	if trial_path.is_empty() and (save_path_override.is_empty() or enable_test_onboarding): _first_meeting_if_needed()
 	if not trial_path.is_empty():
 		today_button.text = "Próba"
 		today_button.accessibility_name = "Próba na kopii zapisu"
-		if initial_care_trial == "menu" or (initial_care_trial.is_empty() and session.pet.care_episode.is_empty()): _show_care_trial.call_deferred()
+		if initial_care_trial == "menu": _show_care_trial.call_deferred()
 		elif not initial_care_trial.is_empty(): _select_care_scenario.call_deferred(initial_care_trial)
 
 func _show_care_trial() -> void:
@@ -409,7 +412,6 @@ func _sync_yard_actions() -> void:
 		_fit_room()
 	var occupied := session.in_yard and (session.busy() or not session.invitation.is_empty() or session.visitors.active() or YardRoutines.has_mess(session))
 	care_actions.visible = not occupied and not yard_menu.visible
-	care_status.visible = not yard_menu.visible
 	var layout_key := "%s|%s|%s" % [care_actions.visible, session.in_yard and session.visitors.active(), yard_menu.visible]
 	if layout_key != _yard_layout_key:
 		_yard_layout_key = layout_key
@@ -713,6 +715,12 @@ func _refresh_companion(delta: float = 0.0) -> void:
 		care_status.text = "" if companion_card.visible and companion_card.modulate.a > 0 else data.text
 	elif not session.in_yard and not session.invitation.is_empty():
 		care_status.text = _activity_status(data)
+	# Never displace a need, ongoing activity or an invitation.
+	var show_story: bool = reunion_pending and session.attention_available and not session.in_yard and not session.busy() and not session.is_sleeping() and session.invitation.is_empty() and data.kind in ["thought", "memory"] and not session.sleep_warning
+	if reunion_link.visible != show_story:
+		reunion_link.visible = show_story
+		_fit_room.call_deferred()
+	care_status.visible = not yard_menu.visible and not show_story
 	var home_offer: bool = not session.in_yard and companion_card.visible and data.kind == "invitation"
 	var care_offer: bool = companion_card.visible and data.kind == "care" and not str(data.action).is_empty()
 	home_invite_actions.visible = (home_offer or care_offer) and companion_card.modulate.a == 0
@@ -801,6 +809,14 @@ func _build_care() -> VBoxContainer:
 	care_status.max_lines_visible = 2
 	care_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(care_status)
+	reunion_link = _button("Co się działo?", _read_reunion)
+	reunion_link.flat = true
+	reunion_link.add_theme_font_size_override("font_size", 13)
+	reunion_link.custom_minimum_size.y = 36
+	reunion_link.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	reunion_link.accessibility_name = "Co się działo? Przeczytaj wspomnienie w Albumie."
+	reunion_link.hide()
+	box.add_child(reunion_link)
 	home_invite_actions = HBoxContainer.new()
 	home_invite_actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	home_invite_accept = _button("", _companion_act, true)
@@ -930,6 +946,9 @@ func _build_journal() -> VBoxContainer:
 	var content := VBoxContainer.new()
 	content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(content)
+	album_reunion = _button("Co się działo?", _read_reunion)
+	album_reunion.hide()
+	content.add_child(album_reunion)
 	photos_list = VBoxContainer.new()
 	photos_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	content.add_child(photos_list)
@@ -1341,6 +1360,7 @@ func _fit_room() -> void:
 	# an activity hides the care buttons instead of leaving an empty card.
 	var yard_height := 152.0 if session.timed_course.active() else (192.0 if care_actions.visible or yard_menu.visible else (160.0 if session.visitors.active() else 112.0))
 	var panel_height := (yard_height if session.in_yard else 192.0) if selected_tab == "care" else 274.0
+	if selected_tab == "care" and reunion_link.visible: panel_height += 14
 	var panel_top := nav_y - panel_height - 8 - warning_space
 	if selected_tab == "journal":
 		panel_x = safe_rect.position.x + 12
@@ -1661,6 +1681,8 @@ func _show_profile() -> void:
 	profile_life.text = "Samopoczucie: %s\nCharakter dnia: %s\n%s\n\nMałe dziwactwa\n%s" % [session.feeling_label(), LifeSystem.mood_label(session.pet), session.pet.life.mood_reason, "\n".join(PackedStringArray(LifeSystem.quirk_lines(session.pet)))]
 	profile_life.text += "\n\nUlubione głaski: " + (WellbeingSystem.favorite_label(session.pet) if session.pet.milestones.has("cuddle_favorite") else "odkryjecie podczas przytulania")
 	profile_social.text = "Wasz rytm\n" + DailyRhythm.schedule_label(session.pet) + "\n" + InitiativeSystem.profile_text(session.pet)
+	var favorite_place := SharedActivities.favorite_place(session.pet)
+	if not favorite_place.is_empty(): profile_social.text += "\nUlubione miejsce · " + SharedActivities.PLACE_NAMES[favorite_place]
 	var habits := PersonalitySystem.habit_labels(session.pet)
 	if habits.is_empty(): habits.append("Dopiero się poznajemy")
 	for habit in habits:
@@ -1701,6 +1723,18 @@ func _show_reunion() -> void:
 	if report.is_empty(): return
 	var greeting := session.reunion_greeting(float(report.until) - float(report.from))
 	reunion_text.text = greeting.text + "\n\n" + "\n\n".join(PackedStringArray(report.events)) + "\n\nTa chwila zostaje w Albumie."
+	reunion_pending = true
+	bubble_left = 0
+	bubble.hide()
+	_refresh_companion()
+
+func _read_reunion() -> void:
+	var report: Dictionary = session.pet.life.away_report
+	if report.is_empty(): return
+	if reunion_text.text.is_empty():
+		reunion_text.text = "\n\n".join(PackedStringArray(report.events)) + "\n\nTa chwila zostaje w Albumie."
+	reunion_pending = false
+	_select_tab("journal")
 	reunion_dialog.popup()
 	_position_dialog(reunion_dialog, Vector2i(336, 440))
 
@@ -1729,7 +1763,8 @@ func _refresh() -> void:
 	if room.backdrop.decor != pet.decor:
 		room.backdrop.decor = pet.decor.duplicate()
 		room.backdrop.queue_redraw()
-	_refresh_photos()
+	album_reunion.visible = not pet.life.away_report.is_empty()
+	if selected_tab == "journal": _refresh_photos()
 	if room.animator.sprite.material is ShaderMaterial:
 		room.animator.sprite.material.set_shader_parameter("dirt", clampf((80.0 - float(pet.needs.hygiene)) / 60.0, 0, 1))
 	_update_attention()
@@ -2009,6 +2044,8 @@ func _notification(what: int) -> void:
 		session.flush()
 		get_tree().quit()
 	elif what == NOTIFICATION_APPLICATION_PAUSED:
+		reunion_pending = false
+		reunion_dialog.hide()
 		yard_menu.close()
 		yard_transition.cancel()
 		music.set_backgrounded(true)
@@ -2120,6 +2157,7 @@ func _show_gain(action: String, gains: Dictionary) -> void:
 	_position_feedback()
 
 func _process(delta: float) -> void:
+	if selected_tab == "journal" and app_foreground: _load_visible_photos()
 	var dancing := session.play.kind == "freestyle" and session.play.phase == "dance"
 	play_view.rhythm_enabled = music.enabled and app_foreground and not session.suspended
 	var quiet_music := not app_foreground or dancing
@@ -2384,30 +2422,57 @@ func _refresh_photos() -> void:
 	var signature := JSON.stringify(session.pet.photos)
 	if photo_signature == signature: return
 	photo_signature = signature
+	var kept := {}
 	for child in photos_list.get_children():
-		photos_list.remove_child(child)
-		child.queue_free()
-	for photo in session.pet.photos:
+		var photo: Dictionary = child.get_meta("photo")
+		if photo in session.pet.photos:
+			kept[photo.id] = child
+		else:
+			photos_list.remove_child(child)
+			child.queue_free()
+	for index in session.pet.photos.size():
+		var photo: Dictionary = session.pet.photos[index]
+		if kept.has(photo.id):
+			photos_list.move_child(kept[photo.id], index)
+			continue
 		var box := VBoxContainer.new()
+		box.set_meta("photo", photo.duplicate(true))
 		photos_list.add_child(box)
+		photos_list.move_child(box, index)
 		box.add_child(_label(photo.caption, 15, INK, true))
 		var date := Time.get_datetime_dict_from_unix_time(int(photo.at) + int(Time.get_time_zone_from_system().bias) * 60)
 		box.add_child(_label("%02d.%02d · %02d:%02d" % [date.day, date.month, date.hour, date.minute], 11, MUTED))
 		box.add_child(_button("Usuń z Albumu", func(): _confirm_remove_photo(photo.id)))
-		var path := KeepsakeSystem.photo_path(session.storage.path, photo.id)
-		var picture := Image.new()
-		if not FileAccess.file_exists(path) or picture.load(path) != OK:
-			box.add_child(_label("Plik zdjęcia jest niedostępny.", 13, MUTED))
-			continue
-		var texture := ImageTexture.create_from_image(picture)
 		var preview := TextureRect.new()
-		preview.texture = texture
 		preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		preview.custom_minimum_size = Vector2(0, 160)
 		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		box.add_child(preview)
-		box.add_child(_button("Otwórz zdjęcie", func(): _show_photo(texture, photo.caption)))
+		var open_photo := _button("Otwórz zdjęcie", func(): _show_photo(preview.texture, photo.caption))
+		open_photo.disabled = true
+		box.add_child(open_photo)
+		box.set_meta("preview", preview)
+		box.set_meta("open_photo", open_photo)
+
+func _load_visible_photos() -> void:
+	# The layout has settled. Decode at most one new PNG per frame near the viewport.
+	var area: Rect2 = photos_list.get_parent().get_parent().get_global_rect().grow(180)
+	for box in photos_list.get_children():
+		if not box.has_meta("preview") or not area.intersects(box.get_global_rect()): continue
+		var photo: Dictionary = box.get_meta("photo")
+		var preview: TextureRect = box.get_meta("preview")
+		var open_photo: Button = box.get_meta("open_photo")
+		box.remove_meta("preview")
+		box.remove_meta("open_photo")
+		var path := KeepsakeSystem.photo_path(session.storage.path, photo.id)
+		var picture := Image.new()
+		if not FileAccess.file_exists(path) or picture.load(path) != OK:
+			open_photo.text = "Zdjęcie niedostępne"
+		else:
+			preview.texture = ImageTexture.create_from_image(picture)
+			open_photo.disabled = false
+		return
 
 func _show_photo(texture: Texture2D, caption: String) -> void:
 	var dialog := AcceptDialog.new()

@@ -151,6 +151,10 @@ func _run() -> void:
 	app = current_scene
 	check(app.session.storage.path == live and app.session.pet.pet_id == dog.pet_id and app.today_button.text == "Dziś" and app.session.pet.care_episode.is_empty(), "return to original dog")
 	await _normal_return()
+	app.music.stop()
+	app.effects.stop_all()
+	app.queue_free()
+	await create_timer(0.25).timeout
 	print("CARE TRIAL UI RESULTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 
@@ -170,9 +174,9 @@ func _normal_return() -> void:
 	for key in game.pet.needs: game.pet.needs[key] = 100
 	app._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	await frames()
-	check(app.reunion_dialog.visible and app.reunion_text.text.begins_with("Tęskniłam"), "ordinary return opens with Gloria's own request for company")
+	check(not app.reunion_dialog.visible and app.reunion_text.text.begins_with("Tęskniłam") and app.companion_data.action == "care:sit", "ordinary return offers company without covering Gloria")
 	await capture("powrot-390")
-	app.reunion_dialog.hide()
+	check(app.album_reunion.visible, "full story available in Album")
 	await frames()
 	app.room.focus_pet(false)
 	refresh()
@@ -188,3 +192,9 @@ func _normal_return() -> void:
 	await frames()
 	game.episode.tick(game, 7)
 	check(CareEpisode.kind(game.pet).is_empty() and game.play_readiness().is_empty(), "sitting together in the normal room restores play")
+	refresh()
+	await frames()
+	check(app.reunion_link.is_visible_in_tree() and app.care_actions.get_global_rect().end.y <= app.navigation.position.y, "story link after care fits above navigation")
+	await capture("chwila-390")
+	app.reunion_link.pressed.emit()
+	check(app.selected_tab == "journal" and app.reunion_dialog.visible and app.reunion_text.text.contains("Albumie"), "optional return story opens in Album")

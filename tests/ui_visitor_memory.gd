@@ -41,6 +41,5 @@ func run() -> void:
 	check(app.care_status.text.contains("Znowu razem"), "recognition visible on return")
 	app.session.visitors.finish(app.session, "")
 	print("VISITOR MEMORY UI RESULTS: %d passed, %d failed" % [passed, failed])
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	quit(1 if failed else 0)

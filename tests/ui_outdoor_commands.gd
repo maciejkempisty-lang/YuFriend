@@ -78,6 +78,5 @@ func run() -> void:
 	for child in app.get_children():
 		if child is AcceptDialog and child.visible: check(child.size.x <= 320 and child.size.y <= 616, "eight decorations scroll on 320 px")
 	print("OUTDOOR UI FAILURES: ", failed)
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	quit(1 if failed else 0)

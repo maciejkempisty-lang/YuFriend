@@ -18,6 +18,10 @@ func start(path: String) -> void:
 	play()
 	_update_playback()
 
+func _exit_tree() -> void:
+	if fade != null: fade.kill()
+	stop()
+
 func set_enabled(value: bool) -> void:
 	enabled = value
 	_update_playback()

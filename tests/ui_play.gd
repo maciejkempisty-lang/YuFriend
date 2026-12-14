@@ -208,8 +208,7 @@ func _run() -> void:
 		check(app.play_dialog.position.y + app.play_dialog.size.y <= root.size.y, "rope result fits small and wide windows")
 		app.play_dialog.hide()
 	game.active = false
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	for file in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(file))
 	DirAccess.remove_absolute(directory)
 	print("PLAY UI RESULTS: %d passed, %d failed" % [passed, failed])

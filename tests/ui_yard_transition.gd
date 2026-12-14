@@ -90,6 +90,5 @@ func run() -> void:
 	finish()
 	check(not app.session.in_yard and not app.yard_transition.visible, "night at threshold safely cancels crossing")
 	print("TRANSITION UI: %d passed, %d failed" % [passed, failed])
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	quit(1 if failed else 0)
