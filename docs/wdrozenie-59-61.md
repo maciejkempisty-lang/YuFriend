@@ -48,6 +48,6 @@ sh tools/test_ios_widget.sh
 sh tools/test_ios_reminders.sh
 ```
 
-Skrypt wypisuje osobno diagnostykę silnika. Testy celowo wywołują błędy zapisu i odczytu wadliwej konfiguracji. Podczas części przebiegów przy zamykaniu Godota pojawiały się komunikaty o zasobach audio. Wprowadzono wspólne zatrzymywanie dźwięku przed wyjściem z testów i kontrolę zapisu zrzutów na czystym dysku.
+Skrypt wypisuje osobno diagnostykę silnika. Testy celowo wywołują błędy zapisu i odczytu wadliwej konfiguracji. Podczas części przebiegów przy zamykaniu Godota pojawiały się komunikaty o zasobach audio. Wprowadzono wspólne zatrzymywanie dźwięku przed wyjściem z testów i kontrolę zapisu zrzutów na czystym dysku. Końcowy import i przebieg 92 zestawów zapisał sześć oczekiwanych obrazów testu dymków. Po poprawce zamykania dwóch pozostałych scen obie próby (`ui_sit_marker` oraz `ui_smoke`) przeszły osobno bez ostrzeżeń o zasobach.
 
 Pozostają obserwacje wymagające człowieka i fizycznego sprzętu. Obejmują gesty i wibracje, blokadę ekranu w trakcie drzemki i wspólnego siedzenia, odświeżenie małego i średniego widżetu, faktyczne doręczenie oraz odwołanie przypomnienia. [Próba tygodniowa](test-tygodniowy.md) opisuje kryteria odbioru z udziałem graczy.

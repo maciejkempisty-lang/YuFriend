@@ -255,8 +255,7 @@ func _run() -> void:
 	check(app.footer_label.visible and app.sheet.get_rect().end.y <= app.footer_label.position.y, "save warning has its own space below actions")
 	await capture_panorama()
 	game.active = false
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	_cleanup()
 	print("UI RESULTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

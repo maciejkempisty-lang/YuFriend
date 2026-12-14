@@ -83,7 +83,6 @@ func run() -> void:
 	app.session._process(2)
 	check(requests[0] == 0, "leaving during preparation prevents delayed animation")
 	check(app.session.training.phase == "idle", "leaving training cancels marker trial")
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	print("SIT MARKER UI FAILURES: ",failed)
 	quit(1 if failed else 0)
