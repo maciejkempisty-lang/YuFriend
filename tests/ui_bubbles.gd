@@ -10,6 +10,8 @@ func _initialize() -> void:
 	call_deferred("_run")
 
 func _run() -> void:
+	var shots := ProjectSettings.globalize_path("res://test-results")
+	check(DirAccess.make_dir_recursive_absolute(shots) == OK, "screenshot directory")
 	directory = (OS.get_environment("YUFRIEND_TEST_ROOT") if not OS.get_environment("YUFRIEND_TEST_ROOT").is_empty() else "user://").path_join("qa-bubbles-%s" % Time.get_ticks_usec())
 	app = load("res://scenes/Main.tscn").instantiate()
 	app.save_path_override = directory.path_join("pet.json")
@@ -74,7 +76,8 @@ func _run() -> void:
 						visible_rects.append(rect)
 					if layout.x in [390, 320, 1080] and x == RoomLayout.START.x and clip == "sit_idle":
 						await RenderingServer.frame_post_draw
-						root.get_texture().get_image().save_png("res://test-results/bubbles-%d-%s.png" % [layout.x, "close" if closeup else "normal"])
+						var file := shots.path_join("bubbles-%d-%s.png" % [layout.x, "close" if closeup else "normal"])
+						check(root.get_texture().get_image().save_png(file) == OK, "bubble screenshot saved")
 	for key in ["feedback", "gain"]: check(shown[key] >= 20, "%s remains readable in ordinary layouts (%d cases)" % [key, shown[key]])
 	check(shown.thought == 0, "passive thoughts yield to immediate feedback at every size")
 	app.bubble_left = 0
@@ -82,8 +85,7 @@ func _run() -> void:
 	app._position_feedback()
 	check(app.companion_card.visible and app.companion_card.modulate.a > 0, "thought returns after feedback expires")
 	app.session.active = false
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	for file in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(file))
 	DirAccess.remove_absolute(directory)
 	print("BUBBLE UI RESULTS: %d passed, %d failed" % [passed, failed])

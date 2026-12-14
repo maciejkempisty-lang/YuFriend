@@ -92,7 +92,6 @@ func run() -> void:
 	check(app.bath_dialog.size.x <= 320 and app.bath_dialog.size.y <= 640, "bath fits narrow screen")
 	app.bath_dialog.hide()
 	await process_frame
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	print("BATH FAILURES: ", failed)
 	quit(1 if failed else 0)

@@ -171,8 +171,7 @@ func _run() -> void:
 	app._process(0)
 	check(not app.companion_card.visible, "backgrounding hides the bubble")
 	game.active = false
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	for file in DirAccess.get_files_at(directory): DirAccess.remove_absolute(directory.path_join(file))
 	DirAccess.remove_absolute(directory)
 	print("COMPANION UI RESULTS: %d passed, %d failed" % [passed, failed])

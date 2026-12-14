@@ -41,8 +41,7 @@ func run() -> void:
 	app.keyboard_height_override = -1
 	await shot("welcome")
 	check(Rect2(Vector2.ZERO, app.size).encloses(Rect2(Vector2(app.first_meeting.position), Vector2(app.first_meeting.size))), "naming dialog fits small phone")
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	spawn(path)
 	await process_frame
 	check(app.first_meeting != null and app.first_meeting.visible, "interrupted first meeting resumes")
@@ -56,8 +55,7 @@ func run() -> void:
 	app._refresh()
 	check(app.name_label.text == "Luna", "header shows the chosen name")
 	check(app.session.storage.load_pet().pet.pet_name == "Luna", "name persisted")
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	spawn(path)
 	await process_frame
 	check(app.first_meeting == null and app.session.pet.pet_id == id, "restart retains identity without onboarding")
@@ -93,7 +91,6 @@ func run() -> void:
 	await process_frame
 	check(app.sheet.get_global_rect().end.x <= app.size.x, "home panel shrinks after yard invitation")
 	check(app.care_buttons.pet.get_global_rect().end.x <= app.size.x, "all five home actions remain visible")
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	print("STAGE2 UI FAILURES: ",failed)
 	quit(1 if failed else 0)
