@@ -219,3 +219,73 @@ for stamp in ["2026-03-28T08:00:00+01:00", "2026-10-24T08:00:00+02:00", "2026-11
     }
 }
 print("Seven-day reminders: \(checks) planner checks passed")
+
+var emotional = pet(at: weekStart, low: [])
+emotional.rhythmOffset = 0
+emotional.emotion = PetEmotion(parts: Dictionary(uniqueKeysWithValues: PetNeed.allCases.map { ($0.rawValue, 90.0) }), joy: 0, lonely: 14400, awake: 14400, at: emotional.savedAt)
+let emotionalPlan = plan(emotional, at: weekStart)
+check(emotionalPlan.first?.need == .play && emotionalPlan.first!.body.contains("Piłka"), "A rested lonely dog invites a specific game at the first wake")
+check(emotionalPlan.contains { $0.need == .contact && $0.date > weekStart.addingTimeInterval(6 * 86400) }, "A long absence still gets a quiet invitation on the seventh day")
+let twoWakePeriods = date("2026-11-15T13:00:00+01:00")
+check(emotionalPlan.allSatisfy { $0.date < twoWakePeriods || $0.need != .play }, "No invitations to a game Gloria will decline on return")
+check(emotional.projected(at: twoWakePeriods.addingTimeInterval(-1), calendar: calendar).care == nil, "No absence episode before two missed awake hours")
+check(emotional.projected(at: twoWakePeriods, calendar: calendar).care?.fromAbsence == true, "Two hours exactly trigger absence sadness in the forecast")
+for reminder in emotionalPlan {
+    let social = emotionalPlan.filter { $0.isSocial && $0.date > reminder.date.addingTimeInterval(-86400) && $0.date <= reminder.date }
+    check(social.count <= 2, "Play and contact share two social slots in a rolling day")
+}
+var hungry = pet(at: weekStart, low: [.fullness])
+hungry.rhythmOffset = 0
+hungry.emotion = emotional.emotion
+check(plan(hungry, at: weekStart).first?.need == .fullness, "Critical hunger gets reported before an invitation")
+let beforeWake = date("2026-11-15T08:59:00+01:00")
+var tired = PetSnapshot(version: 1, petID: "tired", name: "Gloria", savedAt: beforeWake.timeIntervalSince1970,
+    needs: ["fullness": 90, "energy": 32, "hygiene": 90, "play": 90, "contact": 90], resting: false, sociability: 0.5, mood: "calm")
+tired.rhythmOffset = 0
+tired.emotion = emotional.emotion
+check(plan(tired, at: beforeWake).first?.need == .contact, "A less energetic dog asks for closeness")
+var exhausted = pet(at: beforeWake, low: [.energy, .play])
+exhausted.rhythmOffset = 0
+exhausted.emotion = emotional.emotion
+check(plan(exhausted, at: beforeWake).first?.date != date("2026-11-15T09:00:00+01:00"), "An exhausted dog does not send an invitation it cannot honor")
+let eveningStatus = emotional.projected(at: date("2026-11-15T21:15:00+01:00"), calendar: calendar)
+check(eveningStatus.companyRequest == .contact && eveningStatus.headline == "Posiedzisz ze mną?", "The widget offers quiet company after a long absence")
+let earlier = [date("2026-11-14T18:00:00+01:00"), date("2026-11-15T09:00:00+01:00")]
+let midday = date("2026-11-15T11:00:00+01:00")
+var classified = PetReminderLedger()
+classified.reserve(earlier.map { PetReminder(date: $0, need: .fullness, name: "Gloria") })
+classified.cancelPending(at: midday)
+let persisted = try JSONDecoder().decode(PetReminderLedger.self, from: JSONEncoder().encode(classified))
+let replan = PetReminderPlan.make(snapshot: emotional, now: midday, consumed: persisted.consumed, consumedSocial: persisted.socialDates, calendar: calendar)
+check(persisted.isValid && replan.first?.need == .play && replan.first?.date == date("2026-11-15T12:00:00+01:00"), "Two food notices do not exhaust social slots after reopening")
+var old = PetReminderLedger()
+old.pending = earlier
+old.cancelPending(at: midday)
+check(old.socialDates == earlier, "Pre-update reservations conservatively keep their original cap")
+print("Emotional reminders: \(checks) planner checks passed")
+var recovering = emotional
+let until = midday.addingTimeInterval(2 * 3600).timeIntervalSince1970
+recovering.careEpisode = PetCareEpisode(kind: "weak", until: until, stage: 1)
+let duringCare = PetReminderPlan.make(snapshot: recovering, now: midday, consumed: [], calendar: calendar)
+check(duringCare.allSatisfy { !$0.isSocial || $0.date.timeIntervalSince1970 >= until }, "No play or cuddle invitations during a care episode")
+check(duringCare.contains { $0.isSocial && $0.date.timeIntervalSince1970 >= until }, "Invitations resume after recovery")
+recovering.careEpisode = PetCareEpisode(kind: "sick", until: 0, stage: 0)
+check(plan(recovering, at: weekStart).allSatisfy { !$0.isSocial }, "Untreated illness suppresses game and cuddle invitations for the full week")
+print("Care reminders: \(checks) planner checks passed")
+
+recovering.careEpisode?.sickAfter = weekStart.timeIntervalSince1970 + 604800
+let sickPlan = plan(recovering, at: weekStart)
+let medicine = sickPlan.filter { $0.medicineID != nil }
+check(medicine.count == 1 && medicine[0].body.contains("Podasz mi lek?"), "One specific medicine request per illness")
+var medicineLedger = PetReminderLedger()
+medicineLedger.reserve(sickPlan)
+medicineLedger.cancelPending(at: weekStart)
+check(medicineLedger.lastMedicineID == nil, "Cancelling a future reservation does not consume it")
+medicineLedger.reserve(sickPlan)
+medicineLedger = try JSONDecoder().decode(PetReminderLedger.self, from: JSONEncoder().encode(medicineLedger))
+medicineLedger.cancelPending(at: medicine[0].date)
+let afterRequest = PetReminderPlan.make(snapshot: recovering, now: medicine[0].date, consumed: medicineLedger.consumed, lastMedicineID: medicineLedger.lastMedicineID, calendar: calendar)
+check(afterRequest.allSatisfy { $0.medicineID == nil }, "Reopening after a due request cannot repeat it")
+recovering.careEpisode = PetCareEpisode(kind: "sick", until: weekStart.timeIntervalSince1970 + 60, stage: 1)
+check(plan(recovering, at: weekStart).allSatisfy { $0.medicineID == nil }, "A dose cancels the medicine request even before recovery")
+print("Medicine reminders: \(checks) planner checks passed")

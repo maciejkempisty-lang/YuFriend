@@ -671,3 +671,19 @@ wieczornej. Pozostałe postępy, sztuczki, więź, ogródek i Album są niezmien
 schema v17. Zrzut fizycznego telefonu pokazuje odpoczywającą Glorię.
 Nie wykonywano rund w rzeczywistym zapisie; ocena gestów pozostaje do próby
 użytkownika. Kopie, manifest i raport: `exports/ios-agility-v43/` (poza Git).
+
+
+## Build 47 — trwałe samopoczucie, 7 grudnia 2026
+
+Zainstalowano i uruchomiono build 47 na MagicPhone. Bazą jest zweryfikowany `origin/main` `1b473448f08978934809b7dba076ca7b0c275680` oraz lokalny pakiet samopoczucia. Grafiki, sceny, układ interfejsu i sekwencje animacji pozostają zgodne z main; przebudowa z `codex/scene-layers` nie została przeniesiona.
+
+Przed instalacją wykonano pełną kopię Documents. Wszystkie 36 plików po instalacji, przed uruchomieniem, było identycznych bajtowo. Po uruchomieniu potwierdzono zapis v18, imię Gloria, zachowanie trwałych postępów i zdjęć oraz stan emocji z zerową tęsknotą na starcie migracji. Zachowana jest również kopia v17. Świeża kopia danych przeszła 124 sprawdzenia migracji i samopoczucia. Kompilacja Xcode i weryfikacja podpisu zakończyły się powodzeniem.
+
+Przypomnienia mają status `on`; przy grze na pierwszym planie `pending: 0` jest oczekiwane. Po przejściu w tło status urządzenia i ledger potwierdziły 28 zaplanowanych przypomnień. Ocena codziennego tempa emocji pozostaje do sprawdzenia. Instalacja nie potwierdza jeszcze dostarczenia powiadomień ani komfortu zabawy na telefonie. Dowody i kopie: `exports/ios-emotions-v47/`.
+
+
+## Build 49 — różnorodność i stabilność, 7 grudnia 2026
+
+Build 49 obejmuje pakiety 48 i 49, oparte na zweryfikowanym origin/main `1b473448f08978934809b7dba076ca7b0c275680`. Zainstalowano go jako aktualizację i uruchomiono na MagicPhone. Przed uruchomieniem wszystkie 38 plików Documents było identycznych bajtowo z kopią sprzed instalacji. Po uruchomieniu potwierdzono zachowanie trwałych postępów i zdjęć Glorii oraz zapis v18.
+
+Weryfikacja: 45/45 zestawów logiki, 136 sprawdzeń na kopii Glorii, 16 sprawdzeń UI, 5592 sprawdzenia widgetu i 894 projekcje zgodne z Godot, testy planera i kontrolera przypomnień. Kompilacja Xcode i podpis poprawne. Ocena naturalności zaproszeń i trzyminutowej przerwy należy do testów użytkownika. Raport można skopiować z profilu pieska. Kopie i dowody: `exports/ios-variety-v49/`.

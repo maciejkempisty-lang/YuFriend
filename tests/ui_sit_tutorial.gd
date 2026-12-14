@@ -32,7 +32,6 @@ func run() -> void:
  app._select_tab("training")
  app._choose_trick("sit")
  var before := app.session.pet.to_dict()
- before.erase("last_seen_at")
  check(not app.sit_tutorial_seen and app.guided_button.text == "Zacznij od pokazu", "first attempt is clearly a demonstration")
  check(app._sit_explanation().contains("Gloria zna Siad (100%)"), "explains why mastered Gloria skips the gesture")
  root.grab_focus()
@@ -61,7 +60,12 @@ func run() -> void:
  check(demo.phase == "done" and app.sit_tutorial_seen, "reward completes tutorial")
  await shot("done-320")
  var after := app.session.pet.to_dict()
- after.erase("last_seen_at")
+ check(after.last_seen_at >= before.last_seen_at and after.emotion.at >= before.emotion.at, "focus saves keep the visit clock monotonic")
+ for state: Dictionary in [before, after]:
+  # Opening a native window may flush the save. Compare the remaining rest, not its wall-clock anchor.
+  state.emotion.pause_until = snappedf(maxf(0, state.emotion.pause_until - state.emotion.at), 0.01)
+  state.emotion.erase("at")
+  state.erase("last_seen_at")
  check(before == after, "demo preserves every gameplay field including fatigue and all skills")
  var config := ConfigFile.new()
  check(config.load(app.ui_settings_path) == OK and config.get_value("tutorial", "sit_marker_demo", false), "completion is persisted in UI preferences")

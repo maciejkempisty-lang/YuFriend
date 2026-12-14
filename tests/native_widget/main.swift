@@ -15,6 +15,8 @@ for (index, fixture) in fixtures.enumerated() {
     var fixtureCalendar = Calendar.current
     if fixture["utc"] as? Bool == true { fixtureCalendar.timeZone = TimeZone(secondsFromGMT: 0)! }
     let status = snapshot.projected(at: Date(timeIntervalSince1970: at), calendar: fixtureCalendar)
+    if let emotion = fixture["emotion"] as? String { check(status.emotionLabel == emotion, "Emotion parity \(index)") }
+    if let display = fixture["display"] as? String { check(status.moodLabel == display, "Visible mood parity \(index)") }
     let expected = fixture["needs"] as! [String: Double]
     for need in PetNeed.allCases {
         check(abs(status.value(need) - expected[need.rawValue]!) < 0.00001, "Godot parity fixture \(index): \(need)")
@@ -23,6 +25,42 @@ for (index, fixture) in fixtures.enumerated() {
 }
 
 let sampleSave = fixtures[0]["save"] as! [String: Any]
+for (kind, label) in [("sad", "Smutna"), ("weak", "Osłabiona")] {
+    var file = sampleSave
+    var dog = file["pet"] as! [String: Any]
+    let seen = dog["last_seen_at"] as! Double
+    dog["care_episode"] = ["kind": kind, "stage": 0, "until": seen + 600]
+    dog["resting"] = false
+    file["pet"] = dog
+    let s = PetSnapshot.fromGameSave(try JSONSerialization.data(withJSONObject: file))!
+    let status = s.projected(at: Date(timeIntervalSince1970: seen))
+    check(status.moodLabel.lowercased().contains(label.lowercased()) && status.companyRequest == nil, "Care episode is visible")
+    check(s.projected(at: Date(timeIntervalSince1970: seen + 600)).care == nil, "Expired care episode")
+    if kind == "sad" {
+        dog["care_episode"] = ["kind": kind, "stage": 1, "until": seen + 600]
+        file["pet"] = dog
+        let calmer = PetSnapshot.fromGameSave(try JSONSerialization.data(withJSONObject: file))!
+        check(calmer.projected(at: Date(timeIntervalSince1970: seen)).moodLabel.lowercased().contains("spokojniejsza"), "Paw stage matches game")
+    }
+}
+var sickFile = sampleSave
+var sickDog = sickFile["pet"] as! [String: Any]
+let sickSeen = sickDog["last_seen_at"] as! Double
+sickDog["resting"] = false
+func sickSnapshot(stage: Int, until: Double) throws -> PetSnapshot? {
+    sickDog["care_episode"] = ["kind": "sick", "stage": stage, "until": until]
+    sickFile["pet"] = sickDog
+    return PetSnapshot.fromGameSave(try JSONSerialization.data(withJSONObject: sickFile))
+}
+let untreated = try sickSnapshot(stage: 0, until: 0)!
+let farAhead = untreated.projected(at: Date(timeIntervalSince1970: sickSeen + 14 * 86400))
+check(farAhead.moodLabel == "Chora" && farAhead.headline == "Podasz mi lek?" && farAhead.companyRequest == nil, "Only medicine ends untreated illness")
+let treated = try sickSnapshot(stage: 1, until: sickSeen + 60)!
+check(treated.widgetTimelineDates(from: Date(timeIntervalSince1970: sickSeen))[1] == Date(timeIntervalSince1970: sickSeen + 60), "Widget refresh includes the end of recovery between quarter-hour entries")
+check(treated.projected(at: Date(timeIntervalSince1970: sickSeen + 59)).headline.contains("Lek już dostałam"), "Show rest after the dose")
+check(treated.projected(at: Date(timeIntervalSince1970: sickSeen + 60)).care == nil, "Automatic recovery deadline matches the game")
+let invalidMedicine = try sickSnapshot(stage: 1, until: 0)
+check(invalidMedicine == nil, "Reject a dose without a recovery deadline")
 var legacySave = sampleSave
 legacySave["schema_version"] = 4
 check(PetSnapshot.fromGameSave(try JSONSerialization.data(withJSONObject: legacySave)) != nil, "Keep reading v4 alongside v5")

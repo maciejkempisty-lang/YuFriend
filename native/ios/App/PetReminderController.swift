@@ -139,9 +139,10 @@ import OSLog
         }
         guard !foreground else { status("on"); return }
         guard !clockRolledBack else { status("clock_error"); return }
-        let reminders = PetReminderPlan.make(snapshot: snapshot, now: now, consumed: ledger.consumed, calendar: calendar)
+        let reminders = PetReminderPlan.make(snapshot: snapshot, now: now, consumed: ledger.consumed,
+                                            consumedSocial: ledger.socialDates, lastMedicineID: ledger.lastMedicineID, calendar: calendar)
         // Reserve durably before adding requests: a crash cannot reset the cap.
-        ledger.pending = reminders.map(\.date)
+        ledger.reserve(reminders)
         guard persistLedger() else { status("storage_error"); return }
         for (index, reminder) in reminders.enumerated() {
             guard current == revision else { break }
@@ -155,7 +156,7 @@ import OSLog
                 try await center.add(UNNotificationRequest(identifier: identifiers[index], content: content, trigger: trigger))
             } catch {
                 center.removePending(identifiers)
-                ledger.pending = []
+                ledger.reserve([])
                 _ = persistLedger()
                 status("error")
                 return

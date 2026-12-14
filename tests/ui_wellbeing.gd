@@ -44,38 +44,35 @@ func _run() -> void:
 	app.app_foreground = true
 	app._update_attention()
 	step(0.01)
+	app.session.wellbeing.lonely_seconds = 14400
 	for key in app.session.wellbeing.parts: app.session.wellbeing.parts[key] = 30.0
 	app.session.wellbeing.parts.contact = 10.0
 	app.session.wellbeing.joy = 0
 	app._refresh()
 	app._refresh_companion()
-	check(app.companion_action.text == "Przytul" and app.companion_label.text.contains("Posiedzisz"), "sad dog asks for concrete soothing action")
+	check(app.companion_action.text == "Przytul" and app.companion_label.text.contains("Brakuje"), "sad dog asks for concrete soothing action")
 	app.companion_action.pressed.emit()
 	await process_frame
 	await process_frame
 	check(app.cuddle_dialog.visible and app.session.cuddle.running(), "request opens cuddle scene")
+	check(app.cuddle_dialog.position.y >= 0 and app.cuddle_dialog.position.y + app.cuddle_dialog.size.y <= root.size.y, "first opening leaves both hint and finish button on screen")
 	await capture("cuddle-390")
 	var view: CuddleView = app.cuddle_view
 	var model: CuddleSystem = app.session.cuddle
-	press(view, Vector2(0.30, 0.60), true, 0)
-	move(view, Vector2(0.45, 0.60), 1)
-	check(model.point.is_equal_approx(Vector2(0.30, 0.60)), "second finger cannot take over cuddle")
-	for index in 340:
-		step(0.05)
-		var x := 0.30 + (1 - absf(fmod((index + 1) * 0.05, 4.0) - 2) / 2) * 0.30
-		move(view, Vector2(x, 0.60), 0)
-		if model.phase != "stroke": break
-	press(view, model.point, false, 0)
-	check(model.phase == "find", "touch movement really advances cuddle")
-	await capture("favorite-390")
-	var center: Vector2 = CuddleSystem.SPOTS[model.favorite]
-	press(view, center + Vector2(0.03, 0), true, 0)
-	for index in 50:
-		step(0.05)
-		move(view, center + Vector2.from_angle((index + 1) * 0.2) * 0.03, 0)
-	press(view, center, false, 0)
+	var fur := fur_patch(view)
+	check(fur.x > 0, "find an opaque patch on the actual puppy sprite")
+	press(view, Vector2(0.02, 0.02), true, 0)
+	move(view, Vector2(0.30, 0.02), 0)
+	press(view, Vector2(0.30, 0.02), false, 0)
+	check(model.distance == 0, "stroking the background does nothing")
+	press(view, fur / view.size, true, 0)
+	move(view, (fur + Vector2(0, 7)) / view.size, 1)
+	check(model.distance == 0, "second finger cannot take over")
+	for offset in [Vector2(0, 8), Vector2(8, 8), Vector2(0, 0), Vector2(0, 8)]:
+		move(view, (fur + offset) / view.size, 0)
+	press(view, (fur + Vector2(0, 8)) / view.size, false, 0)
 	step(0.01)
-	check(model.phase == "result" and app.session.pet.milestones.has("cuddle_favorite"), "touch completion records favorite")
+	check(model.phase == "result" and app.session.pet.milestones.has("cuddle_favorite"), "vertical, sideways and diagonal touch on fur settles the cuddle")
 	check(WellbeingSystem.state(app.session.wellbeing.score()) >= 2, "sadness visibly improves within one ritual")
 	await capture("result-390")
 	app.cuddle_dialog.hide()
@@ -97,11 +94,72 @@ func _run() -> void:
 		check(not app.cuddle_dialog.visible and model.phase == "idle", "background closes and cancels ritual")
 		app._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 		app.session.player_activity()
+	await test_room_strokes()
 	app.session.active = false
 	app.queue_free()
 	await process_frame
 	print("WELLBEING UI RESULTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
+
+func test_room_strokes() -> void:
+	var room: RoomView = app.room
+	app.app_foreground = true
+	app._select_tab("care")
+	room.focus_pet(false)
+	room.animator.set_process(false)
+	app._update_attention()
+	await process_frame
+	var patch := Vector2.INF
+	var bounds := room.pet_screen_bounds()
+	for y in range(ceili(bounds.position.y), floori(bounds.end.y), 2):
+		for x in range(ceili(bounds.position.x), floori(bounds.end.x), 2):
+			var pos := Vector2(x, y)
+			if room.action_at(pos) != "pet": continue
+			if room._hits_pet(room.screen_to_world(pos)) and room._hits_pet(room.screen_to_world(pos + Vector2(4, 4))):
+				patch = pos
+				break
+		if patch.is_finite(): break
+	check(patch.is_finite(), "visible fur receives direct room gestures")
+	if not patch.is_finite(): return
+	var camera := room.camera_center()
+	var sounds: Array[String] = []
+	app.session.sound_requested.connect(func(id: String): sounds.append(id))
+	press(room, patch / room.size, true, 0)
+	move(room, (patch + Vector2(4, 4)) / room.size, 1)
+	check(sounds.is_empty(), "another finger cannot pet or pan")
+	for i in 12:
+		var pos := patch + (Vector2(4, 4) if i % 2 == 0 else Vector2.ZERO)
+		move(room, pos / room.size, 0)
+	check(app.session.room_cuddle and not app.cuddle_dialog.visible, "petting works directly in the room")
+	check(app.session.cuddle.phase == "result" and sounds.count("purr") == 1, "short diagonal strokes make the dog purr once and wag")
+	check(room.camera_center().is_equal_approx(camera), "stroking fur does not move the camera")
+	press(room, patch / room.size, false, 0)
+	check(not app.session.room_cuddle and app.session.cuddle.phase == "idle", "lifting the room finger releases the puppy")
+	test_spots(room.animator)
+
+func test_spots(animator: PetAnimator) -> void:
+	var sounds: Array[String] = []
+	app.room.sound_requested.connect(func(id: String): sounds.append(id))
+	for clip in ["idle", "idle_lie"]:
+		animator._start(clip)
+		animator.sprite.pause()
+		var sprite := animator.sprite
+		var frame := sprite.sprite_frames.get_frame_texture(sprite.animation, 0)
+		var spots := [Vector2(0.53, 0.32), Vector2(0.73, 0.42), Vector2(0.38, 0.56)]
+		if clip == "idle_lie": spots = [Vector2(0.54, 0.46), Vector2(0.76, 0.56), Vector2(0.32, 0.66)]
+		for mirrored in [true, false]:
+			animator.facing_left = mirrored
+			animator._apply_transform()
+			for index in spots.size():
+				var uv: Vector2 = spots[index]
+				if mirrored: uv.x = 1.0 - uv.x
+				var target := uv * frame.get_size()
+				var sample := animator.sample_stroke(sprite.to_global(target - Vector2(5, 0)), sprite.to_global(target + Vector2(5, 0)))
+				check(sample.fraction == 1.0 and sample.spot == index, "visible ear, chin and back match %s mirrored=%s spot=%d" % [clip, mirrored, index])
+	animator._start("chin_lift")
+	check(animator.real_clip and not sounds.has("bark"), "chin lift plays without a bark")
+	animator._start("nuzzle")
+	check(animator.real_clip and sounds.is_empty(), "nuzzling has a real, quiet animation")
 
 func step(seconds: float) -> void:
 	app.app_foreground = true
@@ -110,18 +168,28 @@ func step(seconds: float) -> void:
 	app._refresh()
 	app.cuddle_view._process(seconds)
 
+func fur_patch(view: CuddleView) -> Vector2:
+	for y in range(5, int(view.size.y) - 10, 4):
+		for x in range(5, int(view.size.x) - 10, 4):
+			var point := Vector2(x, y)
+			var solid := true
+			for offset in [Vector2.ZERO, Vector2(8, 8), Vector2(0, 8), Vector2(4, 4)]:
+				if not view.puppy.hits_sprite(view.get_global_transform() * (point + offset)): solid = false
+			if solid: return point
+	return Vector2.ZERO
+
 func press(view: Control, point: Vector2, down: bool, index: int) -> void:
 	var event := InputEventScreenTouch.new()
-	event.position = point * view.size
+	event.position = view.get_global_transform_with_canvas() * (point * view.size)
 	event.index = index
 	event.pressed = down
-	view._on_input(event)
+	view.get_viewport().push_input(event, true)
 
 func move(view: Control, point: Vector2, index: int) -> void:
 	var event := InputEventScreenDrag.new()
-	event.position = point * view.size
+	event.position = view.get_global_transform_with_canvas() * (point * view.size)
 	event.index = index
-	view._on_input(event)
+	view.get_viewport().push_input(event, true)
 
 func capture(label: String) -> void:
 	app._refresh()

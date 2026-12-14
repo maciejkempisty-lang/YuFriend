@@ -87,8 +87,7 @@ func _initialize() -> void:
 	s.free()
 	s = game()
 	s.weather.override_kind = "after_rain"
-	s._initiative_wait = 0
-	s._spontaneous()
+	s._process(InitiativeSystem.VISIT_DELAY)
 	check(not s.invitation.is_empty(), "autonomous brain makes a yard offer")
 	var learned: Dictionary = s.pet.social.responses.duplicate(true)
 	s._finish_invitation("ignored")

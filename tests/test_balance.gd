@@ -47,6 +47,7 @@ func _initialize() -> void:
 	training.reward(pet, "praise")
 	check(pet.skills.sit.mastery == 100 and PracticeSystem.form(pet, "sit") == 100, "newly mastered trick starts at full form even with legacy low form")
 	var session := GameSession.new()
+	session.storage = SaveSystem.new(preload("res://tests/helper_paths.gd").data_root().path_join("test_balance-%d/pet.json" % Time.get_ticks_usec()))
 	session.pet = PetState.create(52)
 	session.active = true
 	session.local_clock = func(): return 300 * 86400.0 + 12 * 3600

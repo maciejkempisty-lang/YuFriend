@@ -107,6 +107,8 @@ func praise(s: GameSession) -> bool:
 	var adventure_completed := DailyAdventure.record(s.pet, "trick", s._local_now())
 	cancel() # Consume the opportunity even if storage fails; no double reward.
 	s.activity = "hide" if s.hide_game.active() else "idle"
+	s.wellbeing.shared_time("outdoor_commands")
+	SharedActivities.record(s.pet, "training")
 	if not s.flush():
 		s.pet = PetState.from_dict(before)
 		s.changed.emit()

@@ -55,6 +55,7 @@ const MEMORIES := {
 	"touch_play_cups": "Pamiętasz naszą pierwszą zabawę w szukanie?"
 }
 
+var _contact_elapsed := 0.0
 var _context := ""
 var _quiet_left := QUIET_SECONDS
 var _quiet_index := 0
@@ -76,14 +77,52 @@ func describe(game: GameSession, visible_delta: float = 0.0) -> Dictionary:
 			text = {"feed": "Już idę do miski!", "rest": "Już idę do legowiska.",
 				"touch_ball": "Biegnę po piłkę!"}.get(game._pending_action, "Już biegnę!")
 		return _line("activity", text, "", "", game)
+	var urgent := game.care_before_company()
+	if not urgent.is_empty() and CareEpisode.kind(pet) != CareEpisode.SICK:
+		if game.wake_report_left > 0:
+			var report := wake_report(game)
+			return _line("wake", report.text, report.action, report.label, game)
+		var words: Array = NEEDS[urgent]
+		return _line("need", words[0], words[1], words[2], game)
+	if not CareEpisode.kind(pet).is_empty():
+		var care := _care_response(game)
+		return _line("care", care.text, care.action, care.label, game)
+	# A real invitation can satisfy low play or contact. Keep its accept/later
+	# buttons ahead of generic thoughts about the very same need.
+	if not game.invitation.is_empty():
+		var kind: String = game.invitation.kind
+		var words: Array = YardInvitations.WORDS[kind] if YardInvitations.WORDS.has(kind) else INVITATIONS[kind]
+		var text: String = words[0]
+		if game.invitation.get("follow_up", false):
+			text = InitiativeSystem.FOLLOW_UP[kind][0]
+		elif game.invitation.get("delivered", false):
+			text = "Mam piłkę! Rzucisz?" if kind == "ball" else "Mam linę! Chwycisz drugi koniec?"
+		return _line("invitation", text, "invite:" + kind, words[1], game)
+	if SharedActivities.quiet(pet):
+		return _line("thought", "Dobrze mi po naszej wspólnej chwili. Teraz trochę odpocznę.", "", "", game)
+	if InitiativeSystem.resting_after_offer(pet):
+		return _line("thought", "Zajmę się przez chwilę swoimi sprawami.", "", "", game)
+	if game.wake_report_left > 0:
+		var report := wake_report(game)
+		return _line("wake", report.text, report.action, report.label, game)
+	if game.wellbeing.misses_company():
+		_contact_elapsed += maxf(0, visible_delta)
+		# A short invitation followed by a quiet interval; render refreshes do not advance it.
+		if fposmod(_contact_elapsed, 180.0) < 30:
+			var playful := not DailyRhythm.quiet(pet, game._local_now()) and game.wellbeing.score() >= 35 and float(pet.needs.energy) >= 60 and pet.fatigue < 40 and game.play_readiness().is_empty()
+			var recent_play := -INF
+			for key in game.wellbeing.rewards:
+				if key == "play" or str(key).begins_with("round_") or key in ["timed_course", "yard_course"]:
+					recent_play = maxf(recent_play, float(game.wellbeing.rewards[key].at))
+			playful = playful and game.wellbeing.awake_seconds - recent_play >= 1200
+			return _line("need", "Pobawimy się razem przez chwilę?" if playful else "Brakuje mi wspólnych chwil. Przytulisz mnie?", "play" if playful else "cuddle", "Pobaw się" if playful else "Przytul", game)
+		return _line("thought", "Lubię być blisko Ciebie.", "", "", game)
+	else: _contact_elapsed = 0
 	if game.wellbeing.reunion_left > 0:
 		return _line("thought", "Miło Cię znowu widzieć! Posiedzisz ze mną?", "cuddle", "Przytul", game)
 	if WellbeingSystem.state(game.wellbeing.score()) == 0:
 		var words: Array = NEEDS[game.wellbeing.lowest_part()]
 		return _line("need", words[0], words[1], words[2], game)
-	if game.wake_report_left > 0:
-		var report := wake_report(game)
-		return _line("wake", report.text, report.action, report.label, game)
 	# Exhaustion prevents play even when the play meter is the lowest one.
 	var need := "energy" if float(pet.needs.energy) < 28 or pet.fatigue >= 75 else ""
 	var lowest := NEED_LIMIT
@@ -95,9 +134,6 @@ func describe(game: GameSession, visible_delta: float = 0.0) -> Dictionary:
 	if not need.is_empty():
 		var words: Array = NEEDS[need]
 		return _line("need", words[0], words[1], words[2], game)
-	if not game.invitation.is_empty():
-		var words: Array = YardInvitations.WORDS[game.invitation.kind] if YardInvitations.WORDS.has(game.invitation.kind) else INVITATIONS[game.invitation.kind]
-		return _line("invitation", words[0], "invite:" + str(game.invitation.kind), words[1], game)
 	var memories: Array = []
 	for entry in pet.journal:
 		if MEMORIES.has(entry.key):
@@ -126,11 +162,20 @@ func describe(game: GameSession, visible_delta: float = 0.0) -> Dictionary:
 
 func _line(kind: String, text: String, action: String, label: String, game: GameSession) -> Dictionary:
 	var enabled := game.writable and not game.suspended
+	if game.in_yard and action in ["feed", "clean"]:
+		action = "home"
+		label = "Wróć do domu"
 	if action == "album": enabled = not game.suspended
 	elif action == "cuddle": enabled = enabled and game.can_pet()
 	elif action == "play": enabled = enabled and game.play_readiness().is_empty()
 	elif action != "pet" and float(game.cooldowns.get(action, 0)) > 0: enabled = false
 	return {"kind": kind, "text": text, "action": action, "label": label, "enabled": enabled}
+
+static func _care_response(game: GameSession) -> Dictionary:
+	var care := CareEpisode.request(game.pet)
+	if game.in_yard and care[1] in ["water", "blanket", "medicine"]:
+		return {"text": care[0], "action": "home", "label": "Wróć do domu"}
+	return {"text": care[0], "action": "" if care[1] == "" else "care:" + str(care[1]), "label": care[2]}
 
 static func wake_report(game: GameSession) -> Dictionary:
 	var pet := game.pet
@@ -139,15 +184,33 @@ static func wake_report(game: GameSession) -> Dictionary:
 	var texts: PackedStringArray = []
 	var action := ""
 	var label := ""
+	var urgent := game.care_before_company()
+	var condition := CareEpisode.kind(pet)
+	if condition == CareEpisode.SICK or (not condition.is_empty() and urgent.is_empty()):
+		return _care_response(game)
+	if not urgent.is_empty():
+		texts.append({"energy": "Potrzebuję odpocząć.", "fullness": "Chcę coś zjeść.", "hygiene": "Czas na czesanie."}[urgent])
+		action = NEEDS[urgent][1]
+		label = NEEDS[urgent][2]
 	if YardRoutines.due(game) and not DailyRhythm.quiet(pet, game._local_now()):
 		texts.append("Potrzebuję wyjść.")
-		action = "outing" if game.in_yard else "yard"
-		label = "Na potrzebę" if game.in_yard else "Na podwórko"
+		if action.is_empty():
+			action = "outing" if game.in_yard else "yard"
+			label = "Na potrzebę" if game.in_yard else "Na podwórko"
 	for key in priorities:
-		if float(pet.needs[key]) >= 60 or texts.size() >= 2: continue
+		if key == urgent or float(pet.needs[key]) >= 60 or texts.size() >= 2: continue
+		if key == "play" and not condition.is_empty(): continue
 		texts.append({"fullness": "Chcę coś zjeść.", "hygiene": "Czas na czesanie.", "play": "Pobawimy się?", "contact": "Chcę głaski."}[key])
 		if action.is_empty():
 			action = NEEDS[key][1]
 			label = NEEDS[key][2]
-	if texts.is_empty(): texts.append("Wszystko w porządku. Pobędziemy razem?")
-	return {"text": "Już nie śpię! " + " ".join(texts), "action": action, "label": label}
+	var greeting := "Już nie śpię!"
+	if game.wellbeing.misses_company():
+		greeting += " Tęskniłam za Tobą."
+		if action.is_empty():
+			texts.append("Przytulisz mnie?")
+			action = "cuddle"
+			label = "Przytul"
+	elif texts.is_empty():
+		texts.append("Wszystko w porządku. Pobędziemy razem?")
+	return {"text": greeting + " " + " ".join(texts), "action": action, "label": label}

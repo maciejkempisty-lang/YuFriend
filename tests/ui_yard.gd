@@ -43,6 +43,9 @@ func run() -> void:
 	await shot("entry")
 	check(app.room.yard_markers.size() == 12, "yard has gate lawn bushes garden and outing stations")
 	app.room.yard_markers.bush_2.pressed.emit()
+	if app.yard_menu.visible:
+		check(app.yard_menu.station_id == "bush_2" and app.yard_menu.primary.text == "Szukaj", "search menu belongs to the selected bush")
+		app.yard_menu.primary.pressed.emit()
 	check(game.sniff_spot == 2, "third bush starts search at that actual location")
 	app._toggle_yard(false)
 	app._toggle_yard(false)

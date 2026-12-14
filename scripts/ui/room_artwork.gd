@@ -4,6 +4,7 @@ extends Node2D
 const ROOM_BACKGROUND = preload("res://assets/art/environments/puppy-room-pixel-v1.png")
 const YARD_BACKGROUND = preload("res://assets/art/environments/yard-sunny-background-v1.png")
 const PIXEL := RoomLayout.PIXEL_SIZE
+const ROPE_HANDLE := Vector2(27, 33)
 var portal_open := false
 var yard_overlay_only := false
 var kind := "room"
@@ -40,6 +41,7 @@ func _draw() -> void:
 		"hide_tail": _draw_hide_tail()
 		"shadow": _pixel_ellipse(Vector2(0, 3), Vector2(53, 9), Color(0.35, 0.31, 0.20, 0.16))
 		"ball": _draw_ball()
+		"rope": _draw_rope()
 		"bed": _draw_bed()
 		"food": _draw_bowl()
 		"toys": _draw_toys()
@@ -496,6 +498,22 @@ func _draw_door() -> void:
 	_pixel_rect(Rect2(32, -105, 9, 21), Color("805733"))
 	_pixel_ellipse(Vector2(36, -93), Vector2(7, 7), Color("f3d797"))
 	_pixel_rect(Rect2(-63, 0, 126, 6), Color("805733"))
+
+func _draw_rope() -> void:
+	# A short braid hangs from the muzzle, with a loop for the player's finger.
+	var outline := Color("75452d")
+	var cord := Color("eab669")
+	for i in 7:
+		var anchor := Vector2(i * 3, 3 * i + minf(6, i * 3))
+		_pixel_rect(Rect2(anchor - Vector2(6, 6), Vector2(12, 12)), outline)
+	for i in 7:
+		var anchor := Vector2(i * 3, 3 * i + minf(6, i * 3))
+		_pixel_rect(Rect2(anchor - Vector2(3, 3), Vector2(6, 6)), cord if i % 2 == 0 else Color("b97645"))
+	_pixel_ellipse(ROPE_HANDLE, Vector2(15, 15), outline)
+	_pixel_ellipse(ROPE_HANDLE, Vector2(12, 12), cord)
+	_pixel_ellipse(ROPE_HANDLE, Vector2(7, 7), outline)
+	_pixel_rect(Rect2(12, 18, 12, 9), Color("a44e38"))
+	_pixel_rect(Rect2(15, 18, 6, 6), Color("ed8b5a"))
 
 func _draw_ball() -> void:
 	var ball := Vector2.ZERO

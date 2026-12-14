@@ -25,12 +25,16 @@ const CLIPS := {
 	"eat_loop": ["eat", "eat", 0.8, true], "eat_exit": ["eat", "stand", 0.6, false],
 	"treat_take_stand": ["stand", "stand", 1.0, false], "play_bow": ["stand", "stand", 1.0, false]
 }
+# Reuse the authored muzzle lift and forward reach without triggering a bark or a treat.
+const AFFECTION_POSES := {"chin_lift": "bark_stand", "nuzzle": "treat_take_stand"}
 const BASE := {"stand": "idle", "sit": "sit_idle", "lie": "idle_lie", "sleep": "sleep", "eat": "eat_loop"}
 const TRANSITIONS := {"stand": {"sit": "sit_down", "lie": "lie_down", "eat": "eat_enter"},
 	"sit": {"stand": "stand_up"}, "lie": {"stand": "get_up", "sleep": "fall_asleep"},
 	"sleep": {"lie": "wake_up"}, "eat": {"stand": "eat_exit"}}
+var _touch_masks: Dictionary = {}
 var sprite := AnimatedSprite2D.new()
 var skin: PetSkin
+var framing_bounds := Rect2()
 var pose: String = "stand"
 var current: String = "idle"
 var pending: String = ""
@@ -63,6 +67,7 @@ func set_skin(value: PetSkin) -> void:
 			skin.standing = skin.frames.get_frame_texture("idle", 0)
 		if skin.sitting == null and skin.frames.has_animation("sit_idle") and skin.frames.get_frame_count("sit_idle") > 0:
 			skin.sitting = skin.frames.get_frame_texture("sit_idle", 0)
+	framing_bounds = _measure_frames()
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST if skin.pixel_art else CanvasItem.TEXTURE_FILTER_LINEAR
 	if skin.alpha_cutoff > 0:
 		var material := ShaderMaterial.new()
@@ -74,7 +79,7 @@ func set_skin(value: PetSkin) -> void:
 	_start(current, current_id)
 
 func request_clip(name: String, request_id: int = 0) -> void:
-	if not CLIPS.has(name): name = "idle"
+	if not CLIPS.has(name) and not AFFECTION_POSES.has(name): name = "idle"
 	pending = name
 	pending_id = request_id
 	if remaining <= 0:
@@ -82,7 +87,7 @@ func request_clip(name: String, request_id: int = 0) -> void:
 
 func _route() -> void:
 	if pending.is_empty(): return
-	var wanted: String = CLIPS[pending][0]
+	var wanted: String = CLIPS[AFFECTION_POSES.get(pending, pending)][0]
 	if wanted != pose:
 		# The pose graph is tiny; route through standing or lying as needed.
 		var next_pose := wanted
@@ -101,18 +106,19 @@ func _start(name: String, request_id: int = 0) -> void:
 	current = name
 	current_id = request_id
 	_sit_contact_sent = false
-	var spec: Array = CLIPS[name]
+	var source: String = AFFECTION_POSES.get(name, name)
+	var spec: Array = CLIPS[source]
 	remaining = 0.0 if spec[3] else float(spec[2])
-	real_clip = skin.frames != null and skin.frames.has_animation(name) and skin.frames.get_frame_count(name) > 0
+	real_clip = skin.frames != null and skin.frames.has_animation(source) and skin.frames.get_frame_count(source) > 0
 	if real_clip:
 		sprite.sprite_frames = skin.frames
-		sprite.play(name)
+		sprite.play(source)
 		sprite.set_frame_and_progress(0, 0)
 		# Authored frame timing controls one-shot transitions when supplied.
 		if not bool(spec[3]):
 			var duration := 0.0
-			for index in skin.frames.get_frame_count(name):
-				duration += skin.frames.get_frame_duration(name, index) / maxf(0.01, skin.frames.get_animation_speed(name))
+			for index in skin.frames.get_frame_count(source):
+				duration += skin.frames.get_frame_duration(source, index) / maxf(0.01, skin.frames.get_animation_speed(source))
 			remaining = duration
 	else:
 		var frames := SpriteFrames.new()
@@ -138,29 +144,46 @@ func _process(delta: float) -> void:
 		remaining -= delta
 		if remaining <= 0:
 			var finished := current_id
-			pose = CLIPS[current][1]
+			pose = CLIPS[AFFECTION_POSES.get(current, current)][1]
 			if pending.is_empty(): _start(BASE[pose])
 			else: _route()
 			if finished > 0: request_completed.emit(finished)
 	_apply_transform()
+
+func _frame_rect(texture: Texture2D, clip: StringName = &"", frame: int = 0) -> Rect2:
+	var tex_size := texture.get_size()
+	var ratio := skin.display_height / tex_size.y
+	var anchor := tex_size * Vector2(0.5, 0.85)
+	if clip != &"":
+		var layout: Dictionary = skin.clip_layouts.get(clip, {})
+		ratio = skin.display_height / skin.frame_height * float(layout.get("scale", 1.0))
+		var anchors: Array = layout.get("anchors", [])
+		anchor = anchors[frame] if frame < anchors.size() else skin.frame_anchor
+	return Rect2(-anchor * ratio, tex_size * ratio)
+
+func _measure_frames() -> Rect2:
+	# All poses share one camera frame, including transitions and rewards.
+	var bounds := Rect2()
+	for texture: Texture2D in [skin.standing, skin.sitting]:
+		if texture != null: bounds = bounds.merge(_frame_rect(texture))
+	if skin.frames != null:
+		for clip in skin.frames.get_animation_names():
+			for index in skin.frames.get_frame_count(clip):
+				var texture := skin.frames.get_frame_texture(clip, index)
+				if texture != null: bounds = bounds.merge(_frame_rect(texture, clip, index))
+	return bounds
 
 func _apply_transform() -> void:
 	if skin == null or sprite.sprite_frames == null: return
 	if not sprite.sprite_frames.has_animation(sprite.animation): return
 	var texture := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
 	if texture == null: return
-	var ratio: float = skin.display_height / (skin.frame_height if real_clip else float(texture.get_height()))
-	var anchor := skin.frame_anchor if real_clip else Vector2(texture.get_width() * 0.5, texture.get_height() * 0.85)
-	if real_clip and skin.clip_layouts.has(current):
-		var layout: Dictionary = skin.clip_layouts[current]
-		ratio *= float(layout.get("scale", 1.0))
-		var anchors: Array = layout.get("anchors", [])
-		if sprite.frame < anchors.size(): anchor = anchors[sprite.frame]
+	var rect := _frame_rect(texture, sprite.animation if real_clip else &"", sprite.frame)
+	var ratio := rect.size.y / texture.get_height()
 	var breath := 1.0 if real_clip else 1.0 + sin(clock * 2.2) * 0.009
 	sprite.scale = Vector2(ratio, ratio * breath)
 	sprite.flip_h = facing_left
-	if facing_left: anchor.x = texture.get_width() - anchor.x
-	sprite.position = -anchor * sprite.scale
+	sprite.position = Vector2(-rect.end.x if facing_left else rect.position.x, rect.position.y * breath)
 	if not real_clip and current == "walk": sprite.position.y -= absf(sin(clock * 10.0)) * 3.0
 	if not real_clip and current.begins_with("tail_wag"):
 		sprite.rotation = sin(clock * 9.0) * 0.015
@@ -196,3 +219,51 @@ func ball_grip_point() -> Vector2:
 	var point: Vector2 = points[mini(sprite.frame, points.size() - 1)]
 	if facing_left: point.x = texture.get_width() - point.x
 	return sprite.transform * point
+
+func hits_sprite(canvas_point: Vector2) -> bool:
+	return _fur_pixel(canvas_point) != Vector2.INF
+
+# Normalized texture coordinates always face right, even when the sprite is mirrored.
+func _fur_pixel(canvas_point: Vector2) -> Vector2:
+	if sprite.sprite_frames == null: return Vector2.INF
+	var texture := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+	if texture == null: return Vector2.INF
+	var pixel := Vector2i(sprite.to_local(canvas_point).floor())
+	if pixel.x < 0 or pixel.y < 0 or pixel.x >= texture.get_width() or pixel.y >= texture.get_height(): return Vector2.INF
+	if sprite.flip_h: pixel.x = texture.get_width() - 1 - pixel.x
+	if not _touch_masks.has(texture):
+		var mask := BitMap.new()
+		mask.create_from_image_alpha(texture.get_image(), 0.5)
+		_touch_masks[texture] = mask
+	if not _touch_masks[texture].get_bitv(pixel): return Vector2.INF
+	return (Vector2(pixel) + Vector2(0.5, 0.5)) / texture.get_size()
+
+func _fur_spot(point: Vector2) -> int:
+	# The muzzle sits lower in lying poses. Paws below it still count as body.
+	var chin_y := 0.37
+	match sprite.animation:
+		"idle_lie": chin_y = 0.49
+		"lie_down": chin_y = 0.44 + 0.02 * sprite.frame
+		"get_up": chin_y = 0.61 - 0.03 * sprite.frame
+		"sniff", "play_bow": chin_y = 0.55
+		"treat_take_stand": chin_y = 0.41
+	if point.x >= 0.64 and point.y >= chin_y and point.y <= chin_y + 0.17:
+		return CuddleSystem.CHIN
+	if point.x >= 0.41 and point.x < 0.64 and point.y <= chin_y + 0.11:
+		return CuddleSystem.EAR
+	return CuddleSystem.BODY
+
+# Measure only the portion of a drag that crosses visible fur, including fast swipes.
+func sample_stroke(start: Vector2, finish: Vector2) -> Dictionary:
+	var steps := clampi(ceili(sprite.to_local(start).distance_to(sprite.to_local(finish)) / 3), 1, 128)
+	var hits := 0
+	var counts := [0, 0, 0]
+	var spot := CuddleSystem.BODY
+	for i in steps:
+		var point := _fur_pixel(start.lerp(finish, (float(i) + 0.5) / steps))
+		if not point.is_finite(): continue
+		hits += 1
+		var area := _fur_spot(point)
+		counts[area] += 1
+		if counts[area] > counts[spot]: spot = area
+	return {"fraction": float(hits) / steps, "spot": spot}

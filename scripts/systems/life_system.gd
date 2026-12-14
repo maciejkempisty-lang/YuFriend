@@ -102,7 +102,7 @@ static func quirk_lines(pet: PetState) -> Array:
 
 # Local simulation: no player actions, rewards, learned skills or trait changes
 # are fabricated. The report is bounded and deduplicated by the elapsed interval.
-static func report_away(pet: PetState, from: float, now: float, was_resting: bool) -> bool:
+static func report_away(pet: PetState, from: float, now: float, was_resting: bool, misses_company: bool = false) -> bool:
 	if not is_finite(from) or not is_finite(now) or from < 0 or now - from < REPORT_AFTER: return false
 	var previous: Dictionary = pet.life.away_report
 	if not previous.is_empty() and from < float(previous.until): return false
@@ -117,16 +117,28 @@ static func report_away(pet: PetState, from: float, now: float, was_resting: boo
 		events.append(QUIRKS[id].away)
 	events.append("Nowy zapach przy oknie przyciągnął ciekawski nos." if float(pet.traits.curiosity) >= 0.55 and not pet.resting and id != "window_watch" else "Miękki kocyk okazał się dobrym miejscem na spokojną chwilę.")
 	if now - from >= 4 * 3600:
-		events.append("Ciszę pokoju przerwało przeciągłe, zadowolone westchnienie.")
+		events.append("Brakowało mi naszych wspólnych zabaw." if misses_company else "Przez chwilę w pokoju było zupełnie cicho.")
 	pet.life.away_report = {"from": from, "until": now, "events": events}
 	pet.add_journal_entry("away_%d" % int(now), "Kiedy Cię nie było", "\n".join(PackedStringArray(events)), now)
 	return true
 
-static func greeting(pet: PetState, away: float) -> Dictionary:
+static func greeting(pet: PetState, away: float, feeling: String = "") -> Dictionary:
+	# Reopening the report should repeat the same greeting for this visit.
+	var variant := posmod(pet.personality_seed + int(pet.life.away_report.get("from", 0)) + floori(away / 60), 2)
 	if pet.resting:
+		if not feeling.is_empty():
+			return {"text": "%s śpi. Przed drzemką tęskniła za Twoim towarzystwem." % pet.pet_name, "clip": "sleep"}
+		if variant == 1: return {"text": "%s śpi zwinięta w kłębek. Przywitacie się po pobudce." % pet.pet_name, "clip": "sleep"}
 		return {"text": "%s odpoczywa w legowisku. Możecie przywitać się po drzemce." % pet.pet_name, "clip": "sleep"}
+	if feeling == "Smutna":
+		return {"text": "Dobrze, że jesteś. Brakowało mi naszych wspólnych chwil.", "clip": "sit_down"}
+	if feeling == "Stęskniona":
+		if variant == 1: return {"text": "Tęskniłam za naszymi głaskami. Pogłaszczesz mnie %s?" % WellbeingSystem.favorite_label(pet), "clip": "head_tilt_stand"}
+		return {"text": "Dobrze Cię widzieć! Brakowało mi wspólnego czasu.", "clip": "head_tilt_stand"}
 	if away >= 3 * 86400:
 		return {"text": "%s najpierw spokojnie Cię obwąchuje. Za chwilę znów znajdziecie wspólny rytm." % pet.pet_name, "clip": "head_tilt_stand"}
 	if away >= 3600:
+		if variant == 1: return {"text": "Już jesteś! Popatrz, jak mi ogonek lata!", "clip": "tail_wag_stand"}
 		return {"text": "%s macha ogonem na Twój widok. Jest czas na wspólną chwilę." % pet.pet_name, "clip": "tail_wag_stand"}
+	if variant == 1: return {"text": "O, to Ty! Nadstawiam uszko do głaskania.", "clip": "head_tilt_stand"}
 	return {"text": "%s podnosi głowę. O, znów jesteś blisko!" % pet.pet_name, "clip": "head_tilt_stand"}

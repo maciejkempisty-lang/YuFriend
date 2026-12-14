@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+python3 "$ROOT/tools/sync_emotion_rules.py" --check
 GODOT_BIN=${GODOT_BIN:-/Applications/Godot.app/Contents/MacOS/Godot}
 OUTPUT="$ROOT/test-results/widget"
 mkdir -p "$OUTPUT"

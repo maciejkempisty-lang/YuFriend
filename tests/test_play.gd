@@ -11,6 +11,7 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
 	_test_memory()
 	_test_invitations()
+	_test_home_gestures()
 	_test_games()
 	_test_rewards_and_interruptions()
 	_test_migration()
@@ -48,7 +49,7 @@ func _test_memory() -> void:
 	InitiativeSystem.record(pet, "cups", "declined", 1010)
 	InitiativeSystem.record(pet, "tug", "ignored", 1020)
 	var after := InitiativeSystem.weights(pet)
-	check(float(after.ball) > float(weights.ball) and float(after.cups) < float(weights.cups) and float(after.tug) < float(weights.tug), "responses change which invitations the dog prefers")
+	check(float(after.ball) > float(weights.ball) and is_equal_approx(float(pet.social.responses.cups.interest), 0.5) and is_equal_approx(float(pet.social.responses.tug.interest), 0.5), "accepted invitations strengthen preferences; refusal and silence preserve interest")
 	check(pet.bond == bond and pet.traits == traits, "declining or ignoring does not punish bond or temperament")
 	check(pet.milestones.has("initiative_ball") and pet.social.responses.ball.accepted == 3, "three accepted invitations form a remembered ritual")
 	check(InitiativeSystem.profile_text(pet).contains("Piłka") and InitiativeSystem.profile_text(pet).contains("później"), "profile explains recent responses")
@@ -138,6 +139,50 @@ func _test_invitations() -> void:
 	game.writable = false
 	check(not game.offer_initiative("ball"), "a blocked save cannot mutate invitation memory")
 	game.free()
+
+func _test_home_gestures() -> void:
+	var voice := CompanionVoice.new()
+	var eager := _game()
+	var now := Time.get_unix_time_from_system()
+	eager.offer_initiative("ball", now)
+	eager.accept_invitation()
+	check(not eager.offer_initiative("tug", now + 179), "acceptance leaves at least three minutes of quiet")
+	check(eager.offer_initiative("tug", now + 180), "another home invitation can follow a shared activity sooner")
+	eager.decline_invitation()
+	check(not eager.offer_initiative("cups", now + 479), "later keeps the full five-minute interval")
+	eager.free()
+	for kind in ["ball", "tug", "cuddle", "cups"]:
+		var game := _game()
+		var clips: Array[String] = []
+		game.clip_requested.connect(func(clip: String): clips.append(clip))
+		check(game.offer_initiative(kind), "offer starts " + kind)
+		if kind != "cuddle": game.arrive_at(game._approach_token)
+		if kind in ["ball", "tug"]:
+			check(game.invitation.get("carrying", false) and not game.busy(), "return with toy remains interruptible " + kind)
+		game.destination_reached()
+		var first := voice.describe(game)
+		game.invitation_presented = false
+		game._tick_invitations(20)
+		check(not game.invitation.get("follow_up", false), "hidden offer waits " + kind)
+		game.invitation_presented = true
+		game._tick_invitations(12)
+		var again := voice.describe(game)
+		check(again.text != first.text and again.action == first.action and clips.back() == InitiativeSystem.FOLLOW_UP[kind][1], "one specific second gesture " + kind)
+		var count := clips.size()
+		game._tick_invitations(17)
+		check(clips.size() == count, "gesture never loops " + kind)
+		var original := game.pet.to_dict()
+		game._tick_invitations(1)
+		check(game.invitation.is_empty() and not game.busy() and game.pet.social.responses[kind].ignored == 1, "unanswered offer ends quietly " + kind)
+		check(game.pet.needs == original.needs and game.pet.bond == original.bond and not game.pet.milestones.has("comfort_ball"), "no reward or penalty " + kind)
+		game.free()
+	var interrupted := _game()
+	interrupted.offer_initiative("ball")
+	interrupted.arrive_at(interrupted._approach_token)
+	interrupted.act("feed")
+	interrupted.destination_reached()
+	check(interrupted.invitation.is_empty() and interrupted._pending_action == "feed" and interrupted.pet.social.recent.is_empty(), "feeding interrupts delivery without a rejection")
+	interrupted.free()
 
 func _win_tug(play: TouchPlaySystem) -> void:
 	if play.phase == "demo_pull":

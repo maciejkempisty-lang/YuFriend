@@ -179,6 +179,15 @@ import UserNotifications
             from: Data(contentsOf: directory.appendingPathComponent("reminder-ledger.json")))
         check(afterDays.isValid && !afterDays.consumed.isEmpty && afterDays.pending.count == 16,
               "Multiday return preserves consumed budget and remaining reservations")
+        var sickDog = wakeSnapshot
+        sickDog.careEpisode = PetCareEpisode(kind: "sick", until: 0, stage: 0, sickAfter: now.timeIntervalSince1970 + 604800)
+        wakeRestart.update(snapshot: sickDog, foreground: false)
+        await wakeRestart.finishPendingUpdates()
+        check(center.requests.values.filter { $0.content.body.contains("Podasz mi lek?") }.count == 1, "The notification center receives a single medicine request")
+        sickDog.careEpisode = PetCareEpisode(kind: "sick", until: now.timeIntervalSince1970 + 60, stage: 1)
+        wakeRestart.update(snapshot: sickDog, foreground: false)
+        await wakeRestart.finishPendingUpdates()
+        check(!center.requests.values.contains { $0.content.body.contains("Podasz mi lek?") }, "Recording a dose removes the request from the notification center")
         try Data("broken-ledger".utf8).write(to: directory.appendingPathComponent("reminder-ledger.json"))
         let broken = PetReminderController(documents: directory, center: center, defaults: defaults, clock: { now }, calendar: calendar)
         broken.update(snapshot: snapshot, foreground: false)

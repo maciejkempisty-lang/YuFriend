@@ -31,6 +31,8 @@ var will_succeed: bool = false
 var trial_id: int = 0
 
 func readiness(pet: PetState, key: String) -> String:
+	if CareEpisode.kind(pet) == CareEpisode.SICK: return CareEpisode.refusal(pet)
+	if CareEpisode.kind(pet) == CareEpisode.WEAK and key in ["come", "bow", "spin", "roll"]: return "Dziś odpocznę od ćwiczeń. Zostań przy mnie."
 	if not LABELS.has(key): return "Nie znam takiej komendy."
 	if phase != "idle": return "Dokończmy najpierw tę próbę."
 	if pet.resting: return "Najpierw obudź pieska."

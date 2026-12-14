@@ -25,9 +25,8 @@ struct PetProvider: TimelineProvider {
         }
         // Always project from the original save; repeated reloads must not extend
         // the game's eight-hour offline cap or repeatedly apply the same decay.
-        let entries = (0...32).map { index -> PetEntry in
-            let date = now.addingTimeInterval(Double(index) * 900)
-            return PetEntry(date: date, status: snapshot.projected(at: date))
+        let entries = snapshot.widgetTimelineDates(from: now).map { date in
+            PetEntry(date: date, status: snapshot.projected(at: date))
         }
         completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(8 * 3600))))
     }
@@ -67,7 +66,7 @@ struct PetWidgetView: View {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status.snapshot.name).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(status.resting ? "Odpoczywa" : "Twój przyjaciel").font(.caption2)
+                    Text(status.moodLabel).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: status.resting ? "moon.zzz.fill" : "pawprint.fill").foregroundStyle(.secondary)

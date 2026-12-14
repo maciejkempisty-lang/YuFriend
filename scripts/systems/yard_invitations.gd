@@ -10,6 +10,7 @@ const WORDS := {
 const POINTS := {"yard_ball": Vector2(760, 330), "yard_hide": Vector2(350, 302), "yard_puddle": Vector2(396, 315), "yard_sprinkler": Vector2(1206, 315)}
 
 static func options(s: GameSession) -> Dictionary:
+	if not CareEpisode.kind(s.pet).is_empty(): return {}
 	if not s.in_yard or s.is_sleeping() or s.pet.needs.energy < 45 or s.pet.needs.fullness < 30 or s.pet.fatigue >= 75 or DailyRhythm.quiet(s.pet, s._local_now()): return {}
 	var memory := InitiativeSystem.weights(s.pet)
 	var result := {"yard_ball": float(memory.ball), "yard_hide": float(memory.cups)}
@@ -21,6 +22,7 @@ static func options(s: GameSession) -> Dictionary:
 	return result
 
 static func offer(s: GameSession, requested: String = "", now: float = -1, roll: float = -1) -> bool:
+	if SharedActivities.quiet(s.pet, now): return false
 	if not s.active or not s.writable or s.suspended or not s.initiatives_enabled or not s.attention_available or s.busy() or not s.invitation.is_empty() or not s.outdoor_commands.phase.is_empty(): return false
 	if now < 0: now = Time.get_unix_time_from_system()
 	if not is_finite(now) or now - float(s.pet.social.last_offer_at) < InitiativeSystem.OFFER_INTERVAL: return false

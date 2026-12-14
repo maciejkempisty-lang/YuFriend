@@ -31,6 +31,54 @@ func _initialize() -> void:
 					var save := {"schema_version": SaveSystem.VERSION, "pet": pet.to_dict()}
 					NeedsSystem.catch_up_rhythm(pet, start + elapsed, start + elapsed)
 					fixtures.append({"save": save, "at": start + elapsed, "needs": pet.needs.duplicate(), "resting": pet.resting, "utc": true})
+	for offset in [-30, 0, 90, 180]:
+		for hour in [6, 7, 12, 21, 22]:
+			for elapsed in [-100, 0, 1799, 1800, 3599, 3600, 7200, 14399, 14400, 86400, 604800]:
+				var start: float = 100 * 86400.0 + hour * 3600
+				var pet := PetState.create(42, start)
+				pet.rhythm.offset_minutes = offset
+				pet.rhythm.awake_until = start + 600
+				var emotion := WellbeingSystem.new()
+				emotion.begin(pet)
+				emotion.add_joy("ball", 12)
+				emotion.save_into(pet)
+				pet.emotion.at = start
+				pet.emotion.zone = 0.0
+				pet.emotion.pause_until = start
+				emotion.saved_at = start
+				var save := {"schema_version": SaveSystem.VERSION, "pet": pet.to_dict()}
+				NeedsSystem.catch_up_rhythm(pet, start + elapsed, start + elapsed)
+				emotion.catch_up(pet, start + elapsed, start + elapsed)
+				fixtures.append({"save": save, "at": start + elapsed, "needs": pet.needs.duplicate(), "resting": pet.resting, "utc": true, "emotion": emotion.label(), "display": emotion.display_label(pet.resting)})
+	for elapsed in [0, 30, 59, 60, 61]:
+		var start := 100 * 86400.0 + 12 * 3600
+		var pet := PetState.create(58, start)
+		pet.rhythm.offset_minutes = 0
+		var emotion := WellbeingSystem.new()
+		emotion.begin(pet)
+		emotion.comfort(true)
+		emotion.save_into(pet)
+		pet.emotion.merge({"at": start, "zone": 0.0, "pause_until": start}, true)
+		var save := {"schema_version": SaveSystem.VERSION, "pet": pet.to_dict()}
+		NeedsSystem.catch_up_rhythm(pet, start + elapsed, start + elapsed)
+		emotion.advance(elapsed, true)
+		fixtures.append({"save": save, "at": start + elapsed, "needs": pet.needs.duplicate(), "resting": pet.resting, "utc": true, "emotion": emotion.label()})
+	for zone in [-36000, 3600, 32400]:
+		for pause in [0, 300, 3600]:
+			for elapsed in [-100, 0, 1800, 3600, 86400, 604800]:
+				var start := 100 * 86400.0 + 6 * 3600
+				var pet := PetState.create(42, start)
+				var emotion := WellbeingSystem.new()
+				emotion.begin(pet)
+				emotion.save_into(pet)
+				pet.emotion.at = start
+				pet.emotion.zone = zone
+				pet.emotion.pause_until = start + pause
+				emotion.begin(pet, 0, false)
+				var save := {"schema_version": SaveSystem.VERSION, "pet": pet.to_dict()}
+				NeedsSystem.catch_up_rhythm(pet, start + elapsed, start + elapsed)
+				emotion.catch_up(pet, start + elapsed, start + elapsed)
+				fixtures.append({"save": save, "at": start + elapsed, "needs": pet.needs.duplicate(), "resting": pet.resting, "utc": true, "emotion": emotion.label()})
 	var output := FileAccess.open(args[0], FileAccess.WRITE)
 	if output == null:
 		quit(1)

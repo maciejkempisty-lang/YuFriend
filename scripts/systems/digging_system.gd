@@ -19,6 +19,7 @@ static func valid(value: Variant) -> bool:
 		if not ITEMS.has(id) or not PetState.valid_count(value.items[id]) or value.items[id] < 1: return false
 	return true
 static func readiness(s: GameSession) -> String:
+	if CareEpisode.kind(s.pet) == CareEpisode.SICK: return CareEpisode.refusal(s.pet)
 	if not YardRoutines.available(s): return "Najpierw zakończmy obecną czynność."
 	if float(s.pet.needs.energy) < 35: return "Najpierw odpoczynek — kopanie kosztuje 4 energii."
 	var day := PersonalitySystem.day_of(s._local_now())

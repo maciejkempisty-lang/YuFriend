@@ -52,6 +52,9 @@ func run() -> void:
 		if app.yard_transition.phase == "fade_in": break
 	check(app.session.in_yard and app.room.pet_world.x < 270, "crossing places dog at gate not room center")
 	await shot("enter-yard")
+	# Losing focus saves the visit even when the game clock is paused in this fixture.
+	app._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	app._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 	finish()
 	check(app.session.in_yard and app.yard_transition.phase.is_empty() and not app.session.busy(), "exit animation ends on yard")
 	check(not app.yard_transition.visible and app.room.puppy.modulate.a == 1 and app.room.portal_speed == 0, "overlay opacity and speed reset")
@@ -60,7 +63,14 @@ func run() -> void:
 	finish()
 	check(not app.session.in_yard and app.room.pet_world.x > 1100, "return enters through indoor door")
 	var after := app.session.pet.to_dict()
-	before.erase("last_seen_at") # Focus changes may flush the visit timestamp.
+	var clocks_valid: bool = after.last_seen_at >= before.last_seen_at
+	for field in ["at", "pause_until"]:
+		var saved: float = after.emotion[field]
+		clocks_valid = clocks_valid and saved >= before.emotion[field] and saved >= before.last_seen_at and saved <= after.last_seen_at
+		before.emotion.erase(field)
+		after.emotion.erase(field)
+	check(clocks_valid, "awake emotional timestamps belong to the saved visit")
+	before.erase("last_seen_at")
 	after.erase("last_seen_at")
 	check(after == before, "both directions preserve all puppy progress")
 	await shot("home")

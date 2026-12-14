@@ -68,8 +68,36 @@ func run() -> void:
 		check(app.practice_label.get_global_rect().end.x <= width, "practice indicator fits %d points" % width)
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("/tmp/yuf-practice-ui-%d.png" % width)
+	await check_training_camera(app)
 	app.queue_free()
 	await process_frame
 	await process_frame
 	print("Training UI failures: ", failures)
 	quit(1 if failures else 0)
+
+func check_training_camera(app: GameUI) -> void:
+	root.size = Vector2i(1080, 2340)
+	root.content_scale_size = Vector2i(390, 844)
+	await process_frame
+	await process_frame
+	app.safe_area_override = root.get_final_transform() * Rect2(0, 47, app.size.x, app.size.y - 81)
+	app._select_tab("care")
+	app.room.show_overview()
+	app._select_tab("training")
+	var room := app.room
+	check(not room.overview and not room.camera_manual, "training follows the dog when opened from the room overview")
+	room.set_interaction_focus(true)
+	room.update_placement()
+	room.look_at_world(room.pet_world)
+	var clear := Rect2(0, app.header.get_rect().end.y, room.size.x, app.sheet.position.y - app.header.get_rect().end.y).intersection(app.safe_rect).grow(-12)
+	var camera := room.camera_center()
+	var scale_before := room.pixel_scale
+	for clip in ["sit_down", "give_paw", "roll", "treat_take_stand"]:
+		room.animator._start(clip)
+		var fits := true
+		for index in room.animator.sprite.sprite_frames.get_frame_count(clip):
+			room.animator.sprite.frame = index
+			room._update_camera(0.1)
+			fits = fits and clear.encloses(room.pet_screen_bounds())
+		check(fits, "every frame fits between the header and the training controls: " + clip)
+		check(room.pixel_scale == scale_before and room.camera_center().is_equal_approx(camera), "the camera stays steady throughout " + clip)

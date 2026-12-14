@@ -47,6 +47,14 @@ func _run() -> void:
 	await capture("30-invitation.png")
 	check(app.companion_card.visible and app.companion_title.text.contains("Gloria") and app.companion_action.text.contains("piłkę"), "invitation presents a named dog and an actionable response")
 	check(app.companion_card.size.y < 180 and app.companion_card.get_rect().end.y < app.care_buttons.play.get_global_rect().position.y, "invitation stays compact and leaves the room and care controls visible")
+	step(1.2)
+	check(app.room.carrying_ball and app.room.ball_art.ball_held, "the dog brings the real ball back in its mouth")
+	await capture("30-ball-return.png")
+	step(5)
+	check(game.invitation.get("delivered", false) and not app.room.carrying_ball and not app.room.ball_motion.running, "the offered ball bounces to rest")
+	check(absf(app.room.ball_world.y - app.room.pet_world.y) < 1 and app.room.action_at(app.room.ball_center()) == "play", "the delivered ball is on the floor and can be thrown")
+	check(not app.room.ball_touch_rect().intersects(app.room.water_touch_rect()), "the pet leaves room to tap the water bowl")
+	await capture("30-ball-delivered.png")
 	var time_left: float = game.invitation.remaining
 	app._show_profile()
 	step(50)
@@ -128,8 +136,8 @@ func _run() -> void:
 	app.play_dialog.hide()
 	step(2)
 	app.play_dialog.hide()
-	game.pet.social.last_offer_at = 0
-	game.offer_initiative("cups")
+	check(SharedActivities.quiet(game.pet) and not game.offer_initiative("cups"), "dog rests after the rope round")
+	check(offer_after_break(game, "cups"), "sniffing invitation is available after the break")
 	app.companion_action.pressed.emit()
 	await process_frame
 	check(game.pet.social.responses.cups.accepted == 1 and game.play.phase == "hide", "accepting the sniffing invitation asks the player to hide a treat")
@@ -157,9 +165,16 @@ func _run() -> void:
 	app._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
 	check(not app.play_dialog.visible and game.play.kind.is_empty(), "backgrounding closes and cancels unfinished touch play")
 	app._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
-	game.pet.social.last_offer_at = 0
-	game.offer_initiative("tug")
+	check(offer_after_break(game, "tug"), "a later rope invitation can be declined")
+	step(11)
+	await capture("39-rope-offer.png")
+	check(game.invitation.get("delivered", false) and room.rope_art.visible, "the puppy returns from the basket with a rope")
+	var handle := room.world_to_screen(room.rope_art.transform * RoomArtwork.ROPE_HANDLE)
+	check(room.action_at(handle) == "tug", "the rope handle is a direct touch target")
+	step(1.2)
+	check(app.companion_label.text == "Złap za koniec liny!" and room.animator.current == "tail_wag_stand", "a visible rope invitation gets one gesture and a new line")
 	game.decline_invitation()
+	check(not room.rope_art.visible, "declining removes the rope immediately")
 	app._show_profile()
 	await process_frame
 	await process_frame
@@ -197,6 +212,10 @@ func _run() -> void:
 	DirAccess.remove_absolute(directory)
 	print("PLAY UI RESULTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
+
+func offer_after_break(game: GameSession, kind: String) -> bool:
+	var eligible_at := maxf(float(game.pet.social.activities.quiet_until), float(game.pet.social.last_offer_at) + InitiativeSystem.OFFER_INTERVAL)
+	return game.offer_initiative(kind, eligible_at)
 
 func step(seconds: float) -> void:
 	var remaining := seconds

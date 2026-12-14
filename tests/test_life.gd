@@ -131,6 +131,8 @@ func _test_reports() -> void:
 	for entry in restored.journal: keys.append(entry.key)
 	check(keys.has("welcome") and keys.has("first_sit") and keys.has("away_1216000") and not keys.has("away_1003600"), "reload retains first day and first sit while rotating oldest reports")
 	check(LifeSystem.greeting(pet, 3600).clip == "tail_wag_stand" and LifeSystem.greeting(pet, 3 * 86400).clip == "head_tilt_stand", "hour and three-day absences get different greetings")
+	var welcome := LifeSystem.greeting(pet, 3600, "Stęskniona")
+	check(welcome == LifeSystem.greeting(pet, 3600, "Stęskniona") and welcome.text != LifeSystem.greeting(pet, 3660, "Stęskniona").text, "a visit has a stable greeting with variations across returns")
 
 func _test_migration_and_resume() -> void:
 	var legacy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://docs/przyklady/zapis-v2.json"))

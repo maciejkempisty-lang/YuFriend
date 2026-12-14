@@ -52,11 +52,14 @@ func advance(s: GameSession, delta: float) -> void:
 	if elapsed >= 4.2:
 		var before := s.pet.to_dict()
 		var added := s.pet.remember("home_drink", "Świeża woda w domu", "Pierwsza spokojna przerwa przy misce z wodą.")
-		if added and not s.flush():
+		var cared: bool = CareEpisode.kind(s.pet) == CareEpisode.WEAK and s.pet.care_episode.stage == 0
+		if cared: s.pet.care_episode.stage = 1
+		if (added or cared) and not s.flush():
 			s.pet = PetState.from_dict(before)
 			finish(s, "Woda wypita, ale nie udało się zapisać wspomnienia.")
 			return
-		finish(s, "Woda wypita. Miła chwila przerwy.")
+		finish(s, "Już się napiłam. Otulisz mnie kocykiem?" if cared else "Woda wypita. Miła chwila przerwy.")
+		if cared: s.episode.present(s)
 func cancel() -> void:
 	phase = ""
 	elapsed = 0

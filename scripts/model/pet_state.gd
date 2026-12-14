@@ -19,6 +19,8 @@ const MOOD_KEYS := ["calm", "playful", "cuddly", "sleepy", "curious"]
 const INITIATIVE_KEYS := ["ball", "tug", "cups", "cuddle"]
 const RESPONSE_KEYS := ["accepted", "declined", "ignored"]
 const PLAY_KEYS := ["ball", "tug", "cups"]
+var emotion: Dictionary = {}
+var care_episode: Dictionary = {}
 var pet_id: String = ""
 var pet_name: String = "Biszkopt"
 var life_stage: String = "puppy"
@@ -102,6 +104,7 @@ static func initial_social() -> Dictionary:
 
 static func valid_social(value: Variant) -> bool:
 	if not value is Dictionary: return false
+	if value.has("activities") and not SharedActivities.valid(value.activities): return false
 	for field in ["responses", "games"]:
 		if not value.get(field) is Dictionary: return false
 	for kind in INITIATIVE_KEYS:
@@ -182,7 +185,7 @@ func trim_journal() -> void:
 	journal = kept
 
 func to_dict() -> Dictionary:
-	return {"adventure": adventure.duplicate(true), "exploration": exploration.duplicate(true), "yard_routines": yard_routines.duplicate(true), "fetch_rewards": fetch_rewards.duplicate(true), "yard_record": yard_record, "practice": practice.duplicate(true), "photos": photos.duplicate(true), "decor": decor.duplicate(), "pet_id": pet_id, "pet_name": pet_name, "life_stage": life_stage,
+	var data := {"emotion": emotion.duplicate(true), "adventure": adventure.duplicate(true), "exploration": exploration.duplicate(true), "yard_routines": yard_routines.duplicate(true), "fetch_rewards": fetch_rewards.duplicate(true), "yard_record": yard_record, "practice": practice.duplicate(true), "photos": photos.duplicate(true), "decor": decor.duplicate(), "pet_id": pet_id, "pet_name": pet_name, "life_stage": life_stage,
 		"skin": skin, "personality_seed": personality_seed, "traits": traits.duplicate(true),
 		"favorite_reward": favorite_reward, "needs": needs.duplicate(true),
 		"skills": skills.duplicate(true), "bond": bond, "bond_progress": bond_progress.duplicate(true), "fatigue": fatigue,
@@ -190,11 +193,15 @@ func to_dict() -> Dictionary:
 		"journal": journal.duplicate(true), "milestones": milestones.duplicate(),
 		"history": history.duplicate(true), "habits": habits.duplicate(), "reflected_day": reflected_day,
 		"life": life.duplicate(true), "social": social.duplicate(true), "rhythm": rhythm.duplicate(true)}
+	if not care_episode.is_empty(): data.care_episode = care_episode.duplicate(true)
+	return data
 
 static func valid_number(value: Variant) -> bool:
 	return (value is int or value is float) and is_finite(float(value))
 
 static func from_dict(data: Dictionary) -> PetState:
+	if not CareEpisode.valid(data.get("care_episode", {})): return null
+	if not WellbeingSystem.valid_saved(data.get("emotion", {})): return null
 	if not BondLevels.valid(data.get("bond_progress")): return null
 	if not DailyAdventure.valid(data.get("adventure")): return null
 	if not DiggingSystem.valid(data.get("exploration")): return null
@@ -276,7 +283,10 @@ static func from_dict(data: Dictionary) -> PetState:
 		clean_history.append(clean)
 	var pet := PetState.new()
 	pet.life = data.life.duplicate(true)
+	pet.care_episode = data.get("care_episode", {}).duplicate(true)
 	pet.social = data.social.duplicate(true)
+	if pet.social.has("activities"):
+		for kind in pet.social.activities.counts: pet.social.activities.counts[kind] = int(pet.social.activities.counts[kind])
 	pet.rhythm = data.rhythm.duplicate(true)
 	for key in ["offset_minutes", "updated_day", "nap_day"]: pet.rhythm[key] = int(pet.rhythm[key])
 	pet.rhythm.nap_at = float(pet.rhythm.nap_at)
@@ -299,6 +309,7 @@ static func from_dict(data: Dictionary) -> PetState:
 	pet.practice = data.practice.duplicate(true)
 	pet.photos = data.photos.duplicate(true)
 	pet.decor = data.decor.duplicate()
+	pet.emotion = data.get("emotion", {}).duplicate(true)
 	pet.pet_name = data.pet_name
 	pet.life_stage = data.life_stage
 	pet.skin = data.skin

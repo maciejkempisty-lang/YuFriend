@@ -18,33 +18,80 @@ func _initialize() -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	for pair in [[0, 0], [34.99, 0], [35, 1], [54.99, 1], [55, 2], [74.99, 2], [75, 3], [100, 3]]:
 		check(WellbeingSystem.state(pair[0]) == pair[1], "emotion threshold " + str(pair))
+	_test_hardening()
 	_test_absence()
 	_test_gestures()
+	_test_favorite_strokes()
 	_test_session()
+	_test_short_return()
 	_test_gloria()
 	print("WELLBEING RESULTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 
 func _test_absence() -> void:
-	for away in [60.0, 4 * 3600.0, 8 * 3600.0, 7 * 86400.0, -3600.0]:
-		var pet := PetState.create(42, 1000000)
-		var wellbeing := WellbeingSystem.new()
-		wellbeing.begin(pet)
-		wellbeing.add_joy("ball", 12)
-		var score := wellbeing.score()
-		var joy := wellbeing.joy
-		NeedsSystem.catch_up_rhythm(pet, 1000000 + away, 100 * 86400.0 + 12 * 3600.0)
-		var after_catchup := pet.to_dict()
-		wellbeing.returned(pet, maxf(0, away))
-		check(wellbeing.score() >= score and wellbeing.joy == joy, "absence or clock rollback never reduces emotion: " + str(away))
-		check(pet.to_dict() == after_catchup, "protection never rewrites the actual pet")
-		wellbeing.observe(pet)
-		wellbeing.advance(61, true)
-		wellbeing.observe(pet)
-		check(WellbeingSystem.state(wellbeing.score()) == 3, "no deferred sadness when greeting ends")
-		var restarted := WellbeingSystem.new()
-		restarted.begin(pet, maxf(0, away))
-		check(WellbeingSystem.state(restarted.score()) == 3, "cold launch is always welcoming")
+	var happy := PetState.create(51)
+	var calm := WellbeingSystem.new()
+	calm.begin(happy)
+	calm.comfort(true)
+	calm.advance(30, true)
+	var midway := calm.score()
+	calm.save_into(happy)
+	calm = WellbeingSystem.new()
+	calm.begin(happy, 0, false)
+	calm.advance(7200, false)
+	check(calm.score() == midway and calm.label() == "Zadowolona", "sleep and reload preserve the quiet minute")
+	calm.advance(29, true)
+	check(calm.score() > midway and calm.label() == "Zadowolona", "relief grows while awake")
+	calm.advance(1, true)
+	check(calm.label() == "Radosna", "full joy can return without another task")
+	calm.begin(happy, 0, false)
+	calm.shared_time("pet")
+	check(calm.label() == "Zadowolona", "a tap does not skip gradual relief")
+	calm.shared_time("round_tug")
+	check(calm.label() == "Radosna", "playing together can bring joy sooner")
+	happy.emotion.settling_left = 61
+	check(not WellbeingSystem.valid_saved(happy.emotion), "invalid quiet minute rejected")
+	check(WellbeingSystem.scheduled_awake(22 * 3600, 30 * 3600) == 0, "night pauses longing")
+	check(WellbeingSystem.scheduled_awake(0, 86400) == 21600, "six awake hours per day")
+	check(WellbeingSystem.scheduled_awake(0, 1000 * 86400) == 21600000, "long absence is bounded computation")
+	check(WellbeingSystem.scheduled_awake(7 * 3600, 8 * 3600, 0, 7.5 * 3600) == 1800, "manual wake time counts once")
+	check(WellbeingSystem.scheduled_awake(3600, 0) == 0, "backward clock cannot add longing")
+	var dog := PetState.create(42)
+	var emotion := WellbeingSystem.new()
+	emotion.begin(dog, 30 * 86400)
+	check(emotion.lonely_seconds == 0, "migration never charges old absence")
+	emotion.advance(1799, true)
+	check(emotion.label() == "Radosna", "joy lasts throughout the first half hour")
+	emotion.advance(1, true)
+	check(emotion.label() == "Zadowolona", "first half hour of waking apart changes the mood")
+	emotion.advance(1799, true)
+	check(emotion.label() == "Zadowolona", "one second before longing")
+	emotion.advance(1, true)
+	check(emotion.label() == "Stęskniona" and emotion.display_label(true) == "Śpi · stęskniona", "one awake hour causes longing even when the next visit is during sleep")
+	emotion.advance(3599, true)
+	check(emotion.label() == "Stęskniona", "one second before sadness")
+	emotion.advance(1, true)
+	check(emotion.label() == "Smutna", "two awake hours cause sadness")
+	emotion.save_into(dog)
+	var storage := SaveSystem.new(directory.path_join("persistent.json"))
+	check(storage.save_pet(dog), "emotion save succeeds")
+	var restart := WellbeingSystem.new()
+	restart.begin(storage.load_pet().pet)
+	check(restart.label() == "Smutna", "restart cannot erase sadness")
+	restart.advance(7 * 86400, true)
+	restart.shared_time("pet")
+	check(restart.label() == "Stęskniona", "one stroke visibly comforts even after a long absence")
+	restart.shared_time("round_ball")
+	check(restart.lonely_seconds == 0 and restart.score() >= 75, "completed play restores joy")
+	var at := emotion.saved_at
+	emotion.catch_up(dog, at - 86400, 0)
+	check(emotion.saved_at == at, "clock rollback preserves watermark")
+	var legacy := dog.to_dict()
+	legacy.erase("emotion")
+	var migrated := SaveSystem.migrate(legacy, 17)
+	check(migrated.emotion.is_empty(), "v17 starts without emotional debt")
+	for key in legacy: check(migrated[key] == legacy[key], "migration preserves " + key)
+	check(not WellbeingSystem.valid_saved({"joy": NAN}), "invalid emotion is rejected")
 	var pet := PetState.create(42)
 	var wellbeing := WellbeingSystem.new()
 	wellbeing.begin(pet)
@@ -77,52 +124,75 @@ func _test_absence() -> void:
 	wellbeing.observe(pet)
 	check(wellbeing.score() > first, "care has immediate emotional effect")
 
-func stroke(model: CuddleSystem, seconds: float = 20) -> void:
-	model.press(Vector2(0.30, 0.60))
-	for index in int(seconds / 0.05):
-		model.advance(0.05)
-		var x := 0.30 + (1 - absf(fmod((index + 1) * 0.05, 4.0) - 2) / 2) * 0.30
-		model.move(Vector2(x, 0.60))
-		if model.phase != "stroke": break
-	model.release()
-
-func favorite_strokes(model: CuddleSystem) -> void:
-	var center: Vector2 = CuddleSystem.SPOTS[model.favorite]
-	model.press(center + Vector2(0.03, 0))
-	for index in 50:
-		model.advance(0.05)
-		model.move(center + Vector2.from_angle((index + 1) * 0.2) * 0.03)
-	model.release()
-
 func _test_gestures() -> void:
 	var model := CuddleSystem.new()
-	model.start(1, false)
-	model.press(Vector2(0.4, 0.6))
-	model.advance(100)
-	model.move(Vector2(0.41, 0.6))
-	check(model.calm == 0, "holding and delayed movement earn nothing")
-	model.advance(0.01)
-	model.move(Vector2(0.6, 0.6))
-	check(model.calm == 0 and model.reaction == "head_tilt_stand", "fast swipe asks gently to slow down")
-	model.release(Vector2.ZERO, true)
-	model.move(Vector2(0.4, 0.6))
-	check(model.calm == 0 and not model.held, "cancelled finger cannot continue scoring")
-	model.start(1, false)
-	stroke(model)
-	check(model.phase == "find", "smooth real movement advances to finding favorite spot")
-	model.press(CuddleSystem.SPOTS[0])
-	for index in 60:
-		model.advance(0.05)
-		model.move(CuddleSystem.SPOTS[0] + Vector2.from_angle(index * 0.2) * 0.03)
-	model.release()
-	check(model.favorite_time == 0, "wrong spot cannot complete ritual")
-	favorite_strokes(model)
-	check(model.phase == "result", "favorite gentle circular strokes complete ritual")
-	check(model.elapsed < 30, "normal ritual takes about twenty seconds of attention")
-	model.start(1, true)
-	stroke(model)
-	favorite_strokes(model)
-	check(model.phase == "result" and model.elapsed < 12, "reunion ritual is shorter")
+	model.start(1)
+	model.advance(60)
+	check(model.distance == 0 and model.running(), "holding still cannot complete a cuddle")
+	check(model.stroke(5) and model.reaction == "petted_stand", "first movement feels pleasant immediately")
+	check(not model.stroke(8), "more touch events in one stroke do not stack purrs")
+	model.stroke(20)
+	check(model.phase == "result" and model.reaction == "tail_wag_stand", "one short stroke can complete a cuddle")
+	model.advance(1)
+	check(model.stroke(4) and model.phase == "result", "can keep petting after the first happy response")
+	model.cancel()
+	check(not model.stroke(40) and model.phase == "idle", "cancelled touch cannot reward")
+	model.start(0)
+	model.stroke(NAN)
+	model.stroke(-2)
+	check(model.distance == 0, "invalid movement ignored")
+
+func _test_favorite_strokes() -> void:
+	for spot in [CuddleSystem.EAR, CuddleSystem.CHIN]:
+		var session := game()
+		session.pet.personality_seed = 42 + spot
+		var sounds: Array[String] = []
+		var clips: Array[String] = []
+		session.sound_requested.connect(func(id: String): sounds.append(id))
+		session.clip_requested.connect(func(id: String): clips.append(id))
+		session.stroke_in_room(5, spot)
+		check(sounds == ["purr"], "a brief graze purrs without the favorite squeak")
+		session.stroke_in_room(10, spot)
+		session.stroke_in_room(20, spot)
+		check(sounds == ["purr", "pet_happy"], "favorite spot adds a single squeak")
+		check(clips == ["petted_stand" if spot == CuddleSystem.EAR else "chin_lift"], "the chosen gesture survives completion")
+		session.end_room_stroke()
+		var saved := session.pet.to_dict()
+		session._process(0.5)
+		check(not clips.has("nuzzle") and not session.busy(), "pause is optional and leaves controls free")
+		session._process(0.8)
+		check(clips.back() == "nuzzle" and session.pet.social == saved.social and session.pet.bond == saved.bond, "nudge has no extra reward")
+		session.stroke_in_room(34, spot)
+		session.end_room_stroke()
+		session._process(2)
+		check(clips.count("nuzzle") == 1, "consecutive cuddles do not repeat the request")
+		session.free()
+
+	var dialog := game()
+	dialog.start_cuddle()
+	dialog.cuddle_stroke(36, dialog.cuddle.favorite)
+	dialog.end_cuddle_stroke(true)
+	dialog._process(2)
+	check(dialog.cuddle.reaction != "nuzzle", "cancelled touches cannot request more")
+	dialog.cuddle_stroke(10, dialog.cuddle.favorite)
+	dialog.end_cuddle_stroke()
+	dialog._process(1.3)
+	check(dialog.cuddle.reaction == "nuzzle" and dialog.cuddle.feedback.contains("jeszcze"), "favorite works inside the cuddle dialog")
+	dialog.cuddle_stroke(10, CuddleSystem.BODY)
+	check(dialog.cuddle.reaction == "tail_wag_stand", "new strokes interrupt the request")
+	dialog.free()
+	for reason in ["ill", "background", "interrupted"]:
+		var room := game()
+		var requests: Array[String] = []
+		room.clip_requested.connect(func(id: String): requests.append(id))
+		if reason == "ill": room.pet.care_episode = CareEpisode._new_state(room.pet, CareEpisode.SICK, Time.get_unix_time_from_system(), 0)
+		room.stroke_in_room(36, WellbeingSystem.favorite(room.pet))
+		room.end_room_stroke()
+		if reason == "background": room.suspend_session()
+		if reason == "interrupted": room.start_cuddle()
+		room._process(1.5)
+		check(not requests.has("nuzzle") and room.cuddle.reaction != "nuzzle", "nudge yields to " + reason)
+		room.free()
 
 func game() -> GameSession:
 	var result := GameSession.new()
@@ -134,23 +204,30 @@ func game() -> GameSession:
 	return result
 
 func _test_session() -> void:
+	for energy in [20, 90]:
+		var sad := game()
+		sad.pet.needs.energy = energy
+		sad.pet.care_episode = CareEpisode._new_state(sad.pet, CareEpisode.SAD, Time.get_unix_time_from_system(), 0)
+		sad.stroke_in_room(36, CuddleSystem.BODY)
+		sad.end_room_stroke()
+		check(CareEpisode.kind(sad.pet).is_empty() and sad.feeling_label() == "Zadowolona", "free stroke comforts sadness immediately")
+		check(sad.episode.bring_ball == (energy == 90), "tired dog does not promise a game after stroking")
+		sad.free()
 	var session := game()
 	var original := session.pet.to_dict()
 	check(session.start_cuddle(), "cuddle can start while awake")
-	session.cuddle_press(Vector2(0.4, 0.6))
+	session.cuddle_stroke(4)
 	session.suspend_session()
 	check(session.cuddle.phase == "idle" and not session.pet.milestones.has("cuddle_favorite"), "background cancels ritual without reward")
 	check(session.pet.skills == original.skills and session.pet.bond == original.bond, "cancellation preserves progress")
 	session.pet.last_seen_at -= 8 * 3600
 	session.resume_session()
-	check(session.wellbeing.reunion_left == 60 and session.wellbeing.label() == "Stęskniona", "real resume arms a welcoming reunion")
-	check(session.start_cuddle() and session.cuddle.shortened, "reunion offers short cuddle")
-	stroke(session.cuddle)
-	favorite_strokes(session.cuddle)
-	session.cuddle_move(Vector2.ZERO)
+	check(session.wellbeing.reunion_left == 60, "real resume arms a welcoming reunion")
+	check(session.start_cuddle() and session.cuddle.running(), "reunion offers short cuddle")
+	session.cuddle_stroke(36)
 	check(session.pet.milestones.has("cuddle_favorite") and session.wellbeing.reunion_left == 0, "completion saves discovery and consumes reunion once")
 	var saved := session.pet.to_dict()
-	session.cuddle_move(Vector2.ZERO)
+	session.cuddle_stroke(40)
 	check(session.pet.to_dict() == saved, "completion is settled once")
 	var restored := session.storage.load_pet()
 	check(restored.pet.milestones.has("cuddle_favorite") and WellbeingSystem.favorite(restored.pet) == WellbeingSystem.favorite(session.pet), "favorite and discovery survive restart in v17")
@@ -169,12 +246,81 @@ func _test_session() -> void:
 	failed_save.storage = FailingSave.new(directory.path_join("failing.json"))
 	original = failed_save.pet.to_dict()
 	failed_save.start_cuddle()
-	stroke(failed_save.cuddle)
-	favorite_strokes(failed_save.cuddle)
-	failed_save.cuddle_move(Vector2.ZERO)
+	failed_save.cuddle_stroke(36)
 	check(failed_save.pet.to_dict() == original, "failed save rolls back every pet field")
 	check(not failed_save.pet.milestones.has("cuddle_favorite"), "failed save does not announce a discovery")
 	failed_save.free()
+
+	var play_session := game()
+	play_session.wellbeing.lonely_seconds = 14400
+	play_session.play.start("tug")
+	play_session.play.phase = "result"
+	play_session._settle_touch_game()
+	check(play_session.wellbeing.lonely_seconds == 14400, "unattended round cannot erase longing")
+	play_session.play.start("tug")
+	play_session.play_press(Vector2(0.6, 0.54))
+	play_session.play.phase = "result"
+	play_session._settle_touch_game()
+	check(play_session.wellbeing.lonely_seconds == 0, "participating in a finished round comforts dog")
+	play_session.free()
+	var meal := game()
+	meal.wellbeing.lonely_seconds = WellbeingSystem.SAD_AFTER
+	meal.pet.needs.fullness = 20.0
+	check(meal.act("feed") and meal.wellbeing.label() == "Smutna", "walking to the bowl is not yet a shared meal")
+	meal.arrive_at(meal._approach_token)
+	check(meal.wellbeing.label() == "Stęskniona" and meal.storage.load_pet().pet.emotion.lonely == WellbeingSystem.SAD_AFTER - 900, "completing genuinely needed care softens and persists sadness")
+	meal._apply_care_effects("clean", {"hygiene": 25.0}, false)
+	check(meal.wellbeing.lonely_seconds == WellbeingSystem.SAD_AFTER - 900, "autonomous care cannot substitute for company")
+	meal.free()
+
+func _test_short_return() -> void:
+	var s := game()
+	for key in PetState.NEED_KEYS: s.pet.needs[key] = 90.0
+	s.wellbeing.lonely_seconds = WellbeingSystem.SAD_AFTER
+	s.suspend_session()
+	var saved: PetState = s.storage.load_pet().pet
+	var seen: float = saved.last_seen_at
+	var emotion_at: float = saved.emotion.at
+	s.flush()
+	saved = s.storage.load_pet().pet
+	check(saved.last_seen_at == seen and saved.emotion.at == emotion_at, "late focus-out cannot move the watermark while suspended")
+	s.resume_session()
+	var voice := CompanionVoice.new()
+	s.attention_available = false
+	for tick in 9: s._process(1.0)
+	check(s.invitation.is_empty(), "time in a dialog cannot spend the first offer")
+	s.attention_available = true
+	for tick in 7: s._process(1.0)
+	check(s.invitation.is_empty(), "short visit begins with time to see the dog")
+	s._process(1.0)
+	var offered: String = s.invitation.get("kind", "")
+	check(offered in ["ball", "tug", "cups"] and voice.describe(s).action == "invite:" + offered, "after eight eligible seconds the sad rested dog offers a concrete game")
+	var score := s.wellbeing.score()
+	s.decline_invitation()
+	check(s.wellbeing.score() == score and voice.describe(s).action.is_empty(), "later preserves mood and immediately gives the dog a quiet break")
+	s.suspend_session()
+	s.resume_session()
+	for tick in 10: s._process(1.0)
+	check(s.invitation.is_empty(), "rapid reopen cannot bypass a real offer cooldown")
+	var store_path := s.storage.path
+	s.free()
+	var cold := GameSession.new()
+	cold.local_clock = func(): return 100 * 86400.0 + 12 * 3600
+	cold.start(store_path)
+	for tick in 9: cold._process(1.0)
+	check(cold.wellbeing.label() == "Smutna" and cold.invitation.is_empty(), "cold launch preserves mood and a recent real offer")
+	var clips: Array[String] = []
+	cold.clip_requested.connect(func(clip: String): clips.append(clip))
+	cold._sync_rhythm_on_return(4 * 3600)
+	check(clips.back() == "sit_down" and cold.pose == "sit", "the sad greeting remains the last animation requested on return")
+	cold.pet.social.last_offer_at -= InitiativeSystem.OFFER_INTERVAL
+	cold.pet.needs.fullness = 20
+	for tick in 9: cold._process(1.0)
+	check(cold.invitation.is_empty() and voice.describe(cold).action == "feed", "real hunger is visible ahead of another play request")
+	cold.pet.needs.fullness = 90
+	for tick in 8: cold._process(1.0)
+	check(not cold.invitation.is_empty(), "an eligible dog asks again after the need is met")
+	cold.free()
 
 func _test_gloria() -> void:
 	var source := OS.get_environment("YUFRIEND_GLORIA_FIXTURE")
@@ -187,9 +333,56 @@ func _test_gloria() -> void:
 	check(loaded.writable and loaded.pet.pet_name == "Gloria", "real Gloria copy loads")
 	check(storage.save_pet(loaded.pet), "real Gloria copy saves")
 	var restored := storage.load_pet()
-	check(JSON.parse_string(JSON.stringify(restored.pet.to_dict())) == original.pet, "all real Gloria fields survive round trip unchanged")
-	check(SaveSystem.VERSION == 17, "save schema remains v17")
+	for key in original.pet: check(JSON.parse_string(JSON.stringify(restored.pet.to_dict()))[key] == original.pet[key], "Gloria preserves " + key)
+	check(SaveSystem.VERSION == 19, "save schema supports persistent illness")
+	if int(original.schema_version) < SaveSystem.VERSION:
+		check(FileAccess.get_sha256(path + ".v%d" % int(original.schema_version)) == FileAccess.get_sha256(source), "migration retains the complete original Gloria save")
 	var wellbeing := WellbeingSystem.new()
 	wellbeing.begin(restored.pet, 7 * 86400)
 	wellbeing.advance(61, true)
-	check(JSON.parse_string(JSON.stringify(restored.pet.to_dict())) == original.pet and WellbeingSystem.state(wellbeing.score()) == 3, "wellbeing leaves Gloria entirely unchanged after a week away")
+	if int(original.schema_version) < 18:
+		check(WellbeingSystem.state(wellbeing.score()) == 3, "legacy migration starts without emotional debt")
+	else:
+		check(is_finite(wellbeing.score()), "current Gloria emotion remains valid after loading")
+
+func _test_hardening() -> void:
+	var dog := PetState.create(42)
+	var model := WellbeingSystem.new()
+	model.begin(dog)
+	model.save_into(dog)
+	var start := 100 * 86400.0 + 6 * 3600
+	dog.emotion.at = start
+	dog.emotion.zone = 0.0
+	dog.emotion.offset = 0
+	dog.emotion.awake_until = 0.0
+	dog.emotion.pause_until = start + 300
+	model.begin(dog, 0, false)
+	model.catch_up(dog, start + 3600, start + 3600 + 9 * 3600)
+	check(is_equal_approx(model.lonely_seconds, 3300), "saved timezone and manual nap govern absence despite zone change")
+	model.catch_up(dog, start + 3600, start + 3600)
+	check(is_equal_approx(model.lonely_seconds, 3300), "repeated resume never counts interval twice")
+	model.catch_up(dog, start - 100, start - 100)
+	check(is_equal_approx(model.lonely_seconds, 3300), "clock rollback adds no emotion debt")
+	var session := game()
+	session.wellbeing.lonely_seconds = 14400
+	check(session.flush(), "baseline state commits")
+	var before := session.pet.to_dict()
+	session.storage = FailingSave.new(directory.path_join("unwritable-round.json"))
+	session.play.start("tug")
+	session.play_press(Vector2(0.6, 0.54))
+	session.play.phase = "result"
+	session._settle_touch_game()
+	check(session.pet.to_dict() == before, "failed round restores all durable pet fields")
+	check(session.wellbeing.lonely_seconds == 14400, "failed round restores emotion without projecting absence again")
+	var voice := CompanionVoice.new()
+	session.activity = "idle"
+	session.activity_left = 0
+	session.pet.needs.energy = 20
+	check(voice.describe(session).action == "rest", "exhaustion preempts longing")
+	session.pet.needs.energy = 50
+	check(voice.describe(session).action == "cuddle", "moderate energy offers quiet closeness")
+	check(voice.describe(session, 31).action == "", "optional contact requests leave quiet intervals")
+	var report := DiagnosticReport.export_report(session)
+	check(not report.is_empty() and JSON.parse_string(report).build == ProjectSettings.get_setting("application/config/build"), "diagnostic report identifies the running build")
+	check(not report.contains(session.pet.pet_id) and not report.contains(session.storage.path), "diagnostics exclude identity and local paths")
+	session.free()

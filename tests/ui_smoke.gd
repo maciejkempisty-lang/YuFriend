@@ -382,10 +382,11 @@ func _test_world_room() -> void:
 	var pet_before: Vector2 = room.pet_world
 	var camera_before: Vector2 = room.camera_center()
 	var header_before: Vector2 = app.header.position
-	var start := room.world_to_screen(room.pet_world - Vector2(0, 80) * room.presentation_scale)
+	var start := Vector2(room.render_rect.position.x + 32, room.pet_screen_bounds().get_center().y)
+	check(not room._hits_pet(room.screen_to_world(start)), "camera gesture starts on the room background")
 	await drag_touch(start, start + Vector2(150, 0))
 	check(room.camera_manual and room.camera_center().x < camera_before.x - 50, "horizontal touch drag pans the camera across the room")
-	check(game.pet.bond == bond and room.pet_world == pet_before and game.activity == "idle", "a drag beginning on the puppy does not pet it or issue a walk")
+	check(game.pet.bond == bond and room.pet_world == pet_before and game.activity == "idle", "a drag on the background leaves the puppy at rest")
 	check(app.header.position == header_before, "panning leaves the HUD in place")
 	check(room.pan_hint_dismissed and not room.room_hint.visible, "first drag permanently dismisses the room hint")
 	var config := ConfigFile.new()
@@ -610,7 +611,7 @@ func check_pixel_grid(label: String) -> void:
 func _test_slow_pan() -> void:
 	var room: RoomView = app.room
 	room.look_at_world(Vector2(700, 300))
-	var start := room.render_rect.get_center()
+	var start := Vector2(room.render_rect.position.x + 32, room.render_rect.get_center().y)
 	room._pointer_down(start, 12)
 	room._pointer_move(start + Vector2(15, 0), 12)
 	var physical_scale := (root.get_final_transform() * room.get_global_transform_with_canvas()).get_scale().x
@@ -674,14 +675,14 @@ func _test_music() -> void:
 
 func _test_effects() -> void:
 	var loaded_count := 0
-	var valid_recordings: bool = app.effects.recordings.size() == 11
+	var valid_recordings: bool = app.effects.recordings.size() == 12
 	for id in SoundEffects.GROUPS:
 		var variants: Array = app.effects.recordings.get(id, [])
 		valid_recordings = valid_recordings and variants.size() == maxi(1, SoundEffects.GROUPS[id][1])
 		for recording in variants:
 			loaded_count += 1
 			valid_recordings = valid_recordings and recording is AudioStreamWAV and recording.mix_rate == 48000 and not recording.stereo and recording.loop_mode == AudioStreamWAV.LOOP_DISABLED and recording.get_length() > 0 and recording.get_length() <= 3
-	check(valid_recordings and loaded_count == 22, "all 22 production effects load in 11 groups as short mono 48 kHz one-shots")
+	check(valid_recordings and loaded_count == 23, "all 23 production effects load in 12 groups as short mono 48 kHz one-shots")
 	check(app.effects.recordings["step"].all(func(recording): return recording.get_length() <= 0.17), "footstep one-shots end before the next walking contact")
 	var heard: Array[String] = []
 	var game := GameSession.new()

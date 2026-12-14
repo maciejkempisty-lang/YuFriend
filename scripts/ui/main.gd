@@ -107,6 +107,11 @@ var reunion_text: Label
 var text_dialog: AcceptDialog
 var command_edit: LineEdit
 var save_path_override: String = ""
+var live_save_path := ""
+var initial_care_trial := ""
+static var checked_trial_argument := false
+var trial_dialog: PanelContainer
+var trial_switch: Button
 var journal_signature: String = ""
 var header: PanelContainer
 var sheet: PanelContainer
@@ -119,6 +124,9 @@ var bold_font: FontVariation
 var layout_wide: bool = false
 var bond_bar: ProgressBar
 var care_status: Label
+var home_invite_actions: HBoxContainer
+var home_invite_accept: Button
+var home_invite_later: Button
 var guidance_toggle: CheckButton
 var training_steps: Array[IconActionButton] = []
 var bubble_icon: TextureRect
@@ -185,8 +193,11 @@ func _ready() -> void:
 	room.room_viewed.connect(session.follow_room)
 	room.return_button.pressed.connect(session.player_activity)
 	room.care_requested.connect(_on_room_care_requested)
+	room.pet_stroked.connect(session.stroke_in_room)
+	room.pet_stroke_ended.connect(session.end_room_stroke)
 	room.ball_thrown.connect(func(target: Vector2): session.throw_ball(target, room.ball_world))
 	session.ball_throw_requested.connect(room.throw_ball)
+	session.ball_position = func(): return room.ball_world
 	session.ball_caught.connect(room.animate_ball_catch)
 	session.home_drink_started.connect(func(): room.animator.facing_left = true)
 	session.hide_revealed.connect(room.reveal_hide)
@@ -199,6 +210,15 @@ func _ready() -> void:
 	var path := "user://pet.json"
 	if OS.get_cmdline_user_args().has("--qa"): path = "user://qa-ui/pet.json"
 	if not save_path_override.is_empty(): path = save_path_override
+	live_save_path = path
+	if not checked_trial_argument:
+		checked_trial_argument = true
+		if OS.get_cmdline_user_args().has("--care-trial") and CareTrial.enter(path).is_empty():
+			initial_care_trial = "menu"
+	var trial_path := CareTrial.selected(path)
+	if not trial_path.is_empty():
+		session.trial_live_path = live_save_path
+		path = trial_path
 	ui_settings_path = path.get_base_dir().path_join("ui.cfg")
 	_load_ui_preferences()
 	room.first_pan.connect(_remember_pan)
@@ -214,16 +234,68 @@ func _ready() -> void:
 	haptics_toggle.disabled = not haptics.supported
 	session.sound_requested.connect(haptics.play_event)
 	session.sound_requested.connect(effects.play_effect)
-	session.away_report_ready.connect(_show_reunion)
+	if trial_path.is_empty(): session.away_report_ready.connect(_show_reunion)
 	room.sound_requested.connect(effects.play_effect)
 	session.start(path)
-	reminders.start(path)
+	if trial_path.is_empty(): reminders.start(path)
+	reminders_toggle.visible = trial_path.is_empty()
+	reminders_status.visible = trial_path.is_empty()
 	reminders_toggle.set_pressed_no_signal(reminders.enabled)
 	reminders_toggle.disabled = not reminders.supported
 	reminders_status.text = reminders.status_text()
 	_refresh()
 	_show_feedback(session.last_message)
-	if save_path_override.is_empty() or enable_test_onboarding: _first_meeting_if_needed()
+	if trial_path.is_empty() and (save_path_override.is_empty() or enable_test_onboarding): _first_meeting_if_needed()
+	if not trial_path.is_empty():
+		today_button.text = "Próba"
+		today_button.accessibility_name = "Próba na kopii zapisu"
+		if initial_care_trial == "menu" or (initial_care_trial.is_empty() and session.pet.care_episode.is_empty()): _show_care_trial.call_deferred()
+		elif not initial_care_trial.is_empty(): _select_care_scenario.call_deferred(initial_care_trial)
+
+func _show_care_trial() -> void:
+	if settings_dialog.visible: _hide_settings()
+	trial_switch.text = "Wróć do swojej Glorii" if not session.trial_live_path.is_empty() else "Otwórz kopię"
+	trial_dialog.show()
+	trial_dialog.move_to_front()
+	_fit_care_trial()
+
+func _fit_care_trial() -> void:
+	var area := _safe_content_rect()
+	var panel_size := Vector2(minf(350, area.size.x - 24), 368)
+	_place(trial_dialog, Rect2(area.position + (area.size - panel_size) / 2, panel_size))
+
+func _select_care_scenario(which: String) -> void:
+	if not session.trial_live_path.is_empty():
+		if which.is_empty():
+			_switch_care_save("", true)
+		elif session.episode.force_on_copy(session, which):
+			trial_dialog.hide()
+			_select_tab("care")
+			room.focus_pet()
+		else: session.say("Dokończ bieżącą czynność na kopii i spróbuj ponownie.")
+	else: _switch_care_save(which, false)
+
+func _switch_care_save(which: String, returning: bool) -> void:
+	session.suspend_session()
+	var error := ""
+	if not session.save_ok: error = "Nie udało się zapisać ostatniej chwili."
+	elif returning:
+		if not CareTrial.leave(live_save_path): error = "Nie udało się zamknąć próby."
+	else: error = CareTrial.enter(live_save_path)
+	if not error.is_empty():
+		session.resume_session()
+		trial_dialog.hide()
+		session.say(error)
+		return
+	var next: GameUI = load("res://scenes/Main.tscn").instantiate()
+	next.save_path_override = save_path_override
+	next.initial_care_trial = which
+	if get_tree().change_scene_to_node(next) != OK:
+		next.free()
+		if returning: CareTrial.enter(live_save_path)
+		else: CareTrial.leave(live_save_path)
+		session.resume_session()
+		session.say("Nie udało się otworzyć pokoju.")
 
 func _first_meeting_if_needed() -> void:
 	if not session.writable: return
@@ -407,7 +479,12 @@ func _button(text: String, callback: Callable, primary: bool = false) -> Button:
 
 func _icon_button(icon: String, hint: String, callback: Callable) -> Button:
 	var button := _button("", callback)
-	button.icon = GameIcons.texture(icon)
+	button.icon = GameIcons.texture(icon, Color.WHITE)
+	button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for state in ["icon_normal_color", "icon_hover_color", "icon_focus_color"]:
+		button.add_theme_color_override(state, INK)
+	for state in ["icon_pressed_color", "icon_hover_pressed_color"]:
+		button.add_theme_color_override(state, CREAM)
 	button.expand_icon = true
 	button.add_theme_constant_override("icon_max_width", 22)
 	button.tooltip_text = hint
@@ -475,8 +552,11 @@ func _build_ui() -> void:
 	action_row.add_theme_constant_override("separation", 8)
 	header_actions.add_child(action_row)
 	var settings := _icon_button("settings", "Ustawienia", _show_settings)
+	settings.add_theme_constant_override("icon_max_width", 24)
 	settings.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	today_button = _button("Dziś", func(): AdventurePanel.show_plan(self))
+	today_button = _button("Dziś", func():
+		if not session.trial_live_path.is_empty(): _show_care_trial()
+		else: AdventurePanel.show_plan(self))
 	today_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	today_button.size_flags_horizontal = Control.SIZE_SHRINK_END
 	today_button.custom_minimum_size.x = 54
@@ -579,6 +659,8 @@ func _refresh_companion(delta: float = 0.0) -> void:
 	if companion_card == null or session.pet == null: return
 	companion_card.visible = not session.home_drink.active() and not session.yard_rest.active() and not session.course.active() and not session.timed_course.active() and not str(session.invitation.get("kind", "")).begins_with("yard_") and not session.portal_active and not session.visitors.active() and not session.water.active() and session.attention_available and not session.suspended and not session.hide_game.active() and not room.overview
 	var data := companion_voice.describe(session, delta if companion_card.visible and companion_card.modulate.a > 0 else 0.0)
+	if data.kind == "care" and bubble_left > 0 and session.last_message == CareEpisode.refusal(session.pet):
+		data.text = session.last_message
 	if data != companion_data:
 		companion_data = data
 		companion_label.text = data.text
@@ -588,9 +670,23 @@ func _refresh_companion(delta: float = 0.0) -> void:
 		companion_action.accessibility_name = "%s. %s" % [data.text, data.label]
 		companion_later.visible = data.kind == "invitation"
 	# Renaming the dog also updates the bubble without restarting its quiet timer.
-	companion_title.text = "%s · %s" % [session.pet.pet_name, {"need": "potrzebuje", "invitation": "ma ochotę", "thought": "myśli", "memory": "wspomina", "activity": "teraz", "wake": "po pobudce"}[data.kind]]
+	companion_title.text = "%s · %s" % [session.pet.pet_name, {"need": "potrzebuje", "care": "potrzebuje opieki", "invitation": "ma ochotę", "thought": "myśli", "memory": "wspomina", "activity": "teraz", "wake": "po pobudce"}[data.kind]]
 	_position_companion()
-	session.invitation_presented = session.attention_available and (str(session.invitation.get("kind", "")).begins_with("yard_") or (companion_card.visible and companion_card.modulate.a > 0 and data.get("kind") == "invitation"))
+	if data.kind == "care" and not session.in_yard:
+		care_status.text = "" if companion_card.visible and companion_card.modulate.a > 0 else data.text
+	elif not session.in_yard and not session.invitation.is_empty():
+		care_status.text = _activity_status(data)
+	var home_offer: bool = not session.in_yard and companion_card.visible and data.kind == "invitation"
+	var care_offer: bool = companion_card.visible and data.kind == "care" and not str(data.action).is_empty()
+	home_invite_actions.visible = (home_offer or care_offer) and companion_card.modulate.a == 0
+	home_invite_later.visible = home_offer
+	yard_toolbar.visible = selected_tab == "care" and not home_invite_actions.visible
+	if home_invite_actions.visible:
+		home_invite_accept.text = data.label
+		home_invite_accept.accessibility_name = "%s. %s" % [data.text, data.label]
+		home_invite_accept.disabled = not data.enabled
+	var yard_offer := str(session.invitation.get("kind", "")).begins_with("yard_") and yard_invite_accept.is_visible_in_tree()
+	session.invitation_presented = session.attention_available and (yard_offer or (home_offer and (companion_card.modulate.a > 0 or home_invite_actions.is_visible_in_tree())))
 
 func _companion_act() -> void:
 	if not companion_card.visible or companion_data.is_empty(): return
@@ -601,8 +697,9 @@ func _companion_act() -> void:
 		return
 	var action: String = current.action
 	if action.begins_with("invite:"): session.accept_invitation()
+	elif action.begins_with("care:"): session.episode.care(session, action.trim_prefix("care:"))
 	elif action == "album": _select_tab("journal")
-	elif action == "yard": _toggle_yard()
+	elif action in ["yard", "home"]: _toggle_yard()
 	elif action == "outing": YardRoutines.start_outing(session)
 	elif action == "play": _show_play_menu()
 	elif action == "cuddle": session.start_cuddle()
@@ -667,6 +764,14 @@ func _build_care() -> VBoxContainer:
 	care_status.max_lines_visible = 2
 	care_status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	box.add_child(care_status)
+	home_invite_actions = HBoxContainer.new()
+	home_invite_actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	home_invite_accept = _button("", _companion_act, true)
+	home_invite_actions.add_child(home_invite_accept)
+	home_invite_later = _button("Później", session.decline_invitation)
+	home_invite_actions.add_child(home_invite_later)
+	box.add_child(home_invite_actions)
+	home_invite_actions.hide()
 	course_meter = CourseTimingView.new()
 	course_meter.model = session.timed_course
 	box.add_child(course_meter)
@@ -828,6 +933,12 @@ func _build_dialogs() -> void:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 12)
 	scroll.add_child(box)
+	box.add_child(_button("Kopiuj raport diagnostyczny", func():
+		var report := DiagnosticReport.export_report(session)
+		if report.is_empty(): session.say("Nie udało się zapisać raportu.")
+		else:
+			DisplayServer.clipboard_set(report)
+			session.say("Raport zapisany i skopiowany. Możesz wkleić go do wiadomości.")))
 	box.add_child(_label("Imię pieska", 16, INK, true))
 	name_edit = LineEdit.new()
 	name_edit.max_length = 24
@@ -881,6 +992,25 @@ func _build_dialogs() -> void:
 	settings_box.add_theme_constant_override("separation", 12)
 	settings_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_scroll.add_child(settings_box)
+	settings_box.add_child(_button("Próba opieki na kopii", _show_care_trial))
+	trial_dialog = PanelContainer.new()
+	trial_dialog.add_theme_stylebox_override("panel", _style(CREAM, 18, 18))
+	trial_dialog.z_index = 101
+	trial_dialog.hide()
+	add_child(trial_dialog)
+	var trial_box := VBoxContainer.new()
+	trial_box.add_theme_constant_override("separation", 8)
+	trial_dialog.add_child(trial_box)
+	trial_box.add_child(_label("Próba na kopii zapisu", 20, INK, true))
+	var trial_note := _label("Wybierz stan pieska. Opieka w próbie\nzapisuje się na osobnej kopii.", 14, INK)
+	trial_box.add_child(trial_note)
+	trial_box.add_child(_button("Wywołaj smutek", _select_care_scenario.bind(CareEpisode.SAD)))
+	trial_box.add_child(_button("Wywołaj osłabienie", _select_care_scenario.bind(CareEpisode.WEAK)))
+	trial_box.add_child(_button("Wywołaj chorobę", _select_care_scenario.bind(CareEpisode.SICK)))
+	trial_switch = _button("Otwórz kopię", _select_care_scenario.bind(""))
+	trial_box.add_child(trial_switch)
+	trial_box.add_child(_button("Zamknij", trial_dialog.hide))
+	trial_dialog.visibility_changed.connect(_update_attention)
 	settings_box.add_child(_button("Dekoracje pokoju", func():
 		_hide_settings()
 		_show_decor()))
@@ -1028,6 +1158,7 @@ func _build_play_dialogs() -> void:
 
 func _dialog_open() -> bool:
 	if is_instance_valid(settings_dialog) and settings_dialog.visible: return true
+	if is_instance_valid(trial_dialog) and trial_dialog.visible: return true
 	for dialog in get_children():
 		if dialog is Window and dialog.visible: return true
 	return false
@@ -1039,13 +1170,16 @@ func _update_attention() -> void:
 	session.attention_available = app_foreground and selected_tab == "care" and not _dialog_open() and not room.overview and not yard_menu.visible
 	if room.ambient_life.is_node_ready() and session.pet != null:
 		room.ambient_life.sync(room, session, app_foreground and selected_tab == "care" and room.visible and not _dialog_open())
+	if not session.attention_available: room.cancel_stroke()
 	if companion_card != null and not session.attention_available:
 		companion_card.hide()
+		home_invite_actions.hide()
 		session.invitation_presented = false
 
 func _show_play_menu() -> void:
 	var reason := session.play_readiness()
 	if not reason.is_empty():
+		if CareEpisode.kind(session.pet) == CareEpisode.SAD: room._clear_ball_from_pet()
 		session.say(reason)
 		return
 	play_menu.popup()
@@ -1058,6 +1192,9 @@ func _choose_play(kind: String) -> void:
 	else: session.start_touch_game(kind)
 
 func _aim_ball() -> void:
+	if not CareEpisode.kind(session.pet).is_empty():
+		session.say(CareEpisode.refusal(session.pet))
+		return
 	_select_tab("care")
 	room.focus_left = 0
 	room.look_at_world(room.ball_world)
@@ -1080,6 +1217,7 @@ func _select_tab(key: String) -> void:
 		effects.play_effect("ui")
 		bubble_left = 0
 		training_feedback_left = 0
+		if key == "training": room.focus_pet()
 	selected_tab = key
 	for tab in panels:
 		panels[tab].visible = tab == key
@@ -1110,7 +1248,7 @@ func _fit_room() -> void:
 		panel_width = safe_rect.size.x - 24
 		panel_top = safe_rect.position.y + 8
 		panel_height = nav_y - panel_top - 8 - warning_space
-	yard_toolbar.visible = selected_tab == "care"
+	yard_toolbar.visible = selected_tab == "care" and not home_invite_actions.visible
 	visitor_toolbar.visible = selected_tab == "care" and session.visitors.active()
 	room.yard_controls_bottom = header.get_rect().end.y + 64
 	_place(sheet, Rect2(panel_x, panel_top, panel_width, panel_height))
@@ -1133,6 +1271,11 @@ func _fit_room() -> void:
 	room.visible = selected_tab != "journal"
 	room.hud_bottom = header.get_rect().end.y + 10
 	room.content_bottom = safe_rect.end.y - 16 if layout_wide else panel_top
+	room.training_area = Rect2()
+	if training_open:
+		var stage_top := header.get_rect().end.y
+		var stage := Rect2(0, stage_top, scene_width, room.content_bottom - stage_top)
+		room.training_area = stage.intersection(safe_rect).grow(-12)
 	room.overlay_left = header_x
 	room.overlay_right = minf(scene_width - 12, safe_rect.end.x - 12)
 	_place(footer_label, Rect2(panel_x + 8, nav_y - 44, panel_width - 16, 42))
@@ -1143,6 +1286,7 @@ func _fit_room() -> void:
 		if dialog != null and dialog.visible: _position_dialog(dialog, dialog.size)
 	if first_meeting != null and first_meeting.visible: _position_dialog(first_meeting, Vector2i(340, 290))
 	if settings_dialog != null and settings_dialog.visible: _fit_settings()
+	if is_instance_valid(trial_dialog) and trial_dialog.visible: _fit_care_trial()
 	if is_instance_valid(visitor_dialog) and visitor_dialog.visible: _position_dialog(visitor_dialog, Vector2i(320, 330))
 
 func _safe_content_rect() -> Rect2:
@@ -1414,7 +1558,7 @@ func _show_profile() -> void:
 		bar.value = value
 		profile_bars.add_child(bar)
 	profile_traits.text = "Ulubiona nagroda: " + (REWARD_LABELS[session.pet.favorite_reward] if session.pet.milestones.has("favorite_reward") else "odkryjecie ją podczas ćwiczeń")
-	profile_life.text = "Charakter dnia: %s\n%s\n\nMałe dziwactwa\n%s" % [LifeSystem.mood_label(session.pet), session.pet.life.mood_reason, "\n".join(PackedStringArray(LifeSystem.quirk_lines(session.pet)))]
+	profile_life.text = "Samopoczucie: %s\nCharakter dnia: %s\n%s\n\nMałe dziwactwa\n%s" % [session.feeling_label(), LifeSystem.mood_label(session.pet), session.pet.life.mood_reason, "\n".join(PackedStringArray(LifeSystem.quirk_lines(session.pet)))]
 	profile_life.text += "\n\nUlubione głaski: " + (WellbeingSystem.favorite_label(session.pet) if session.pet.milestones.has("cuddle_favorite") else "odkryjecie podczas przytulania")
 	profile_social.text = "Wasz rytm\n" + DailyRhythm.schedule_label(session.pet) + "\n" + InitiativeSystem.profile_text(session.pet)
 	var habits := PersonalitySystem.habit_labels(session.pet)
@@ -1444,6 +1588,10 @@ func _hide_settings() -> void:
 	settings_dialog.hide()
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if trial_dialog.visible and event.is_action_pressed("ui_cancel"):
+		trial_dialog.hide()
+		get_viewport().set_input_as_handled()
+		return
 	if settings_dialog.visible and event.is_action_pressed("ui_cancel"):
 		_hide_settings()
 		get_viewport().set_input_as_handled()
@@ -1451,7 +1599,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _show_reunion() -> void:
 	var report: Dictionary = session.pet.life.away_report
 	if report.is_empty(): return
-	reunion_text.text = session.last_message + "\n\n" + "\n\n".join(PackedStringArray(report.events)) + "\n\nTa chwila zostaje w Albumie."
+	var greeting := session.reunion_greeting(float(report.until) - float(report.from))
+	reunion_text.text = greeting.text + "\n\n" + "\n\n".join(PackedStringArray(report.events)) + "\n\nTa chwila zostaje w Albumie."
 	reunion_dialog.popup()
 	_position_dialog(reunion_dialog, Vector2i(336, 440))
 
@@ -1508,8 +1657,8 @@ func _refresh() -> void:
 	room.mood_walk_speed = session.walk_speed()
 	room.set_interaction_focus(session.training.phase != "idle" or session.activity == "happy")
 	name_label.text = "Piesek" if naming_pending else pet.pet_name
-	wellbeing_button.text = "Śpi spokojnie" if session.is_sleeping() else session.wellbeing.label()
-	wellbeing_button.feeling = WellbeingSystem.state(session.wellbeing.score())
+	wellbeing_button.text = session.feeling_label()
+	wellbeing_button.feeling = session.feeling_state()
 	wellbeing_button.sleeping = session.is_sleeping()
 	wellbeing_button.tooltip_text = "Samopoczucie · dotknij, żeby dowiedzieć się, co pomoże"
 	wellbeing_button.accessibility_name = "Samopoczucie: " + wellbeing_button.text
@@ -1517,7 +1666,7 @@ func _refresh() -> void:
 	cuddle_hint.text = session.cuddle.feedback
 	bond_label.text = BondLevels.summary(pet)
 	bond_bar.value = BondLevels.progress(pet)
-	bond_detail.text = BondLevels.detail(pet, session._local_now())
+	bond_detail.text = "Kopia zapisu · próba opieki" if not session.trial_live_path.is_empty() else BondLevels.detail(pet, session._local_now())
 	for key in care_buttons:
 		var button: IconActionButton = care_buttons[key]
 		var need: String = ACTION_NEEDS[key]
@@ -1531,7 +1680,12 @@ func _refresh() -> void:
 		button.queue_redraw()
 	care_buttons.rest.caption = "Obudź" if session.is_sleeping() else ("Senność" if float(pet.needs.energy) < 30 else "Drzemka")
 	care_buttons.rest.icon_name = "sun" if session.is_sleeping() else "moon"
-	room.carrying_ball = session.outdoor_commands.key == "come" and session.outdoor_commands.phase == "perform" and session.outdoor_commands.trial.will_succeed
+	var offer := session.invitation
+	var offered_ball: bool = offer.get("kind") == "ball" and offer.get("carrying", false)
+	var offered_rope: bool = offer.get("kind") == "tug" and (offer.get("carrying", false) or offer.get("delivered", false))
+	var coming_with_ball := session.outdoor_commands.key == "come" and session.outdoor_commands.phase == "perform" and session.outdoor_commands.trial.will_succeed
+	room.present_toys(session.recovery_carrying or offered_ball or coming_with_ball, offered_rope)
+	room.care_blanket = CareEpisode.kind(pet) == CareEpisode.WEAK and pet.care_episode.stage == 2 and not session.busy()
 	var command := session.outdoor_commands.available_key(session)
 	yard_command_button.visible = not command.is_empty()
 	yard_bath_button.visible = command.is_empty()
@@ -1542,7 +1696,7 @@ func _refresh() -> void:
 	sniff_button.visible = session.in_yard
 	sniff_button.text = "Przerwij" if session.hide_game.active() else "Chowany"
 	sniff_button.disabled = (session.busy(false) and not session.hide_game.active()) or not session.writable
-	care_status.text = ("Teraz! Dotknij pieska · premia za chwyt" if session.fetch.catching else fetch_hint(pet.yard_record)) if session.in_yard else _activity_status()
+	care_status.text = ("Teraz! Dotknij pieska · premia za chwyt" if session.fetch.catching else fetch_hint(pet.yard_record)) if session.in_yard else _activity_status(companion_data)
 	if session.activity in ["dig_walk", "digging"]: care_status.text = "Idzie do piaskownicy…" if session.activity == "dig_walk" else "Kopie… jeszcze %d s" % ceili(session.activity_left)
 	if session.activity == "outing_walk": care_status.text = "Idzie w spokojne miejsce…"
 	if session.activity == "outing_pause": care_status.text = "Chwila prywatności…"
@@ -1786,27 +1940,33 @@ static func fetch_hint(record: float) -> String:
 	if record <= 0: return "Aport · przeciągnij piłkę i puść"
 	return ("Aport · rekord %.1f m · przeciągnij piłkę" % record).replace(".", ",")
 
-func _activity_status() -> String:
+func _activity_status(voice_line: Dictionary = {}) -> String:
 	if session.home_drink.active(): return "Idzie do wody…" if session.home_drink.phase == "walk" else "Pije wodę · dotknij miski, aby przerwać"
 	if session.cuddle.running(): return "Spokojne chwile · przytulanie"
+	if not session.invitation.is_empty():
+		var current := companion_voice.describe(session) if voice_line.is_empty() else voice_line
+		if current.kind == "invitation" and not session.in_yard:
+			if session.invitation.get("follow_up", false): return current.text
+			return InitiativeSystem.invitation_text(session.pet, session.invitation.kind)
+		return current.text
+	if companion_data.get("kind") == "care": return "" if companion_card.visible and companion_card.modulate.a > 0 else companion_data.text
 	if session.activity == "sniff_walk": return "Podąża za zapachem…"
 	if session.activity == "sniff": return "Węszy… jeszcze %d s" % ceili(session.activity_left)
 	if session.play.running(): return "Wspólna zabawa · " + SkillPlaySystem.label(session.play.kind)
-	if not session.invitation.is_empty(): return session.pet.pet_name + " zaprasza Cię do wspólnej chwili"
 	if session.training.phase == "reward": return "Czeka na nagrodę · otwórz Trening"
 	if session.training.phase == "attempt": return "Wykonuje komendę · otwórz Trening"
 	if session.is_sleeping(): return "Śpi · pobudka o " + DailyRhythm._time_label(int(DailyRhythm.next_wake(session.pet, session._local_now()) / 60)) if session.scheduled_sleep else "Odpoczywa"
 	# Close-ups can leave no safe space for a bubble; the wake report is still
 	# visible in the care panel, above the same actionable need buttons.
-	if session.wake_report_left > 0 and companion_card.modulate.a == 0 and not session.busy():
-		return CompanionVoice.wake_report(session).text
+	if companion_data.get("kind") == "wake" and companion_card.modulate.a == 0:
+		return companion_data.text
 	if session.activity == "approach":
 		return {"feed": "Idzie do miski…", "rest": "Idzie do legowiska…", "play": "Łapie piłkę…"}.get(session._pending_action, "Odkrywa pokój…")
 	if session.activity_left > 0 and session.activity in ["feed", "clean", "play", "happy"]:
 		return "%s · jeszcze %d s" % [{"feed": "Zajada", "clean": "Czesanie", "play": "Bawi się", "happy": "Cieszy się z nagrody"}[session.activity], ceili(session.activity_left)]
 	if YardRoutines.has_mess(session): return "Na podwórku czeka kupa do posprzątania"
 	if YardRoutines.due(session) and not DailyRhythm.quiet(session.pet, session._local_now()): return "Chcę wyjść na potrzebę · wybierz Podwórko"
-	return session.wellbeing.label() + " · dotknij, by zadbać"
+	return session.feeling_label() + " · dotknij, by zadbać"
 
 func _show_feedback(text: String) -> void:
 	if selected_tab == "training":
@@ -1936,7 +2096,7 @@ func _position_feedback() -> void:
 	var pet_point := room.pet_position()
 	var on_screen := room.render_rect.has_point(pet_point) and selected_tab == "care" and not room.overview
 	var yard_instruction := session.in_yard and (session.activity in ["outing_walk", "outing_pause", "outing_praise"] or session.water.active() or session.course.active() or session.timed_course.active() or session.yard_rest.active() or str(session.invitation.get("kind", "")).begins_with("yard_"))
-	bubble.visible = not yard_instruction and not _dialog_open() and not session.portal_active and bubble_left > 0 and on_screen and not session.fetch.catching and not session.hide_game.active() and not (companion_card.visible and companion_card.modulate.a > 0 and companion_data.get("kind") == "invitation")
+	bubble.visible = not yard_instruction and not _dialog_open() and not session.portal_active and bubble_left > 0 and on_screen and not session.fetch.catching and not session.hide_game.active() and not (companion_card.visible and (companion_data.get("kind") == "care" or (companion_card.modulate.a > 0 and companion_data.get("kind") == "invitation")))
 	gain_label.visible = not _dialog_open() and gain_left > 0 and on_screen and not session.hide_game.active()
 	var pet_bounds := room.pet_screen_bounds()
 	var head := Vector2(pet_bounds.get_center().x, pet_bounds.position.y)
@@ -2041,6 +2201,13 @@ func _on_room_care_requested(action: String) -> void:
 	_room_care_action(action)
 
 func _room_care_action(action: String) -> void:
+	if action == "tug" and session.invitation.get("kind") == "tug":
+		session.accept_invitation()
+		return
+	if action in ["yard_fetch", "play"] and not CareEpisode.kind(session.pet).is_empty():
+		if CareEpisode.kind(session.pet) == CareEpisode.SAD: room._clear_ball_from_pet()
+		session.say(CareEpisode.refusal(session.pet))
+		return
 	if action == "drink":
 		session.home_drink.start(session)
 		return
@@ -2219,14 +2386,12 @@ func _build_cuddle_dialog() -> void:
 	cuddle_dialog.ok_button_text = "Zakończ"
 	cuddle_dialog.min_size = Vector2i(280, 350)
 	add_child(cuddle_dialog)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	cuddle_dialog.add_child(scroll)
 	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 10)
-	scroll.add_child(box)
-	cuddle_hint = _label("Powoli głaszcz grzbiet w obie strony.", 15, INK, true)
+	cuddle_dialog.add_child(box)
+	cuddle_hint = _label("Pogłaszcz mnie tam, gdzie chcesz.", 15, INK, true)
+	cuddle_hint.custom_minimum_size.x = 240
+	cuddle_hint.size.x = 240
 	cuddle_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(cuddle_hint)
 	cuddle_view = CuddleView.new()
@@ -2234,9 +2399,8 @@ func _build_cuddle_dialog() -> void:
 	cuddle_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	cuddle_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	box.add_child(cuddle_view)
-	cuddle_view.pressed_at.connect(session.cuddle_press)
-	cuddle_view.moved_to.connect(session.cuddle_move)
-	cuddle_view.released_at.connect(session.cuddle_release)
+	cuddle_view.stroked.connect(session.cuddle_stroke)
+	cuddle_view.stroke_ended.connect(session.end_cuddle_stroke)
 	cuddle_dialog.visibility_changed.connect(func():
 		if not cuddle_dialog.visible: session.cancel_cuddle())
 
@@ -2251,7 +2415,13 @@ func _show_wellbeing() -> void:
 	if WellbeingSystem.state(session.wellbeing.score()) <= 1:
 		explanation = str(CompanionVoice.NEEDS[need][0])
 	if session.wellbeing.reunion_left > 0: explanation = "Miło Cię znowu widzieć! Posiedzisz ze mną?"
-	if session.is_sleeping(): explanation = "Śpię spokojnie. Przytulimy się po pobudce."
+	if session.wellbeing.misses_company(): explanation = "Tęsknię za wspólnymi chwilami. Przytulenie albo zabawa pomogą mi odzyskać humor."
+	if session.wellbeing.settling_left > 0: explanation = "Dobrze mi przy Tobie. Możemy jeszcze posiedzieć albo już się pobawić."
+	var urgent := session.care_before_company()
+	if not urgent.is_empty(): explanation = str(CompanionVoice.NEEDS[urgent][0])
+	if session.is_sleeping():
+		explanation = "Przed drzemką tęskniłam za Tobą. Przytulimy się po pobudce." if session.wellbeing.misses_company() else "Teraz śpię. Po pobudce dam Ci znać, czego potrzebuję."
+	elif not CareEpisode.kind(session.pet).is_empty(): explanation = CareEpisode.request(session.pet)[0]
 	wellbeing_dialog.title = "Samopoczucie · " + wellbeing_button.text
 	wellbeing_dialog.dialog_text = explanation
 	wellbeing_dialog.popup()

@@ -144,6 +144,8 @@ func _complete(s: GameSession) -> void:
 		BondLevels.add(s.pet, 0.35, s._local_now())
 		s._note("play")
 	s.pet.remember("timed_course", "Pierwszy tor na czas", "Slalom, skok i zatrzymanie na mecie — wspólny przejazd.", now)
+	s.wellbeing.shared_time("timed_course")
+	SharedActivities.record(s.pet, "timed_course")
 	if not s.flush():
 		s.pet = PetState.from_dict(before)
 		finish(s, "Nie zapisano wyniku. Nagroda nie została naliczona.")

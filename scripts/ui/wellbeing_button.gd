@@ -20,6 +20,7 @@ func _draw() -> void:
 	for x in [-3, 3]:
 		if sleeping: draw_line(center + Vector2(x - 1, -2), center + Vector2(x + 1, -2), ink, 1.5, true)
 		else: draw_circle(center + Vector2(x, -2), 1, ink)
-	if sleeping or feeling == 2: draw_line(center + Vector2(-3, 4), center + Vector2(3, 4), ink, 1.5, true)
+	if sleeping or feeling == 1: draw_line(center + Vector2(-3, 4), center + Vector2(3, 4), ink, 1.5, true)
+	elif feeling == 2: draw_arc(center + Vector2(0, 0), 5, PI * 0.25, PI * 0.75, 12, ink, 1.5, true)
 	elif feeling == 3: draw_arc(center + Vector2(0, 1), 4, 0, PI, 16, ink, 1.5, true)
 	else: draw_arc(center + Vector2(0, 7), 4, PI, TAU, 16, ink, 1.5, true)

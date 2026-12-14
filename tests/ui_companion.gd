@@ -107,12 +107,51 @@ func _run() -> void:
 	var remaining: float = game.invitation.remaining
 	game._process(1)
 	check(game.invitation.remaining == remaining and not app.companion_later.visible, "urgent need hides the invitation and pauses its response clock")
+	check(app.care_status.text == app.companion_data.text and app.companion_data.action == "feed", "care panel shows the urgent request while a ball invitation waits")
 	game.pet.needs.fullness = 80
 	await settle()
 	await capture("companion-invitation-390.png")
 	check(app.companion_data.kind == "invitation" and app.companion_later.visible, "invitation returns when the need is satisfied")
+	check(app.care_status.text == "Gloria ma ochotę na piłkę. Rzucisz?", "care panel names the current dog and the actual invitation")
+	game.pet.pet_name = "Fado"
+	app._refresh_companion()
+	check(app.care_status.text.begins_with("Fado "), "the caption follows renaming during an active invitation")
+	game.pet.pet_name = "Gloria"
 	await tap(app.companion_later)
 	check(game.invitation.is_empty() and game.pet.social.responses.ball.declined == 1, "Później records exactly one declined invitation")
+	root.size = Vector2i(320, 640)
+	root.content_scale_size = root.size
+	await process_frame
+	app._fit_room()
+	game.pet.social.last_offer_at -= InitiativeSystem.OFFER_INTERVAL
+	game.wellbeing.lonely_seconds = WellbeingSystem.SAD_AFTER
+	game.suspend_session()
+	game.resume_session()
+	for tick in 8: game._process(1.0)
+	await settle()
+	var offer: String = game.invitation.get("kind", "")
+	check(offer in ["ball", "tug", "cups"] and app.companion_data.action == "invite:" + offer and app.wellbeing_button.text == "Smutna", "regular short return shows the sad dog and an actionable game")
+	# Reproduce the close-up case where there is no space above or below the dog.
+	app.room.content_bottom = app.room.hud_bottom + 16
+	await settle()
+	check(app.home_invite_actions.is_visible_in_tree() and app.companion_card.modulate.a == 0 and game.invitation_presented, "a clipped bubble moves its two responses into the care panel")
+	check(app.care_status.text == InitiativeSystem.invitation_text(game.pet, offer), "compact caption matches the invitation with visible response buttons")
+	check(app.safe_rect.encloses(app.home_invite_accept.get_global_rect()) and not app.navigation.get_global_rect().intersects(app.home_invite_accept.get_global_rect()) and app.care_actions.visible, "small phone keeps the invitation tappable alongside ordinary care")
+	await capture("companion-return-320.png")
+	app._show_profile()
+	await settle()
+	var unseen := float(game.invitation.get("remaining", -1.0))
+	game._process(10)
+	check(not app.home_invite_actions.is_visible_in_tree() and game.invitation.get("remaining") == unseen, "unseen invitation waits behind the profile")
+	app.profile_dialog.hide()
+	await settle()
+	app.room.content_bottom = app.room.hud_bottom + 16
+	await settle()
+	await tap(app.home_invite_accept)
+	check(game.invitation.is_empty() and not offer.is_empty() and game.pet.social.responses[offer].accepted == 1, "tapping the compact response starts the offered activity exactly once")
+	if app.play_dialog.visible: app.play_dialog.hide()
+	game.cancel_touch_game()
+	app._fit_room()
 	app._show_profile()
 	await settle()
 	check(not app.companion_card.visible, "profile hides the top bubble")

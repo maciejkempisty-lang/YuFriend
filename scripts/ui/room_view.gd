@@ -8,6 +8,8 @@ signal performance_finished(trial_id: int)
 signal station_reached(token: int)
 signal sound_requested(effect: String)
 signal room_viewed(point: Vector2)
+signal pet_stroked(length: float, spot: int)
+signal pet_stroke_ended(cancelled: bool)
 signal first_pan
 signal ball_thrown(target: Vector2)
 signal yard_place_used(id: String)
@@ -21,6 +23,11 @@ const YARD_HIT_ORDER := ["outing", "sprinkler", "course", "fetch", "gate", "dig"
 const HOME_FRAME_WIDTH := 480.0
 const DECORATION_TOP := 60.0
 var animator := PetAnimator.new()
+var care_blanket := false
+var blanket := Polygon2D.new()
+var blanket_hem := Line2D.new()
+var blanket_texture: Texture2D
+var blanket_flipped := false
 var backdrop := RoomArtwork.new()
 var fence_visitor := FenceVisitorView.new()
 var ambient_life := AmbientLifeView.new()
@@ -35,6 +42,7 @@ var jump_clip := ""
 var water_drops := YardWaterView.new()
 var wall_clock := preload("res://scripts/ui/wall_clock.gd").new()
 var ball_art := RoomArtwork.new()
+var rope_art := RoomArtwork.new()
 var shadow := RoomArtwork.new()
 var viewport := SubViewport.new()
 var display := Sprite2D.new()
@@ -74,6 +82,7 @@ var mood_walk_speed: float = 1.0
 var presentation_scale: float = RoomLayout.PUPPY_SCALE * 1.15
 var hud_bottom := 0.0
 var content_bottom := 0.0
+var training_area := Rect2()
 var overlay_right := 0.0
 var overlay_left := 12.0
 var pan_hint_dismissed := false
@@ -104,7 +113,10 @@ var _press_point := Vector2.ZERO
 var _press_camera := Vector2.ZERO
 var _press_zoom := 1.0
 var _dragged := false
-var _touch_masks: Dictionary = {}
+var _stroke_candidate := false
+var _stroke_last := Vector2.ZERO
+var _stroke_active := false
+var _dispatching_stroke := false
 var _pet_frame_bounds: Dictionary = {}
 var _step_distance := 0.0
 var _ball_was_rolling := false
@@ -210,8 +222,17 @@ func _ready() -> void:
 	shadow.kind = "shadow"
 	puppy.add_child(shadow)
 	puppy.add_child(animator)
+	blanket.color = Color("9cab93")
+	blanket.hide()
+	animator.sprite.add_child(blanket)
+	blanket_hem.default_color = Color("e6ddbf")
+	blanket.add_child(blanket_hem)
 	ball_art.kind = "ball"
 	actors.add_child(ball_art)
+	rope_art.kind = "rope"
+	rope_art.z_index = -1
+	rope_art.hide()
+	actors.add_child(rope_art)
 	RenderingServer.frame_pre_draw.connect(_sync_held_ball)
 	hide_tail.kind = "hide_tail"
 	hide_tail.hide()
@@ -332,10 +353,24 @@ func _pointer_down(point: Vector2, id: int) -> void:
 	_press_zoom = screen_scale().x
 	_dragged = false
 	_drag_ball = not overview and ball_throw_enabled and action_at(point) == "play"
+	_stroke_candidate = not overview and action_at(point) == "pet" and _hits_pet(screen_to_world(point))
+	_stroke_active = false
+	_stroke_last = point
 	_throw_target = ball_world
 
 func _pointer_move(point: Vector2, id: int) -> void:
 	if id != _pointer_id: return
+	if _stroke_candidate:
+		if not _stroke_active and point.distance_to(_press_point) < 3: return
+		_dragged = true
+		_stroke_active = true
+		var stroke := animator.sample_stroke(screen_to_world(_stroke_last) / _render_pixel_size, screen_to_world(point) / _render_pixel_size)
+		if stroke.fraction > 0 and point != _stroke_last:
+			_dispatching_stroke = true
+			pet_stroked.emit(point.distance_to(_stroke_last) * stroke.fraction, stroke.spot)
+			_dispatching_stroke = false
+		_stroke_last = point
+		return
 	if point.distance_to(_press_point) >= DRAG_THRESHOLD: _dragged = true
 	if not _dragged or overview: return
 	if _drag_ball:
@@ -368,12 +403,27 @@ func _pointer_up(point: Vector2, id: int, cancelled: bool = false) -> void:
 	throw_power.hide()
 	var ball_drag := _drag_ball
 	_drag_ball = false
+	if _stroke_active:
+		_end_stroke(cancelled)
+		return
+	_stroke_candidate = false
 	if cancelled: return
 	if ball_drag and _dragged:
 		if _throw_target.distance_to(ball_world) >= 40: ball_thrown.emit(_throw_target)
 		return
 	if _dragged and not overview: room_viewed.emit(Vector2(camera_center().x, RoomLayout.FLOOR_Y + 50))
 	if not _dragged and render_rect.has_point(point): _interact(point)
+
+func cancel_stroke() -> void:
+	if _stroke_candidate and not _dispatching_stroke:
+		_pointer_id = -1
+		_end_stroke()
+
+func _end_stroke(cancelled: bool = true) -> void:
+	_stroke_candidate = false
+	if _stroke_active:
+		_stroke_active = false
+		pet_stroke_ended.emit(cancelled)
 
 func _interact(point: Vector2) -> void:
 	if in_yard and hide_phase in ["choose", "guess"]:
@@ -397,6 +447,8 @@ func _interact(point: Vector2) -> void:
 
 func action_at(point: Vector2) -> String:
 	if not render_rect.has_point(point): return ""
+	if rope_art.visible and point.distance_to(world_to_screen(rope_art.transform * RoomArtwork.ROPE_HANDLE)) <= 24:
+		return "tug"
 	for id in prop_markers:
 		if prop_markers[id].visible and prop_markers[id].get_rect().has_point(point):
 			return RoomLayout.STATIONS[id].action
@@ -439,18 +491,7 @@ func mark_yard_place(id: String) -> void:
 
 func _hits_pet(where: Vector2) -> bool:
 	if not puppy.visible: return false
-	var sprite := animator.sprite
-	if sprite.sprite_frames == null: return false
-	var texture := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
-	if texture == null: return false
-	var pixel := Vector2i(sprite.to_local(where / _render_pixel_size).floor())
-	if pixel.x < 0 or pixel.y < 0 or pixel.x >= texture.get_width() or pixel.y >= texture.get_height(): return false
-	if sprite.flip_h: pixel.x = texture.get_width() - 1 - pixel.x
-	if not _touch_masks.has(texture):
-		var mask := BitMap.new()
-		mask.create_from_image_alpha(texture.get_image(), 0.5)
-		_touch_masks[texture] = mask
-	return _touch_masks[texture].get_bitv(pixel)
+	return animator.hits_sprite(where / _render_pixel_size)
 
 func camera_center() -> Vector2:
 	return (camera.position + _scroll_offset) * _render_pixel_size
@@ -513,7 +554,9 @@ func station_point(action: String) -> Vector2:
 
 func update_placement() -> void:
 	if not is_inside_tree() or size.x <= 0: return
-	_pointer_id = -1
+	if not _dispatching_stroke:
+		_pointer_id = -1
+		_end_stroke()
 	_drag_ball = false
 	throw_guide.hide()
 	throw_power.hide()
@@ -573,6 +616,11 @@ func _apply_pixel_scale(level: int) -> void:
 	pixel_scale = _base_pixel_scale * zoom_level
 	var transform := _output_transform
 	var output_scale := transform.get_scale().abs()
+	if training_area.has_area() and not overview and animator.framing_bounds.has_area():
+		# Leave one art pixel on each side for world/camera rounding.
+		var art_size := animator.framing_bounds.size * presentation_scale / _render_pixel_size + Vector2(2, 2)
+		var fits := training_area.size * output_scale / art_size
+		pixel_scale = mini(pixel_scale, maxi(1, floori(minf(fits.x, fits.y))))
 	var origin := (transform * _available_rect.position).ceil()
 	var end := (transform * _available_rect.end).floor()
 	var available := (end - origin).max(Vector2.ONE)
@@ -603,6 +651,9 @@ func _clamp_camera(point: Vector2) -> Vector2:
 
 func _world_bottom() -> float:
 	if content_bottom <= 0: return RoomLayout.SIZE.y
+	if training_area.has_area() and not overview:
+		var center_y := pet_world.y + animator.framing_bounds.get_center().y * presentation_scale
+		return center_y + (render_rect.end.y - training_area.get_center().y) / screen_scale().y
 	var scene_bottom := content_bottom
 	if not overview and size.y > size.x:
 		# Bring the puppy closer to the care panel, with a cap on empty wall
@@ -707,6 +758,7 @@ func throw_ball(target: Vector2, token: int) -> void:
 	sound_requested.emit("ball_roll")
 
 func present_invitation(kind: String) -> void:
+	if camera_manual and _pointer_id == -1: focus_pet()
 	if kind in ["tug", "cups"]:
 		effect_label.text = "↔" if kind == "tug" else "?"
 		effect_left = 2.5
@@ -729,6 +781,8 @@ func start_course_jump(target: Vector2) -> void:
 func cancel_activity() -> void:
 	if ball_catch_left > 0 or ball_hold_left > 0 or carrying_ball:
 		ball_world = RoomLayout.clamp_walk(Vector2(ball_world.x, pet_world.y))
+	carrying_ball = false
+	rope_art.hide()
 	ball_catch_left = 0
 	ball_hold_left = 0
 	ball_motion.cancel()
@@ -745,7 +799,9 @@ func cancel_activity() -> void:
 	walk_performance = 0
 	walk_ready = false
 	ball_target = ball_world
-	_pointer_id = -1
+	if not _dispatching_stroke:
+		_pointer_id = -1
+		_end_stroke()
 	_drag_ball = false
 	throw_guide.hide()
 	throw_power.hide()
@@ -771,7 +827,7 @@ func play_clip(clip: String) -> void:
 		moving = false
 		walk_performance = 0
 	animator.request_clip(clip)
-	if clip in ["tail_wag_sit", "tail_wag_stand", "petted_stand"]:
+	if clip in ["tail_wag_sit", "tail_wag_stand", "petted_stand", "chin_lift", "nuzzle"]:
 		effect_label.text = "♥"
 		effect_left = 1.7
 	elif clip == "head_tilt_stand":
@@ -853,13 +909,7 @@ func _process(delta: float) -> void:
 	if ball_hold_left > 0:
 		ball_hold_left = maxf(0, ball_hold_left - hold_delta)
 		if ball_hold_left == 0 and not carrying_ball:
-			var ground := RoomLayout.clamp_walk(Vector2(ball_world.x, pet_world.y))
-			ball_target = RoomLayout.clamp_walk(ground + Vector2(-25 if animator.facing_left else 25, 0))
-			ball_motion.drop(ground, ball_target, maxf(1, pet_world.y - ball_world.y))
-			ball_world = ground
-			_ball_flight_total = ball_motion.duration
-			_ball_flight_left = ball_motion.duration
-			_ball_lift = ball_motion.drop_height
+			_drop_ball(25)
 			animator.remaining = 0
 			animator.request_clip("idle")
 	effect_left = maxf(0, effect_left - delta)
@@ -868,6 +918,20 @@ func _process(delta: float) -> void:
 		prop_bounces[id] = maxf(0, float(prop_bounces[id]) - delta)
 	_update_camera(delta)
 	_sync_layers()
+
+func present_toys(holding_ball: bool, holding_rope: bool) -> void:
+	if carrying_ball and not holding_ball: _drop_ball(55)
+	carrying_ball = holding_ball
+	rope_art.visible = holding_rope
+
+func _drop_ball(roll: float) -> void:
+	var ground := RoomLayout.clamp_walk(Vector2(ball_world.x, pet_world.y))
+	ball_target = RoomLayout.clamp_walk(ground + Vector2(-roll if animator.facing_left else roll, 0))
+	ball_motion.drop(ground, ball_target, maxf(1, pet_world.y - ball_world.y))
+	ball_world = ground
+	_ball_flight_total = ball_motion.duration
+	_ball_flight_left = ball_motion.duration
+	_ball_lift = ball_motion.drop_height
 
 func _sync_layers() -> void:
 	for id in yard_nodes:
@@ -909,6 +973,9 @@ func _sync_layers() -> void:
 		node.position = ((origin - Vector2(0, lift)) / RoomLayout.PIXEL_SIZE).round() * RoomLayout.PIXEL_SIZE
 	for id in prop_markers:
 		var marker: Control = prop_markers[id]
+		if id == "ball" and carrying_ball:
+			marker.hide()
+			continue
 		var bounds := ball_touch_rect() if id == "ball" else _screen_rect(station_bounds(id))
 		marker.position = Vector2(bounds.get_center().x - 12, bounds.position.y - 28)
 		marker.visible = (not in_yard or id == "ball") and not overview and marker.position.x >= 4 and marker.position.x + 24 <= size.x - 4 and marker.position.y >= hud_bottom + 44 and marker.position.y + 24 < (content_bottom if content_bottom > 0 else size.y)
@@ -1008,6 +1075,10 @@ func _set_ball_held(held: bool) -> void:
 		ball_art.queue_redraw()
 
 func _sync_held_ball() -> void:
+	_sync_care_blanket()
+	if rope_art.visible:
+		rope_art.position = puppy.position + animator.transform * animator.ball_grip_point()
+		rope_art.scale.x = -1 if animator.facing_left else 1
 	var held := carrying_ball or ball_catch_left > 0 or ball_hold_left > 0
 	_set_ball_held(held)
 	if not held: return
@@ -1015,3 +1086,31 @@ func _sync_held_ball() -> void:
 	ball_target = ball_world
 	_ball_lift = 0
 	ball_art.position = (ball_world / RoomLayout.PIXEL_SIZE).round() * RoomLayout.PIXEL_SIZE
+
+func _sync_care_blanket() -> void:
+	var sprite := animator.sprite
+	blanket.visible = care_blanket and sprite.sprite_frames != null and animator.current == "idle_lie"
+	if not blanket.visible: return
+	var frame := sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+	if frame == null:
+		blanket.hide()
+		return
+	if frame == blanket_texture and sprite.flip_h == blanket_flipped: return
+	blanket_texture = frame
+	blanket_flipped = sprite.flip_h
+	if not _pet_frame_bounds.has(frame):
+		_pet_frame_bounds[frame] = Rect2(frame.get_image().get_used_rect())
+	var bounds: Rect2 = _pet_frame_bounds[frame]
+	var points := PackedVector2Array()
+	for corner: Vector2 in [Vector2(0.13, 0.56), Vector2(0.28, 0.39), Vector2(0.54, 0.42), Vector2(0.65, 0.74), Vector2(0.58, 0.89), Vector2(0.20, 0.86)]:
+		var point := (bounds.position + bounds.size * corner).round()
+		if sprite.flip_h: point.x = frame.get_width() - point.x
+		points.append(point)
+	blanket.polygon = points
+	blanket_hem.width = maxf(1, roundf(bounds.size.y * 0.045))
+	var hem := PackedVector2Array()
+	for corner: Vector2 in [Vector2(0.19, 0.73), Vector2(0.32, 0.75), Vector2(0.54, 0.77), Vector2(0.61, 0.71)]:
+		var point := (bounds.position + bounds.size * corner).round()
+		if sprite.flip_h: point.x = frame.get_width() - point.x
+		hem.append(point)
+	blanket_hem.points = hem

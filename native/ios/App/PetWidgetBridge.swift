@@ -101,7 +101,10 @@ import OSLog
         if let sourceURL,
            let size = try? sourceURL.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 1_048_576,
            let data = try? Data(contentsOf: sourceURL) { snapshot = PetSnapshot.fromGameSave(data) }
-        reminders?.update(snapshot: snapshot, foreground: foreground, force: forceReminders)
+        // A practice visit leaves the real dog at home, including her scheduled reminders.
+        let trialMarker = sourceURL?.deletingLastPathComponent().appendingPathComponent("proba-opieki/active")
+        let inTrial = trialMarker.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
+        reminders?.update(snapshot: snapshot, foreground: foreground && !inTrial, force: forceReminders)
         guard let snapshot, snapshot != lastPublished else { return }
         guard let destination = PetWidgetConfig.sharedURL else {
             logger.error("Widget App Group unavailable; check signing and entitlements.")

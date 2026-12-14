@@ -20,13 +20,19 @@ static func change_yard(s: GameSession, enabled: bool) -> bool:
 	s.activity_left = 0
 	s.pose = "stand"
 	s.clip_requested.emit("idle")
-	s.say("Podwórko! Rzuć piłkę albo poszukaj zapachu." if enabled else "Znów w domu.")
+	if not CareEpisode.kind(s.pet).is_empty():
+		s.episode.present(s)
+		s.say(CareEpisode.request(s.pet)[0])
+	else: s.say("Podwórko! Rzuć piłkę albo poszukaj zapachu." if enabled else "Znów w domu.")
 	s.changed.emit()
 	return true
 
 
 static func start_sniff(s: GameSession, spot: int = -1) -> bool:
 	if not s.in_yard or not s.writable or s.suspended or s.busy(false) or s.is_sleeping() or spot < -1 or spot >= s.YARD_FINDS.size(): return false
+	if CareEpisode.kind(s.pet) == CareEpisode.SICK:
+		s.say(CareEpisode.refusal(s.pet))
+		return false
 	if float(s.pet.needs.energy) < 25:
 		s.say("Najpierw wróćmy do domu odpocząć.")
 		return false

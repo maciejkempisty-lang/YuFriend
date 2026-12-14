@@ -8,6 +8,7 @@ func check(ok: bool, label: String) -> void:
 		push_error(label)
 func game() -> GameSession:
 	var session := GameSession.new()
+	session.storage = SaveSystem.new(preload("res://tests/helper_paths.gd").data_root().path_join("test_yard_fetch-%d/pet.json" % Time.get_ticks_usec()))
 	session.pet = PetState.create(42)
 	session.active = true
 	session.local_clock = func(): return 100 * 86400.0 + 12 * 3600
@@ -41,11 +42,13 @@ func _initialize() -> void:
 	session.arrive_at(token)
 	check(session.pet.social.games.ball == 1, "stale arrival cannot duplicate round")
 	session._process(2)
+	session.wellbeing.lonely_seconds = WellbeingSystem.SAD_AFTER
 	session.throw_ball(origin + Vector2(200, 0), origin)
 	session.arrive_at(session._approach_token)
 	bond = session.pet.bond
 	session.catch_ball()
 	check(session.pet.bond == bond, "precision respects shared thirty-second reward cooldown")
+	check(session.wellbeing.lonely_seconds == 0 and SharedActivities.quiet(session.pet), "real second throw comforts the dog during the reward cooldown")
 	check(session.pet.yard_record == 3, "shorter throw cannot reduce record")
 	session._process(2)
 	session.throw_ball(origin + Vector2(500, 0), origin)

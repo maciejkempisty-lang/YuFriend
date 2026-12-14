@@ -28,7 +28,12 @@ func _initialize() -> void:
 	check(voice.describe(game).action == "rest", "fatigue recommends rest even with a full energy meter")
 	game.pet.fatigue = 0
 	game.invitation = {"kind": "ball", "remaining": 30.0}
-	check(voice.describe(game).kind == "need", "need preempts an invitation")
+	check(voice.describe(game).action == "invite:ball", "the specific ball invitation satisfies a low play need")
+	game.wake_report_left = 60
+	game.wellbeing.lonely_seconds = WellbeingSystem.SAD_AFTER
+	check(voice.describe(game).action == "invite:ball", "wake report and sadness both yield to the real invitation")
+	game.wake_report_left = 0
+	game.wellbeing.lonely_seconds = 0
 	reset_needs(game)
 	check(voice.describe(game).action == "invite:ball", "invitation preempts quiet thoughts")
 	game.pet.needs.fullness = 20

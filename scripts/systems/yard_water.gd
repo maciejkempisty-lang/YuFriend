@@ -15,6 +15,7 @@ func active() -> bool:
 	return not kind.is_empty()
 
 func readiness(s: GameSession) -> String:
+	if not CareEpisode.kind(s.pet).is_empty(): return CareEpisode.refusal(s.pet)
 	if not s.in_yard or not s.writable or s.suspended or s.is_sleeping() or s.busy(false) or not s.outdoor_commands.phase.is_empty(): return "Zakończmy obecną czynność, potem zabawa w wodzie."
 	if DailyRhythm.phase(s.pet, s._local_now()) == "night": return "Za ciemno na pluskanie. Pora odpocząć."
 	if s.pet.needs.energy < 45: return "Najpierw odpoczynek. Zostawmy też energię na kąpiel."

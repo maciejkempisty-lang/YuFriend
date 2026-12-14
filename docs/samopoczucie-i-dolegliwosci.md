@@ -2,6 +2,95 @@
 
 [Mapa dokumentacji](README.md)
 
+## Powitania i odzyskiwanie humoru · build 58
+
+Po dwóch godzinach czuwania bez wizyty Gloria może powitać Cię prośbą o głaski w ulubionym miejscu. Po całym dniu rozłąki prosi o wspólne siedzenie. Gdy śpi, powitanie jej nie budzi.
+
+W **Próbie opieki na kopii** wybierz „Wywołaj smutek”, a potem „Posiedź ze mną”.
+
+1. Po 7 sekundach Gloria podaje łapę. W nagłówku zobaczysz „Spokojniejsza”. Spróbuj zaprosić ją do zabawy. Poprosi o jeszcze chwilę.
+2. Po kolejnych 7 sekundach pojawi się „Zadowolona”. Jeśli ma siłę, nie ma pilniejszych potrzeb i nie zbliża się drzemka, przyniesie piłkę. Przejście w tło wstrzymuje wspólne siedzenie.
+3. Przez minutę czuwania humor stopniowo się poprawia. Przy zaspokojonych potrzebach Gloria może znów być „Radosna”. Wspólna zabawa lub trening mogą przyspieszyć tę zmianę.
+
+Możesz też od razu pogłaskać Glorię w dowolnym miejscu i kierunku. Wystarczy krótki ruch po sierści. Przy chorobie nadal trzeba podać lek.
+
+## Głaskanie i powrót do zdrowia · build 54
+
+W pokoju i po wybraniu „Przytul” przesuń palcem po sierści Glorii. Możesz głaskać w dowolnym kierunku, także po łapach, brzuchu i ogonie. Pierwszy ruch wywołuje ciche mruczenie. Krótki gest lub kilka mniejszych ruchów wystarcza, żeby Gloria zamachała ogonem. Możesz głaskać dalej. Głośność mruczenia podlega ustawieniom efektów dźwiękowych.
+
+Gloria podchodzi bliżej, kiedy po dłuższej przerwie tęskni lub sama zaprasza do przytulania. Po podaniu leku kieruje się do legowiska. W Albumie pojawiają się wspomnienia pierwszego wyzdrowienia i pierwszego przyniesienia piłki po pocieszeniu.
+
+Przy włączonych przypomnieniach iOS Gloria może raz poprosić o lek podczas dziennej pobudki. Wcześniejsze podanie dawki anuluje oczekującą prośbę. Przypomnienia dotyczą głównego zapisu.
+
+## Zwykła opieka nad Glorią · build 53
+
+Smutek, osłabienie i choroba występują w zwykłej grze. W ustawieniach nadal można wybrać **Próba opieki na kopii** i natychmiast wywołać każdy z trzech stanów. Z próby wrócisz do głównego zapisu przez **Próba → Wróć do swojej Glorii**.
+
+- **Po dłuższej nieobecności** Gloria tęskni i odmawia zabawy. Wystarczą dwie godziny jej czuwania podczas jednej przerwy między wizytami. Noc i drzemki nie zwiększają tęsknoty. Jeśli wrócisz podczas zaplanowanej drzemki, czas na pocieszenie obejmie też kolejną pobudkę. Możesz wybrać „Posiedź ze mną” lub przytulić Glorię i pogłaskać w ulubionym miejscu. Po pocieszeniu znowu ma ochotę na piłkę.
+- **Choroba** może pojawić się w spokojnej chwili w domu, kiedy Gloria jest na jawie. Ma 4% szans w kwalifikującym się oknie czuwania. Między początkami chorób upływa co najmniej siedem dni. Długość nieobecności nie wpływa na losowanie. Chora Gloria odmawia zabawy i treningu oraz prosi „Podasz mi lek?”. W domu wybierz „Podaj lek”. Gloria pamięta dawkę po zamknięciu gry. Wraca do zdrowia po minucie odpoczynku lub po dziesięciu sekundach wspólnego siedzenia po podaniu leku. Możesz wrócić z lekiem w dogodnym momencie.
+- **Widżet** pokazuje, czy Gloria prosi o lek, czy odpoczywa po jego podaniu. Po długiej nieobecności przypomnienia mogą proponować spokojne towarzystwo. Podczas choroby zaproszenia do zabawy są wstrzymane.
+- **Zapis v19** zachowuje dotychczasowe postępy, a przy pierwszym odczycie starszej wersji gra zachowuje również jej oryginalny plik. Do osłabienia sprzed aktualizacji nadal pomagają woda, kocyk i wspólny odpoczynek.
+
+Na Macu przeszło 46 zestawów testów logiki i 42 zestawy interfejsu. Na roboczej kopii zapisu Glorii z buildu 50 sprawdzono także paczkę gry wyjętą z podpisanej aplikacji iOS. Smutek po przerwie, pocieszenie, losowanie choroby i zapis jednej dawki zadziałały w zwykłej sesji. Zachowana kopia v18 miała identyczną sumę SHA-256 jak plik źródłowy.
+
+### Plan zapisany przy wydaniu 53
+
+Obie poniższe propozycje trafiły razem do buildu 54.
+
+1. **Build 54 · Jedna prośba o lek.** Przy włączonych przypomnieniach Gloria mogłaby odezwać się raz podczas najbliższej dziennej pobudki. Podanie leku anulowałoby zaplanowaną wiadomość. Na iPhonie sprawdzimy kolejkę po zamknięciu gry, podaniu leku i ponownym uruchomieniu.
+2. **Build 55 · Wspomnienia z opieki.** Pierwsze wyzdrowienie i pierwszy powrót do piłki po pocieszeniu mogłyby zostawić po jednym wpisie w Albumie. Wpis powinien powstać po rzeczywistym zdarzeniu i przetrwać ponowne otwarcie gry bez duplikatu.
+
+## Gorszy dzień Glorii · build 51
+
+W spokojnej chwili w domu Gloria może posmutnieć lub poczuć się osłabiona. Zdarzenie jest losowane podczas czuwania, najwyżej raz w danym oknie pobudki. Odstęp między epizodami tego samego rodzaju wynosi co najmniej dobę dla smutku i trzy doby dla osłabienia. Bez opieki smutek mija po 45 minutach, osłabienie po dwóch godzinach.
+
+- **Smutek.** Zaproponuj zabawę, a potem wybierz „Posiedź ze mną”. Po około siedmiu sekundach Gloria podaje łapę. Po następnych siedmiu sama idzie po piłkę. Pomaga też pełne przytulenie z głaskaniem w ulubionym miejscu.
+- **Osłabienie.** Gloria odmawia aportu i intensywnych ćwiczeń. Wybierz „Podaj wodę”, poczekaj, aż skończy pić, i wybierz „Otul kocykiem”. Po dziesięciu sekundach wspólnego odpoczynku pod kocykiem Gloria wstaje.
+- **Próba.** Wybierz **Ustawienia → Próba opieki na kopii** i jeden z dwóch stanów. Możesz powtarzać oba na tej samej kopii. Przycisk **Próba → Wróć do swojej Glorii** otwiera ponownie główny zapis. Po zamknięciu aplikacji gra pamięta wybrany zapis i etap opieki. Wspólne siedzenie liczy się, gdy pokój jest otwarty na ekranie.
+
+## Krótka wizyta po przerwie · build 50
+
+Gloria pamięta czas czuwania od ostatniej wspólnej chwili. Po 30 minutach nastrój może spaść do „Zadowolona”, po godzinie pojawia się „Stęskniona”, a po dwóch „Smutna”. Sen zatrzymuje licznik. Głaski łagodzą smutek już przy pierwszej wizycie. Nakarmienie głodnej Glorii lub wyczesanie jej, kiedy tego potrzebuje, łagodzi tęsknotę o kwadrans. Przytulanie lub ukończona wspólna zabawa zaspokajają potrzebę towarzystwa.
+
+Po około ośmiu sekundach na ekranie Dom wypoczęta Gloria może sama zaproponować piłkę, linę lub szukanie smakołyku. Wieczorem wybiera spokojne towarzystwo. Pilne potrzeby i sen mają pierwszeństwo. Podczas zbliżenia, kiedy dymek się nie mieści, odpowiedzi są w panelu opieki. „Później” daje pięć minut od zaproszenia do następnej propozycji. Ukończona wspólna aktywność zapewnia co najmniej trzy minuty spokoju.
+
+Przy włączonych przypomnieniach iOS może zaprosić do zabawy podczas dziennej pobudki. W ciągu doby mogą pojawić się najwyżej dwa zaproszenia do towarzystwa. Jedzenie i czesanie mają osobne rozliczenie w ramach wspólnego limitu czterech powiadomień. Widżet i ekran Dom pokazują samopoczucie również podczas drzemki.
+
+## Różnorodność wspólnych chwil — build 49, 7 grudnia 2026
+
+- Opcjonalna pamięć `social.activities` zapisuje liczniki ukończonych aktywności, sześć ostatnich rodzajów i koniec spokojnej przerwy. Starsze zapisy nie otrzymują wymyślonych preferencji. Ulubiona aktywność pojawia się po trzech zakończonych wspólnych chwilach; liczniki mają limit i odstęp 30 sekund.
+- Ulubiona aktywność otrzymuje większą wagę w istniejących propozycjach. Ostatnia zabawa i ostatnie zaproszenie są pomijane, gdy istnieje bezpieczna alternatywa. Profil pokazuje poznaną ulubioną aktywność; nowe grafiki ani sceny nie zostały dodane.
+- Odmowa i brak odpowiedzi nie zmniejszają zainteresowania, nastroju, potrzeb ani więzi. Historia odpowiedzi nadal pomaga unikać kolejnej identycznej propozycji.
+- Po ukończonej zabawie, przytulaniu lub nagrodzonym treningu następują trzy minuty bez automatycznych zaproszeń. Spokojny komunikat nie zawiera kolejnego zadania. Gracz nadal może rozpocząć aktywność, a pilne potrzeby i sen zachowują pierwszeństwo.
+- Pamięć aktywności jest zapisywana w tej samej transakcji co nagrody. Nieudany zapis cofa ją wraz z postępem. Testy ośmiu minigier obejmują anulowanie, tło, ponowne rozliczenie, trwałość pamięci i błąd zapisu.
+- Weryfikacja: 45/45 zestawów logiki, 136 sprawdzeń samopoczucia i kopii Glorii, 16 sprawdzeń UI, 5592 sprawdzenia widgetu (894 projekcje), testy przypomnień oraz kompilacja iOS. Build zawiera również pakiet 48.
+
+## Pakiet stabilności — build 48, 7 grudnia 2026
+
+- Parametry emocji i wagi mają źródło w `WellbeingSystem`. `tools/sync_emotion_rules.py` generuje ich odpowiedniki w Swift; testy widgetu i eksport iOS odrzucają nieaktualne wartości.
+- Zapis emocji utrwala strefę czasową i harmonogram z chwili zapisu. Okres nieobecności rozlicza się według tego harmonogramu; nowa strefa i adaptacja obowiązują od następnego zapisu. Nie przeliczamy minionych godzin wstecz przy podróży ani zmianie czasu. Ręczna drzemka chroni krótki okres regeneracji, wyliczony z energii w chwili zapisu. Starsze zapisy v18 bez dodatkowych pól są nadal obsługiwane.
+- Wycofanie nieudanego zapisu nie projektuje ponownie nieobecności. Nieudany zapis rundy cofa również potrzeby, nagrody, rekord psa i emocje; znacznik ostatniego zapisu nie przesuwa się przy błędzie.
+- Pilne zmęczenie i głód mają pierwszeństwo przed tęsknotą. Smutna lub mniej energiczna Gloria proponuje przytulenie, bardziej wypoczęta zabawę, z uwzględnieniem ostatnich rund. Opcjonalna prośba trwa do 30 sekund, potem następuje spokojna przerwa w trzyminutowym cyklu.
+- W profilu pieska przycisk „Kopiuj raport diagnostyczny” zapisuje `diagnostic-report.json` obok zapisu gry i kopiuje treść do schowka. Raport zawiera wersję/build, stan zapisu, emocje, potrzeby, ostatnie dzienne liczniki aktywności i status przypomnień. Pomija imię, identyfikator, zdjęcia oraz ścieżki. Nic nie jest automatycznie wysyłane.
+- Weryfikacja: 44/44 zestawy logiki, 101 sprawdzeń samopoczucia, 16 sprawdzeń UI, 5592 sprawdzenia widgetu i 894 projekcje zgodne z Godot, testy planera i kontrolera przypomnień. Build 48 przygotowany lokalnie; na iPhonie pozostaje testowany build 47.
+
+## Aktualizacja 7 grudnia 2026 — trwałe emocje (v18)
+
+Podstawa wdrożenia: aktualny origin/main `1b473448f08978934809b7dba076ca7b0c275680`, sprawdzony przez fetch 7 grudnia 2026. Bez zmian z gałęzi przebudowy scen.
+
+Na nowe polecenie użytkownika zastąpiono wcześniejszą zasadę ochrony przed tęsknotą po nieobecności. Poniższe sekcje z 22 listopada opisują poprzednie wydanie.
+
+- Emocja jest zapisywana z psem. Otwarcie aplikacji nie resetuje jej do radości.
+- Od ostatniej wspólnej aktywności: do 1 godziny czuwania możliwa radość, 1–2 zadowolenie, 2–4 tęsknota, od 4 smutek. Niskie potrzeby mogą dodatkowo obniżyć ocenę. Sen według rytmu nie zwiększa tęsknoty; dodatkowe okno pobudki liczy się raz.
+- Ukończone przytulanie, runda zabawy oraz nagrodzony trening zerują tęsknotę. Zaakceptowane głaski stopniowo ją zmniejszają. Przerwana runda nie jest ukończoną aktywnością. Pocieszenie daje co najmniej zadowolenie.
+- Smutek nie odbiera trwałej więzi, umiejętności ani kolekcji. Zmieniono prośby o kontakt. Grafiki, sceny, układ interfejsu i sekwencje animacji pozostają zgodne z main.
+- Widget wylicza emocję tym samym modelem. Przypomnienia o kontakcie mieszczą się we wspólnym limicie i konserwatywnym limicie dwóch w dobie, z dotychczasową ciszą nocną i zgodą użytkownika.
+- Migracja v17 → v18 dodaje pusty stan emocji, bez naliczania dawnej nieobecności. Dotychczasowy mechanizm zabezpiecza źródło wersjonowaną kopią. Stan jest inicjowany podczas pierwszej sesji.
+- Weryfikacja na main: 44/44 zestawy logiki, 124 sprawdzenia samopoczucia i migracji kopii Glorii, 16 sprawdzeń UI, 5214 sprawdzeń widgetu (840 scenariuszy zgodności), 3422 sprawdzenia planera oraz testy emocji i 30 sprawdzeń kontrolera przypomnień.
+- Weryfikacja obejmuje logikę, UI, zgodność Godot/Swift i odzyskiwanie zapisu. Fizyczna ocena gestów oraz dostarczenia powiadomień wymaga próby na iPhonie.
+
+
+
 Stan: **ustalenia zaakceptowane 22 listopada 2026; etap 1 wdrożony lokalnie**. Samopoczucie i przytulanie opisano poniżej według implementacji; dolegliwości, widget i przypomnienia pozostają planem. Zapis psa pozostaje w schemacie **v17**. 23 listopada zainstalowano i uruchomiono build 37 na iPhonie z zachowaniem postępów Glorii — patrz [raport instalacji](test-ios.md#build-37--samopoczucie-i-przytulanie-2026-11-23).
 
 ## Przyjęte decyzje

@@ -1,7 +1,7 @@
 class_name SaveSystem
 extends RefCounted
 
-const VERSION := 17
+const VERSION := 19
 const MAX_BYTES := 1024 * 1024
 var path: String
 var last_error: String = ""
@@ -20,7 +20,7 @@ func _read(file_path: String) -> Dictionary:
 		return {"status": "invalid"}
 	var data: Dictionary = parsed.data
 	var version: Variant = data.get("schema_version")
-	if not PetState.valid_number(version) or (version != VERSION and version != 1 and version != 2 and version != 3 and version != 4 and version != 5 and version != 6 and version != 7 and version != 8 and version != 9 and version != 10 and version != 11 and version != 12 and version != 13 and version != 14 and version != 15 and version != 16):
+	if not PetState.valid_number(version) or version != floor(version) or version < 1 or version > VERSION:
 		return {"status": "unsupported"}
 	if not data.get("pet") is Dictionary:
 		return {"status": "invalid"}
@@ -60,6 +60,7 @@ static func migrate(pet_data: Dictionary, version: int) -> Dictionary:
 	if version < 17 and result.get("rhythm") is Dictionary:
 		for key in ["awake_until", "wake_notice_at"]:
 			if not result.rhythm.has(key): result.rhythm[key] = 0.0
+	if version < 18 and not result.has("emotion"): result.emotion = {}
 	return result
 
 func _preserve_legacy(source: String, version: int, pet_id: String) -> bool:
