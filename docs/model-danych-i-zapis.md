@@ -4,9 +4,17 @@
 
 ## Format danych
 
-Stan jednego psa jest przechowywany jako JSON o `schema_version: 5`. Plik zawiera dwa główne pola: numer schematu oraz obiekt `pet`. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
+Stan jednego psa w buildzie 61 to JSON z polami `schema_version` równym 19 oraz `pet` zawierającym dane psa. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
 
 Źródłem formatu jest [PetState.to_dict() i from_dict()](../scripts/model/pet_state.gd). Wersję i obsługę plików określa [SaveSystem](../scripts/systems/save_system.gd).
+
+### Bieżące rozszerzenia v19
+
+- `care_episode` opisuje przebieg dolegliwości. Starszy zapis może nie mieć tego pola. Pliki sprzed v19 są archiwizowane przed migracją.
+- `rhythm.manual_left` przechowuje liczbę sekund ręcznej drzemki do wybudzenia. Po jej zakończeniu pole znika. Gra i widżet stosują te same granice drzemki.
+- `social.activities.places` to co najwyżej osiem wizyt z wyborami miejsc, od najnowszej. Wpis zawiera czas rozpoczęcia `at` i listę `spots` bez powtórzeń. Dopuszczalne wartości to `bush_0`, `bush_1`, `bush_2` i `shade`. Brak tej historii oznacza, że pies jeszcze niczego nie wybrał. Preferencja wynika z historii.
+- Główna gra korzysta z `pet.json`. Próba ma własny plik w `proba-opieki/<skrót identyfikatora psa>/`. Znacznik `active` wskazuje aktywny katalog. Gra weryfikuje zapis i tożsamość przed otwarciem. Wyjście z próby zachowuje jej pliki.
+- [Pełny zakres zmian i testów](wdrozenie-59-61.md) uzupełnia poniższy opis pól i wcześniejszych migracji.
 
 | Pole w `pet` | Znaczenie i format |
 |---|---|
@@ -18,8 +26,14 @@ Stan jednego psa jest przechowywany jako JSON o `schema_version: 5`. Plik zawier
 | `traits` | Liczby dla `curiosity`, `patience`, `sociability`, `sensitivity`, wczytywane do zakresu 0–1 |
 | `favorite_reward` | `treat`, `praise` albo `play` |
 | `needs` | Liczby dla `fullness`, `energy`, `hygiene`, `play`, `contact`, wczytywane do zakresu 0–100 |
-| `skills` | Obiekty `come`, `sit`, `paw`, każdy z `mastery`, `attempts`, `successes` |
-| `bond`, `fatigue` | Więź i zmęczenie, wczytywane do zakresu 0–100 |
+| `skills` | Dziewięć komend (`come`, `sit`, `paw`, `lie`, `bow`, `bark`, `stay`, `spin`, `roll`), każda z polami `mastery`, `attempts`, `successes` |
+| `bond`, `bond_progress` | Więź od zera, także powyżej 100 punktów. Stan postępu przechowuje m.in. wykorzystanie dziennych bonusów |
+| `fatigue` | Zmęczenie w zakresie 0–100 |
+| `practice` | Forma każdej komendy, terminy ćwiczeń oraz historia treningu |
+| `photos`, `decor` | Do 24 zdjęć z datą, podpisem i identyfikatorem pliku PNG oraz odblokowane dekoracje |
+| `yard_record`, `fetch_rewards` | Rekord aportowania i rozliczenia nagród |
+| `yard_routines`, `exploration`, `adventure` | Ogródek, wyjścia, odkrycia i wcześniejsze przygody dnia |
+| `emotion`, `care_episode` | Samopoczucie i aktualny etap opieki |
 | `resting` | Wartość logiczna regeneracji podczas odpoczynku; widoczny sen nocny może trwać po jej zakończeniu |
 | `rhythm` | Przesunięcie godzin snu, dzień ostatniej korekty i ograniczenia automatycznych drzemek |
 | `last_seen_at` | Nieujemny czas Unix w sekundach, używany do przeliczenia nieobecności |
@@ -41,7 +55,7 @@ Wpis dziennika używa znaczników czasu Unix. `key`, `title` i `detail` mają li
 
 Odczyt wymaga poprawnego obiektu JSON i wszystkich pól wymaganych przez `from_dict()`. Nieprawidłowe typy, nieznane identyfikatory stylu lub etapu oraz wartości nieskończone i `NaN` powodują odrzucenie stanu. Prawidłowe liczby potrzeb, cech, więzi, zmęczenia i opanowania są ograniczane do odpowiednich zakresów.
 
-Limit pliku wynosi **1 MiB**. Gra czyta wersje `1`, `2`, `3` i `4`. Każda inna wartość `schema_version`, również brak tego pola w obiekcie JSON, daje status `unsupported`.
+Limit pliku wynosi **1 MiB**. Gra czyta wersje od `1` do `19`. Każda inna wartość `schema_version`, również brak tego pola w obiekcie JSON, daje status `unsupported`.
 
 Zapis w wersji 1 jest uzupełniany przez `SaveSystem.migrate()` o pustą historię, pustą listę nawyków i `reflected_day: 0`; pozostałe pola nie są zmieniane. Oryginał jest kopiowany do pliku tymczasowego, sprawdzany i zatwierdzany jako `pet.json.v1`. Dotyczy to także odzyskiwania wersji 1 z `.bak`; późniejsze rotacje kopii nie usuwają `.v1`. Poprawna kopia tej wersji i tego samego psa jest ponownie używana. Jeśli istniejąca `.v1` dotyczy innego psa lub jest niepoprawna, pozostaje nietknięta, a własna kopia trafia do `.v1.<pełny SHA-256 źródła>`. Ponowienie używa tego samego pliku po sprawdzeniu wersji, identyfikatora i skrótu zawartości. Błąd systemu plików lub walidacji kopii nadal wstrzymuje zapis bez utraty oryginału.
 
@@ -88,6 +102,7 @@ Pozycja w pokoju, kierunek patrzenia, aktualny klip, kolejka animacji, zakładka
 | Tryb | Ścieżka Godota |
 |---|---|
 | Zwykła gra | `user://pet.json` |
+| Próba opieki | `user://proba-opieki/<skrót identyfikatora psa>/pet.json` |
 | Ręczny podgląd `--qa` | `user://qa-ui/pet.json` |
 | Testy | Własne katalogi `user://qa-domain-*`, `user://qa-integration-*` lub plik `qa-sprites-*.res` |
 
@@ -106,7 +121,7 @@ Standardowy katalog projektu na macOS to `~/Library/Application Support/Godot/ap
 
 Kopia zawiera **poprzedni poprawny zapis**. Pierwsze zapisanie nowego psa tworzy główny plik; kopia pojawia się przy kolejnym zapisie. Uszkodzony główny plik nie jest kopiowany na poprawną kopię odzyskiwania.
 
-Niepowodzenie zwraca `false` i ustawia `SaveSystem.last_error`. Interfejs pokazuje, że postęp czeka na zapis; stan w pamięci nie jest cofany i kolejny zapis może ponowić próbę. Prototyp nie ma blokady pliku dla wielu procesów, dlatego dwie instancje nie powinny korzystać z tej samej ścieżki.
+Niepowodzenie zwraca `false` i ustawia `SaveSystem.last_error`. Po zwykłej opiece gra zachowuje w pamięci efekt czynności wraz z emocjami i pozwala ponowić zapis w profilu. Przy działaniach wymagających potwierdzenia zapisu, takich jak zaliczenie próby treningu, gra przywraca stan sprzed działania. Prototyp nie ma blokady pliku dla wielu procesów, dlatego dwie instancje nie powinny korzystać z tej samej ścieżki.
 
 ## Odczyt i odzyskiwanie
 
@@ -129,11 +144,11 @@ W aktywnej sesji potrzeby korzystają z `delta`. Przy starcie i wznowieniu wylic
 
 Cofnięcie zegara nie daje ujemnej nieobecności. Przesunięcie zegara w przód może wywołać przeliczenie, lecz tylko do limitu ośmiu godzin. Gra nie pobiera czasu z serwera. To łagodne zasady lokalnej symulacji, bez sieciowego rozliczania czasu.
 
-Sen po nieobecności jest liczony do progu 85 energii (netto +13/h), a pozostały czas jako czuwanie (−5/h). W aktywnej grze wybudzeniem zarządza sesja, z minimum 6 sekundami drzemki. To zmiana zachowania, bez nowej wersji schematu. Pole `skin` nadal przechodzi przez odczyt i zapis, ale nie wybiera już wyglądu gry.
+Ręczna drzemka regeneruje energię do 85 z minimum 6 sekundami snu i kończy się najpóźniej na granicy planowego snu. Po powrocie z tła pozostały czas rozlicza zwykły rytm dnia. Pole `skin` nadal przechodzi przez odczyt i zapis, ale nie wybiera już wyglądu gry.
 
 Nastrój ma osobny znacznik dnia zaczynającego się o 05:00. Relacje i powitania używają pełnego czasu nieobecności, bez rozszerzania ośmiogodzinnego limitu potrzeb. Szczegóły opisuje [własne życie psa](osobowosc.md#własne-życie--etap-1-15-listopada-2026).
 
-Limit albumu stosuje się oddzielnie do wpisów oznaczonych w `milestones` oraz do pozostałych. Sama korekta albumu nie zmieniała struktury v4; obecny schemat v5 dodaje opisany wyżej rytm. Dotychczasowe zapisy v1–4 nadal są odczytywane. Wspomnień już usuniętych przez starszą wersję nie odtwarzamy z wymyśloną datą ani treścią. Do odzyskania potrzebna byłaby kopia zawierająca te wpisy.
+Limit albumu stosuje się oddzielnie do wpisów oznaczonych w `milestones` oraz do pozostałych. Korekta Albumu zachowała strukturę v4. Schemat v5 dodał opisany wyżej rytm. Dotychczasowe zapisy v1–4 nadal są odczytywane. Wspomnień już usuniętych przez starszą wersję nie odtwarzamy z wymyśloną datą ani treścią. Do odzyskania potrzebna byłaby kopia zawierająca te wpisy.
 
 Czytnik nadal przyjmuje wcześniejsze albumy v4 do 240 wpisów. Po walidacji zachowuje kamienie milowe i 10 najnowszych pozostałych wpisów; pełny stary album nie powoduje odrzucenia zapisu ani utraty psa.
 

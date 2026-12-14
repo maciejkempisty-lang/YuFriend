@@ -1,5 +1,15 @@
 # Test YuFriend na iPhonie
 
+## Aktualizacja z buildu 58 do 61
+
+14 grudnia 2026 na fizycznym iPhonie 15 Pro Max zainstalowano YuFriend 0.1.0 (61) w miejscu wersji 58, bez odinstalowania aplikacji. Informacje z urządzenia potwierdziły numer 61. Podpis, grupa aplikacji oraz identyfikator odpowiadały poprzedniej instalacji.
+
+Przed pracami i bezpośrednio przed instalacją skopiowano Documents. Po instalacji porównano sumy SHA-256 wszystkich 47 plików, w tym dwóch zapisów, kopii, znacznika aktywnej próby, zdjęć, rekordów i ustawień. Wszystkie były identyczne. Główna gra i próba opieki pozostają rozdzielone. Widżet i przypomnienia korzystają z zapisu głównego. Kopie i logi znajdują się lokalnie poza historią Git.
+
+iOS odmówił pierwszego uruchomienia z powodu blokady ekranu. Sprawdzono uruchomienie sceny na kopii danych w Godocie na Macu z pakietu PCK podpisanej aplikacji. Pierwsze otwarcie na telefonie po odblokowaniu pozostaje do potwierdzenia. [Pakiety i zakres kontroli](wdrozenie-59-61.md).
+
+## Historia instalacji
+
 15 listopada 2026 zainstalowano wersję 0.1.0 (1) na fizycznym iPhonie 15 Pro Max z iOS 27.2. Użytkownik zatwierdził zaufanie do dewelopera i potwierdził działanie gry. Odczyt kontenera aplikacji potwierdził `pet.pet_name: Gloria` i `schema_version: 2`.
 
 - Preset: `iOS Gloria Playtest` w [export_presets.cfg](../export_presets.cfg).

@@ -1,6 +1,12 @@
-# Samopoczucie i dolegliwości — plan wdrożenia
+# Samopoczucie i dolegliwości
 
 [Mapa dokumentacji](README.md)
+
+## Build 61 · powrót i opieka
+
+Po dłuższej nieobecności pies jest od razu widoczny. Sen, pilne potrzeby i opieka mają pierwszeństwo. Podczas smutku można wybrać „Posiedź ze mną” lub głaski. Pełna historia jest dostępna w Albumie pod „Co się działo?”. „Dziś” pokazuje aktualny etap pomocy i sprawdza jeszcze raz przed wykonaniem, czy wybrana czynność jest potrzebna. Po wspólnej chwili pies daje czas na odpoczynek.
+
+Próba opieki ma osobny zapis i czytelne oznaczenie w nagłówku. Wznowienie ostatniej wizyty otwiera pokój. Menu „Próba” pozwala wybrać scenariusz, przejść do „Dziś” lub wrócić do głównego psa. [Szczegóły zapisów i testów](wdrozenie-59-61.md).
 
 ## Powitania i odzyskiwanie humoru · build 58
 
@@ -24,7 +30,7 @@ Przy włączonych przypomnieniach iOS Gloria może raz poprosić o lek podczas d
 
 ## Zwykła opieka nad Glorią · build 53
 
-Smutek, osłabienie i choroba występują w zwykłej grze. W ustawieniach nadal można wybrać **Próba opieki na kopii** i natychmiast wywołać każdy z trzech stanów. Z próby wrócisz do głównego zapisu przez **Próba → Wróć do swojej Glorii**.
+Smutek, osłabienie i choroba występują w zwykłej grze. W ustawieniach nadal można wybrać **Próba opieki na kopii** i natychmiast wywołać każdy z trzech stanów. Z próby wrócisz do głównego zapisu przez **Próba → Wróć do swojego psa**.
 
 - **Po dłuższej nieobecności** Gloria tęskni i odmawia zabawy. Wystarczą dwie godziny jej czuwania podczas jednej przerwy między wizytami. Noc i drzemki nie zwiększają tęsknoty. Jeśli wrócisz podczas zaplanowanej drzemki, czas na pocieszenie obejmie też kolejną pobudkę. Możesz wybrać „Posiedź ze mną” lub przytulić Glorię i pogłaskać w ulubionym miejscu. Po pocieszeniu znowu ma ochotę na piłkę.
 - **Choroba** może pojawić się w spokojnej chwili w domu, kiedy Gloria jest na jawie. Ma 4% szans w kwalifikującym się oknie czuwania. Między początkami chorób upływa co najmniej siedem dni. Długość nieobecności nie wpływa na losowanie. Chora Gloria odmawia zabawy i treningu oraz prosi „Podasz mi lek?”. W domu wybierz „Podaj lek”. Gloria pamięta dawkę po zamknięciu gry. Wraca do zdrowia po minucie odpoczynku lub po dziesięciu sekundach wspólnego siedzenia po podaniu leku. Możesz wrócić z lekiem w dogodnym momencie.
@@ -46,7 +52,7 @@ W spokojnej chwili w domu Gloria może posmutnieć lub poczuć się osłabiona. 
 
 - **Smutek.** Zaproponuj zabawę, a potem wybierz „Posiedź ze mną”. Po około siedmiu sekundach Gloria podaje łapę. Po następnych siedmiu sama idzie po piłkę. Pomaga też pełne przytulenie z głaskaniem w ulubionym miejscu.
 - **Osłabienie.** Gloria odmawia aportu i intensywnych ćwiczeń. Wybierz „Podaj wodę”, poczekaj, aż skończy pić, i wybierz „Otul kocykiem”. Po dziesięciu sekundach wspólnego odpoczynku pod kocykiem Gloria wstaje.
-- **Próba.** Wybierz **Ustawienia → Próba opieki na kopii** i jeden z dwóch stanów. Możesz powtarzać oba na tej samej kopii. Przycisk **Próba → Wróć do swojej Glorii** otwiera ponownie główny zapis. Po zamknięciu aplikacji gra pamięta wybrany zapis i etap opieki. Wspólne siedzenie liczy się, gdy pokój jest otwarty na ekranie.
+- **Próba.** Wybierz **Ustawienia → Próba opieki na kopii** i jeden z dwóch stanów. Możesz powtarzać oba na tej samej kopii. Przycisk **Próba → Wróć do swojego psa** otwiera ponownie główny zapis. Po zamknięciu aplikacji gra pamięta wybrany zapis i etap opieki. Wspólne siedzenie liczy się, gdy pokój jest otwarty na ekranie.
 
 ## Krótka wizyta po przerwie · build 50
 

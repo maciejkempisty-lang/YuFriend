@@ -2,7 +2,9 @@
 
 [Mapa dokumentacji](README.md)
 
-Wartości poniżej opisują prototyp z 15 listopada 2026. Są parametrami do dalszego sprawdzenia w rozgrywce. Ich źródłami są [NeedsSystem](../scripts/systems/needs_system.gd), [TrainingSystem](../scripts/systems/training_system.gd), [GameSession](../scripts/systems/game_session.gd) i [PetState](../scripts/model/pet_state.gd).
+[Wydanie 61 z 14 grudnia 2026](wdrozenie-59-61.md) dodaje wybór ulubionego miejsca i zmienia powrót, drzemkę oraz przejścia do zabaw. Aktualne zasady dolegliwości są w [opisie opieki](samopoczucie-i-dolegliwosci.md).
+
+Wartości bazowe poniżej opisują prototyp z 15 listopada 2026. Są parametrami do dalszego sprawdzenia w rozgrywce. Ich źródłami są [NeedsSystem](../scripts/systems/needs_system.gd), [TrainingSystem](../scripts/systems/training_system.gd), [GameSession](../scripts/systems/game_session.gd) i [PetState](../scripts/model/pet_state.gd).
 
 ## Potrzeby
 
@@ -24,7 +26,7 @@ Podczas nieobecności symulowane jest najwyżej 8 godzin. Zasady czasu i wznowie
 
 Karmienie, odpoczynek i zabawa zaczynają się od dojścia do przedmiotu. Pies idzie do miski, zanim dostanie sytość; do legowiska, zanim zacznie regenerować energię; goni toczącą się piłkę, zanim dostanie efekt zabawy. Po dojściu jedzenie i zabawa trwają 2 sekundy, a wtedy zaczyna się ich czas ponownego użycia. Animator kończy aktualne przejście przed zmianą klipu. Czesanie działa w miejscu przez 2 sekundy. Przejście aplikacji w tło anuluje niedokończone dojście bez naliczania efektów.
 
-Ikony opieki w zakładce Dom i dotknięcia przedmiotów korzystają z reguł sesji. „Pobaw się” otwiera wybór trzech zabaw dotykowych; krótkie stuknięcie piłki w pokoju zachowuje prosty pościg opisany w tabeli. Głaskanie od razu reaguje na kolejne dotknięcie, również podczas zwykłego spaceru lub zaproszenia psa. Przyrost bliskości, zabawy, więzi oraz zdarzenie w historii są naliczane najwyżej raz na 4 sekundy. Sama reakcja nie wymaga czekania na ten licznik; trening, posiłek i sen nadal mają pierwszeństwo.
+Ikony opieki w zakładce Dom i dotknięcia przedmiotów korzystają z reguł sesji. „Pobaw się” otwiera wybór dziewięciu zabaw dotykowych. Krótkie stuknięcie piłki w pokoju zachowuje prosty pościg opisany w tabeli. Głaskanie od razu reaguje na kolejne dotknięcie, również podczas zwykłego spaceru lub zaproszenia psa. Przyrost bliskości, zabawy, więzi oraz zdarzenie w historii są naliczane najwyżej raz na 4 sekundy. Sama reakcja nie wymaga czekania na ten licznik; trening, posiłek i sen nadal mają pierwszeństwo.
 
 | Działanie | Klucz | Efekt | Ponowne użycie |
 |---|---|---|---:|
@@ -50,7 +52,9 @@ Przycisk uruchamia odpowiadającą opiekę, wybór zabawy, przyjęcie zaproszeni
 
 ## Zabawy dotykiem
 
-Przycisk **Pobaw się** otwiera wybór trzech gier. Każda działa palcem i myszą. Wymagają obudzonego psa, energii co najmniej 28, zmęczenia poniżej 85 i braku innej trwającej czynności. Można bawić się także przy pełnej potrzebie zabawy.
+Przycisk **Pobaw się** pokazuje dziewięć gier. Do wyboru są Bańki, Psi freestyle, Berek, Frisbee, Kubki z nosem, Piłka, Lina, Kubki klasyczne i Tor na czas. Bańki, Berek, Frisbee oraz Tor na czas wymagają wyjścia. Po wyborze gra przeprowadza psa przez drzwi. Gdy brakuje wymaganej umiejętności, kafelek pokazuje próg i prowadzi do ćwiczeń. Powrót do menu zabaw jest w nagłówku.
+
+Poniższa tabela opisuje trzy pierwsze gry. Każda działa palcem i myszą. Wymagają obudzonego psa, energii co najmniej 28, zmęczenia poniżej 85 i braku innej trwającej czynności. Można bawić się także przy pełnej potrzebie zabawy.
 
 | Zabawa | Sterowanie i ukończenie |
 |---|---|

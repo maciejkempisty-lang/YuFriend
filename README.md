@@ -11,7 +11,15 @@ Pokój wypełnia wysokość ekranu, a interfejs pływa nad nim. W widoku 390 × 
 
 Zrzuty z wersji komputerowej, wykonane na syntetycznym zapisie testowym.
 
-## Aktualny stan — 17 listopada 2026
+## Stan na 14 grudnia 2026
+
+**YuFriend 0.1.0 (61) · zapis v19.** [Pakiety 59–61 i wyniki testów](docs/wdrozenie-59-61.md) obejmują bezpieczny powrót z próby opieki, drzemkę po zablokowaniu telefonu, krótszą drogę do zabawy i ulubione miejsce psa. Po powrocie można od razu zająć się psem. Pełna historia czeka w Albumie.
+
+Jeżeli na przycisku w nagłówku widnieje **Próba**, grasz na osobnym zapisie. Wybór **Wróć do swojego psa** otwiera stan główny. Zapis próby pozostaje dostępny z ustawień. Postępy obu wersji są niezależne.
+
+[Zasady opieki](docs/samopoczucie-i-dolegliwosci.md) · [Testy na iPhonie](docs/test-ios.md) · [Próba tygodniowa](docs/test-tygodniowy.md)
+
+## Historia wcześniejszych wydań · 17 listopada 2026
 
 W buildzie **28**, zainstalowanym i uruchomionym na iPhonie, dodano [odpoczynek na podwórku](docs/odpoczynek-na-podworku.md): legowisko w cieniu, wodę z animacją picia i samodzielne przerwy po zabawie. Bez wskaźnika pragnienia, bez zmiany schematu v15. Pełne 29 zestawów logiki i 23 interfejsu przechodzą; kopia zapisu Glorii zachowuje 29/29 pól. Po uruchomieniu na telefonie zmieniły się tylko potrzeby i czas zapisu; postępy Glorii zachowano.
 
@@ -29,7 +37,7 @@ Build 24 zainstalowany na iPhonie: wspólny panel **Dziś** z 2–3 opcjonalnymi
 
 Wcześniejszy build 23 / v15 dodał przygody dnia do gry z pamięcią gości i ilustrowanym Albumem, zachowując postępy Glorii. Aktualna wersja zawiera opcjonalne przygody dnia łączące ogródek, sztuczki i szukanie skarbów. Dwie czynności dają pamiątkę do Albumu, bez dodatkowej więzi, serii i kar za pominięcie. Przygody są dostępne w Albumie oraz menu „Pobaw się”.
 
-Aktualny schemat w kodzie: **v15**; migracja v1–v14 zachowuje wcześniejsze dane i wersjonowane kopie. Widget odczytuje v4 i nowsze, jeśli wymagane pola są poprawne. Pakiet przygód zainstalowano i uruchomiono na iPhonie; migracja zachowała dotychczasowy postęp oraz archiwum v14. Pakiet animacji ma 28 klipów / 172 klatki. Opisy wcześniejszych wydań poniżej zachowują historię prototypu.
+Wydanie 23 używało schematu **v15**. Migracja z v1–v14 zachowywała wcześniejsze dane i wersjonowane kopie. Widget odczytuje v4 i nowsze, jeśli wymagane pola są poprawne. Pakiet przygód zainstalowano i uruchomiono na iPhonie; migracja zachowała dotychczasowy postęp oraz archiwum v14. Pakiet animacji ma 28 klipów / 172 klatki. Opisy wcześniejszych wydań poniżej zachowują historię prototypu.
 
 Obowiązują [aktualne mechaniki](docs/mechaniki-gry.md) i [plan stabilizacji oraz tygodnia testów](docs/rozwoj-projektu.md). Decyzją użytkownika ogródek i wyjście na potrzebę rozwijamy równolegle z próbą 5–10 osób. Bieżący status instalacji i dowody zachowania postępów są w [testach iOS](docs/test-ios.md).
 
@@ -75,7 +83,7 @@ Po co najmniej 30 minutach nieobecności pojawia się krótka relacja „Kiedy C
 
 Gloria sama zaprasza do piłki, liny, szukania smakołyka albo bliskości. Możesz odpowiedzieć, wybrać „Później” lub zająć się czymś innym. Zapamiętuje reakcje i częściej proponuje lubiane aktywności; karta psa pokazuje **Wasz rytm**. Odmowa nie zmniejsza więzi.
 
-Wybierz **Pobaw się**: przeciągnij piłkę i puść, pociągnij węzeł liny i puść, żeby pies odpowiedział własnym pociągnięciem, albo schowaj smakołyk pod kubkiem i daj pieskowi komendę „Szukaj!”. Działa dotyk i mysz. [Sterowanie i zasady nagród](docs/mechaniki-gry.md#zabawy-dotykiem).
+Wybierz **Pobaw się**, aby otworzyć dziewięć zabaw. W podstawowych grach przeciągnij piłkę i puść, pociągnij węzeł liny i puść, żeby pies odpowiedział własnym pociągnięciem, albo schowaj smakołyk pod kubkiem i daj pieskowi komendę „Szukaj!”. Działa dotyk i mysz. [Sterowanie i zasady nagród](docs/mechaniki-gry.md#zabawy-dotykiem).
 
 ## Grafika i sprite’y
 
@@ -106,7 +114,7 @@ Jeden świat 1440 × 360 ma dwa ręcznie wybierane kadry: widok pośredni śledz
 
 Stan trafia do `user://pet.json`, a poprzedni poprawny zapis do `user://pet.json.bak`. Na macOS standardowy katalog Godota dla tego projektu to `~/Library/Application Support/Godot/app_userdata/YuFriend/`. Można go otworzyć przez **Projekt → Otwórz folder danych użytkownika** w edytorze.
 
-Format zapisu ma wersję 4. Wersja 3 otrzymuje pustą pamięć reakcji i liczniki zabaw, zachowując psa, postęp oraz `life`; oryginał zostaje w `pet.json.v3`. Wersja 2 otrzymuje deterministyczne dziwactwa, stan odkryć, nastrój i relację z nieobecności; oryginał zostaje w `pet.json.v2`. Odczyt wersji 1 zachowuje psa i postęp, uzupełnia nowe pola osobowości i zabezpiecza oryginał w `pet.json.v1`. Dotyczy to również odzyskiwania ze starszej kopii `.bak`. Jeżeli `.v1` jest cudzym lub nieprawidłowym zapisem, gra zachowuje go i tworzy własną kopię `.v1.<SHA-256 źródła>`; ten konflikt nie blokuje gry. Rzeczywisty błąd utworzenia lub sprawdzenia kopii nadal chroni oryginał przed nadpisaniem.
+Obecny format zapisu to **v19**. Poniżej opisano historyczne przejście do v4. Wersja 3 otrzymuje pustą pamięć reakcji i liczniki zabaw, zachowując psa, postęp oraz `life`; oryginał zostaje w `pet.json.v3`. Wersja 2 otrzymuje deterministyczne dziwactwa, stan odkryć, nastrój i relację z nieobecności; oryginał zostaje w `pet.json.v2`. Odczyt wersji 1 zachowuje psa i postęp, uzupełnia nowe pola osobowości i zabezpiecza oryginał w `pet.json.v1`. Dotyczy to również odzyskiwania ze starszej kopii `.bak`. Jeżeli `.v1` jest cudzym lub nieprawidłowym zapisem, gra zachowuje go i tworzy własną kopię `.v1.<SHA-256 źródła>`; ten konflikt nie blokuje gry. Rzeczywisty błąd utworzenia lub sprawdzenia kopii nadal chroni oryginał przed nadpisaniem.
 
 Zapis następuje po istotnych działaniach, okresowo i przy zamykaniu/wstrzymaniu. Uszkodzony główny plik jest odzyskiwany z poprawnej kopii. Nierozpoznanej nowszej wersji ani dwóch uszkodzonych plików gra nie nadpisuje: pokazuje komunikat i blokuje dalsze zmiany. Nieobecność jest liczona maksymalnie jako 8 godzin, potrzeby mają łagodną dolną granicę, a wyuczone komendy pozostają zachowane.
 

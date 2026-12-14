@@ -2,6 +2,14 @@
 
 YuFriend to gra o opiece nad szczeniakiem golden retrievera, budowaniu więzi i uczeniu komend. Ten zestaw opisuje działający prototyp Godot oraz kolejne kroki jego rozwoju. Dalsze kroki po buildzie **28**, 17 listopada 2026: [preferencje Glorii, spokojne rytuały, pory roku, spacer i Album](rozwoj-projektu.md#dalsze-kroki-po-buildzie-28--17-listopada-2026). Najbliższy pakiet obejmuje preferencje i spokojne chwile razem; to plan, nie funkcje już wdrożone. Starsze etapy zachowano jako historię.
 
+## Wydanie 0.1.0 (61) · 14 grudnia 2026 · zapis v19
+
+- [Pakiety 59–61](wdrozenie-59-61.md) opisują powrót do gry, opiekę, dziewięć zabaw, ulubione miejsce, Album i wyniki kontroli.
+- [Samopoczucie i dolegliwości](samopoczucie-i-dolegliwosci.md) oraz [model zapisu](model-danych-i-zapis.md) opisują bieżące zasady. [Audyt buildu 58](audyt-2026-12-14.md) zachowuje stan przed zmianami.
+- [Testy iOS](test-ios.md) rozróżniają instalację na urządzeniu od testów lokalnych. [Próba tygodniowa](test-tygodniowy.md) pozostaje do przeprowadzenia.
+
+## Historia
+
 Pierwsza wersja działa lokalnie na Macu. Ma potrzeby, temperament, trening, wspomnienia i zapis. Dostarczony pakiet A+B obejmuje 22 klipy i 142 klatki; gra używa pixel art. Integrację i ograniczenia jakości opisuje [instrukcja sprite’ów](integracja-spriteow.md). Wersja testowa jest zainstalowana na iPhonie; AI, dorastanie i wydanie sklepowe należą do dalszego zakresu.
 
 Aktualizacja interfejsu: pokój na całą wysokość, jeden rząd przycisków łączących opiekę z poziomami potrzeb, widoczna więź, znikające dymki i przyrosty, trening prowadzony ikonami, karta psa pod imieniem oraz osobne ustawienia pod zębatką. Album zajmuje pełny ekran. Sterowanie opisuje [opis projektu](opis-projektu.md#ekrany-i-sterowanie), a zakres weryfikacji — [uruchomienie i testy](uruchomienie-i-testy.md#testy-automatyczne).
@@ -26,7 +34,7 @@ Build 43: [Agility na czas](agility-na-czas.md) jako dziewiąta zabawa, z zachow
 | [Odpoczynek na podwórku](odpoczynek-na-podworku.md) | Cień, miska z wodą, animacja picia i samodzielne przerwy |
 | [Mały tor przeszkód](tor-przeszkod.md) | Slalom, skok, Zostań i wspólny trening |
 | [Minigierki — propozycje](minigry-propozycje.md) | Lina 2.0 oraz pierwsze wersje berka, Kubków 2.0 i Frisbee; dalsze propozycje |
-| [Samopoczucie i dolegliwości](samopoczucie-i-dolegliwosci.md) | Samopoczucie i przytulanie: wdrożenie lokalne, ochrona przed pogorszeniem po nieobecności; dolegliwości pozostają planem |
+| [Samopoczucie i dolegliwości](samopoczucie-i-dolegliwosci.md) | Samopoczucie, przytulanie, smutek, osłabienie, choroba i bezpieczna próba na kopii |
 | [Pogoda i zaproszenia](pogoda-i-zaproszenia.md) | Lokalny deszcz, podlewanie ogródka i samodzielne propozycje zabawy |
 | [Kałuża i zraszacz](woda-na-podworku.md) | Pluskanie, brudzenie sierści, otrzepywanie, grafika i połączenie z kąpielą |
 | [Cykl zachowań](cykl-zachowan.md) | Rytm dnia, noc, adaptacja, wybór ważony i sekwencje |

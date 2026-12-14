@@ -1,6 +1,13 @@
-# Próba tygodniowa — build 17
+# Próba tygodniowa · build 61
 
-Status: przygotowana, jeszcze nierozpoczęta. Plan: [rozwój projektu](rozwoj-projektu.md). Wersja odniesienia: 0.1.0 (17), zapis v11. Nie resetować istniejących psów. Test obejmuje 5–10 osób przez siedem dni od pierwszej sesji każdej osoby, bez dokładania nowych funkcji.
+Próba jest przygotowana. Grupa 5–10 osób gra przez siedem dni na wersji 0.1.0 (61) z zapisem v19. Każda osoba zachowuje swojego psa. W czasie badania utrzymujemy ten sam build w całej grupie. [Plan rozwoju](rozwoj-projektu.md).
+
+## Pytania do sprawdzenia
+
+1. Czy w ciągu 30 sekund od powrotu gracz rozpoznaje sen, smutek lub chorobę i znajduje odpowiednią reakcję bez podpowiedzi? Cel to co najmniej cztery z pierwszych pięciu osób.
+2. Czy po wybraniu ogródka, baniek lub treningu gracz trafia do celu albo rozumie odmowę? Zanotować każdą sytuację, w której okno zamknęło się bez skutku i bez wyjaśnienia.
+3. Po kilku wizytach zapytać „Co udało Ci się zauważyć na podwórku?”. Osobno policzyć osoby, które widziały zaproszenie do ulubionego miejsca. Jeżeli mniej niż połowa z nich spontanicznie je wymieni, sprawdzić czytelność gestu i tekstu.
+4. Odnotować, co skłoniło do zakończenia i do dobrowolnego powrotu, czy gracz pomijał propozycje oraz czy odczuwał presję.
 
 ## Przed startem
 
@@ -19,7 +26,7 @@ Skopiować wiersze dla rzeczywistych sesji. Puste pole oznacza brak obserwacji, 
 
 | Tester | Data / dzień próby | Build / urządzenie | Powód wejścia: spontaniczne / powiadomienie / kontakt badacza | Czas sesji | Aktywności | Więź przed / po | Problem / powód zakończenia |
 |---|---|---|---|---|---|---|---|
-| T01 | | 17 / | | | | | |
+| T01 | | 61 / | | | | | |
 
 W dniach 2–6 nie przypominać codziennie o graniu. Zanotować, czy forma i lista dnia są zrozumiałe, czy limit aportu przeszkadza oraz czy kąpiel i czesanie mają odrębne zastosowania. Sprawdzić anulowanie i zatwierdzenie usunięcia zdjęcia, a także możliwość dodania kolejnego. Nie kasować zdjęć bez decyzji testera.
 
@@ -34,4 +41,4 @@ W dniach 2–6 nie przypominać codziennie o graniu. Zanotować, czy forma i lis
 
 Podać liczbę uczestników, pełne okresy obserwacji oraz powroty D2 i D7 z mianownikiem. Oddzielić powroty spontaniczne, z powiadomienia i po kontakcie badacza. Opisać brakujące obserwacje. Zebrać problemy blokujące, przypadki utraty danych, popularne aktywności i tempo więzi.
 
-Nie ma jeszcze wyników ani wybranego rozszerzenia. Po próbie wybrać jeden kierunek: rytuał wyjścia / ogródek, poziomy więzi, kopanie albo użycie sztuczek w zabawach. Jeśli podstawowe czynności są nieczytelne, najpierw je poprawić. Przed ogródkiem i kopaniem wydzielić logikę podwórka i kąpieli z dużych plików sesji i UI.
+Wyniki pozostają do zebrania. Po próbie wybrać poprawkę, która ułatwi opiekę albo lepiej pokaże, co pies zapamiętał. Zachować rozróżnienie między pierwszą wizytą, samodzielnym powrotem i wejściem z przypomnienia.
