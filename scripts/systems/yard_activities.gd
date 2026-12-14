@@ -165,6 +165,7 @@ static func _finish_hide(s: GameSession) -> void:
 		BondLevels.add(s.pet, 0.5, s._local_now())
 		s._note("play")
 	s.pet.remember("yard_hide_" + mode, "Smakołyk w krzakach" if mode == "treat" else "Ogon zdradził kryjówkę", "Pierwsza ukończona runda chowanego na podwórku.", now)
+	SharedActivities.rest_after(s.pet, now)
 	s.activity = "idle"
 	if not s.commit_action(before, "Nie udało się zapisać chowanego. Postęp pozostał bez zmian."): return
 	s.yard_rest.note_play()

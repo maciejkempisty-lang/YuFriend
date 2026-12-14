@@ -93,8 +93,8 @@ struct PetWidgetView: View {
                 Text(status.headline).font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
                 if status.stale {
                     Text("Odśwież w grze").font(.caption2).foregroundStyle(.secondary)
-                } else if status.urgentNeeds.count > 1 {
-                    Text(status.urgentNeeds[1].suggestion).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                } else if let suggestion = status.secondarySuggestion {
+                    Text(suggestion).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
                 }
             }.frame(maxWidth: .infinity)
             VStack(spacing: 5) {

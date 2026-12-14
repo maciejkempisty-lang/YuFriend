@@ -4,6 +4,7 @@ extends Control
 var app: GameUI
 var phase := ""
 var destination := false
+var pending_activity := ""
 var elapsed := 0.0
 var total := 0.0
 var veil := ColorRect.new()
@@ -40,16 +41,16 @@ func setup(owner_app: GameUI) -> void:
 	row.add_child(cancel_button)
 	hide()
 
-func start(outside: bool) -> bool:
+func start(outside: bool, activity: String = "") -> bool:
 	var s := app.session
 	if not phase.is_empty() or outside == s.in_yard: return false
-	if not s.writable or s.suspended or s.is_sleeping() or s.in_bath or s.training.phase != "idle": return false
-	if outside and s.busy():
-		s.say("Dokończmy najpierw tę czynność.")
+	var reason := ActivityAccess.doorway(s, outside)
+	if reason.is_empty() and not activity.is_empty(): reason = ActivityAccess.reason(s, activity)
+	if not reason.is_empty():
+		s.last_issue = "door_blocked"
+		s.say(reason)
 		return false
-	if outside and DailyRhythm.phase(s.pet, s._local_now()) == "night":
-		s.say("Za ciemno, pora spać.")
-		return false
+	pending_activity = activity
 	s.cancel_touch_game()
 	s._cancel_motion()
 	s.invitation.clear()
@@ -102,7 +103,11 @@ func _process(delta: float) -> void:
 			if elapsed >= 0.4: phase = "arrival"
 		"arrival":
 			if not app.room.moving:
+				var target := pending_activity
 				cancel()
+				if not target.is_empty():
+					app.open_activity(target)
+					return
 				app.session.say("Już na podwórku!" if destination else "Jesteśmy w domu.")
 				app.bubble_left = 0
 				app.bubble.hide()
@@ -112,6 +117,13 @@ func _cross() -> void:
 	app.session.portal_active = false
 	# Recheck readiness, including the clock, at the moment of crossing.
 	app.session.activity = "idle"
+	if not pending_activity.is_empty():
+		var reason := ActivityAccess.reason(app.session, pending_activity)
+		if not reason.is_empty():
+			cancel()
+			app.session.last_issue = "door_blocked"
+			app.session.say(reason)
+			return
 	if not app.session.change_yard(destination):
 		cancel()
 		return
@@ -139,6 +151,7 @@ func _open(value: bool) -> void:
 func cancel() -> void:
 	if phase.is_empty(): return
 	phase = ""
+	pending_activity = ""
 	app.session.portal_active = false
 	app.session.activity = "idle"
 	app.session.activity_left = 0

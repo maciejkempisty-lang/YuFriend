@@ -345,6 +345,14 @@ struct PetStatus {
         guard wantsCompany else { return nil }
         return value(.energy) >= 35 && !quietHours ? .play : .contact
     }
+    // The second line may only offer care that is available alongside the first.
+    var secondarySuggestion: String? {
+        guard !stale, !resting, care == nil, criticalCare == nil, companyRequest == nil else { return nil }
+        return urgentNeeds.dropFirst().first { need in
+            need != .play || (!quietHours && value(.energy) >= 35)
+        }?.suggestion
+    }
+
     var headline: String {
         if resting && snapshot.rhythmOffset != nil { return "Śpi — odezwie się po pobudce" }
         if let care, care.kind == "sick" { return care.stage == 0 ? "Podasz mi lek?" : "Lek już dostałam. Odpocznę." }

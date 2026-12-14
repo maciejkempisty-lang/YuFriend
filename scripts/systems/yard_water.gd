@@ -81,6 +81,7 @@ func arrived(s: GameSession) -> void:
 		var before := s.pet.to_dict()
 		NeedsSystem.change(s.pet, {"play": 4, "energy": -2, "hygiene": -12 if kind == "puddle" else -3})
 		s._note("play", false)
+		SharedActivities.rest_after(s.pet)
 		s.pet.remember("water_" + kind, "Pierwsze pluski: " + LABELS[kind], "Woda, małe łapki i radosne otrzepywanie. Błoto zmyjemy w łazience.")
 		if not s.flush():
 			s.pet = PetState.from_dict(before)

@@ -176,9 +176,9 @@ func _finish(won: bool) -> void:
 
 func hint() -> String:
 	if phase == "result":
-		return {"ball": "Piłka złapana!", "tug": "%s · %d/3 gwiazdki. Dobre wymiany: %d/5. Rekord: %d/5." % ["Świetne wyczucie!" if tug_good >= 3 else "Gloria wygrała linę!", tug_stars(), tug_good, tug_best], "cups": "Smakołyk znaleziony i pochwała przyjęta!"}.get(kind, "")
+		return {"ball": "Piłka złapana!", "tug": "%s · %d/3 gwiazdki. Dobre wymiany: %d/5. Rekord: %d/5." % ["Świetne wyczucie!" if tug_good >= 3 else "Piesek wygrał rundę!", tug_stars(), tug_good, tug_best], "cups": "Smakołyk znaleziony i pochwała przyjęta!"}.get(kind, "")
 	if kind == "tug":
-		return {"demo_pull": "Pokaz bez punktów: chwyć węzeł i przeciągnij w prawo. Przytrzymaj.", "demo_warning": "Piesek przykuca — zaraz szarpnie. Teraz puść palec!", "demo_done": "Tak! Ciągnij, trzymaj i puść na zapowiedź. Runda: 5 wymian, około 20 s.", "pull": "Ciągnij w prawo i trzymaj. Czekaj na przykucnięcie.", "warning": "Uwaga, piesek przykuca! PUŚĆ palec przed szarpnięciem.", "dog_pull": "Teraz Gloria szarpie — zostaw linę luźną.", "recover": tug_feedback}.get(phase, "")
+		return {"demo_pull": "Pokaz bez punktów: chwyć węzeł i przeciągnij w prawo. Przytrzymaj.", "demo_warning": "Piesek przykuca — zaraz szarpnie. Teraz puść palec!", "demo_done": "Tak! Ciągnij, trzymaj i puść na zapowiedź. Runda: 5 wymian, około 20 s.", "pull": "Ciągnij w prawo i trzymaj. Czekaj na przykucnięcie.", "warning": "Uwaga, piesek przykuca! PUŚĆ palec przed szarpnięciem.", "dog_pull": "Teraz piesek szarpie — zostaw linę luźną.", "recover": tug_feedback}.get(phase, "")
 	return {"hide": "Schowaj smakołyk: dotknij wybranego kubka. Piesek czeka.", "cover": "Smakołyk schowany…", "ready": "Kryjówka gotowa. Daj pieskowi komendę „Szukaj!”", "search": "Piesek węszy przy kubkach. Poczekaj, aż znajdzie smakołyk.", "found": "Nos wskazał ten kubek! Pochwal pieska za znalezienie."}.get(phase, "Rzuć piłkę i patrz, jak piesek ją łapie.")
 
 func tug_stars() -> int:

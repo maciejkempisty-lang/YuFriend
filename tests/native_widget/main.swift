@@ -123,4 +123,21 @@ try Data("{broken".utf8).write(to: shared)
 check(PetSnapshot.read(from: shared) == nil, "Malformed shared snapshot is safe")
 try Data(repeating: 32, count: 20_000).write(to: shared)
 check(PetSnapshot.read(from: shared) == nil, "Oversized shared snapshot is safe")
+var pair = PetSnapshot(version: 1, petID: "test", name: "Luna", savedAt: 12 * 3600,
+                       needs: ["fullness": 30, "play": 39, "energy": 90, "hygiene": 85, "contact": 64],
+                       resting: false, sociability: 0.5, mood: "calm", rhythmOffset: 0)
+var utcPair = Calendar(identifier: .gregorian)
+utcPair.timeZone = TimeZone(secondsFromGMT: 0)!
+func lines(_ minutes: Double) -> PetStatus {
+    pair.projected(at: Date(timeIntervalSince1970: pair.savedAt + minutes * 60), calendar: utcPair)
+}
+check(lines(0).secondarySuggestion == PetNeed.play.suggestion, "Healthy active dog can have two compatible needs")
+check(lines(80).resting && lines(80).secondarySuggestion == nil, "No extra request when asleep")
+check(lines(540).stale && lines(540).secondarySuggestion == nil, "No stale extra request")
+for condition in ["sad", "weak", "sick"] {
+    for step in [0, 1] {
+        pair.careEpisode = PetCareEpisode(kind: condition, until: condition == "sick" && step == 0 ? 0 : pair.savedAt + 60, stage: step)
+        check(lines(0).care != nil && lines(0).secondarySuggestion == nil, "No play during care")
+    }
+}
 print("Widget: \(checks) checks passed; \(fixtures.count) projections match Godot")

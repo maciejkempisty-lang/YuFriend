@@ -15,6 +15,13 @@ static func show_plan(app: GameUI) -> void:
 	var last_view: Array = []
 	var refresh := func():
 		var suggestions := TodayPlan.suggestions(app.session.pet, app.session._local_now())
+		for suggestion in suggestions:
+			suggestion.reason = ActivityAccess.reason(app.session, suggestion.id)
+			if not suggestion.get("action", "").is_empty():
+				if app.session.in_yard:
+					suggestion.action = "home"
+					suggestion.button = "Wróć do domu"
+				suggestion.reason = care_reason(app.session, suggestion.action)
 		if suggestions == last_view: return
 		last_view.assign(suggestions.duplicate(true))
 		for child in cards.get_children():
@@ -24,13 +31,26 @@ static func show_plan(app: GameUI) -> void:
 			var title := app._label(suggestion.title, 16, app.INK, true)
 			title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			cards.add_child(title)
-			var detail := app._label(suggestion.detail, 13, app.MUTED)
+			var detail := app._label(suggestion.reason if not suggestion.reason.is_empty() else suggestion.detail, 13, app.MUTED)
 			detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			cards.add_child(detail)
 			var task: String = suggestion.id
-			cards.add_child(app._button(suggestion.button, func():
+			var action: String = suggestion.get("action", "")
+			var button := app._button(suggestion.button, func():
+				var reason := ActivityAccess.reason(app.session, task) if action.is_empty() else care_reason(app.session, action)
+				if not reason.is_empty():
+					app.session.last_issue = "activity_blocked" if action.is_empty() else "care_changed"
+					detail.text = reason
+					return
 				ui.dialog.hide()
-				open_activity(app, task)))
+				if action.is_empty(): open_activity(app, task)
+				else:
+					app._select_tab("care")
+					if action == "home": app._toggle_yard()
+					elif not app.session.episode.care(app.session, action) and app.session.save_ok:
+						app.session.say("Sprawdź, czego teraz potrzebuję."))
+			button.disabled = not suggestion.reason.is_empty()
+			cards.add_child(button)
 	var timer := Timer.new()
 	timer.wait_time = 1
 	ui.dialog.add_child(timer)
@@ -42,7 +62,16 @@ static func show_plan(app: GameUI) -> void:
 	ui.dialog.popup()
 	app._update_attention()
 
+static func care_reason(s: GameSession, action: String) -> String:
+	if action == "home": return ActivityAccess.doorway(s, false)
+	if not s.writable or s.suspended or s.is_sleeping() or s.busy(): return "Teraz odpocznijmy chwilę."
+	if s.in_yard or CareEpisode.request(s.pet)[1] != action: return "Sprawdź, czego teraz potrzebuję."
+	return ""
+
 static func open_activity(app: GameUI, task: String) -> void:
+	if task in ActivityAccess.OUTSIDE or task.begins_with("play/"):
+		app.open_activity(task.trim_prefix("play/"))
+		return
 	if task == "wake":
 		app._select_tab("care")
 		if app.session.is_sleeping(): app.session.act("rest")
@@ -52,13 +81,7 @@ static func open_activity(app: GameUI, task: String) -> void:
 		app._select_tab("training")
 	else:
 		app._select_tab("care")
-		if task in ["garden", "treasure"]:
-			if not app.session.in_yard:
-				# The normal doorway animation remains the route outside.
-				app._toggle_yard()
-			elif task == "garden": app._show_garden()
-			else: app._show_yard_games()
-		elif task == "rest":
+		if task == "rest":
 			if app.session.in_yard: app._toggle_yard()
 			elif not app.session.is_sleeping(): app.session.act("rest")
 		else:

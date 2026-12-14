@@ -34,6 +34,13 @@ static func record(pet: PetState, kind: String, now: float = -1) -> void:
 	memory.quiet_until = maxf(memory.quiet_until, now + QUIET_SECONDS)
 	pet.social.activities = memory
 
+# A break after company need not award points or teach a new favorite.
+static func rest_after(pet: PetState, now: float = -1) -> void:
+	if now < 0: now = Time.get_unix_time_from_system()
+	var memory: Dictionary = pet.social.get("activities", initial()).duplicate(true)
+	memory.quiet_until = maxf(memory.quiet_until, now + QUIET_SECONDS)
+	pet.social.activities = memory
+
 static func quiet(pet: PetState, now: float = -1) -> bool:
 	if now < 0: now = Time.get_unix_time_from_system()
 	return now < float(pet.social.get("activities", {}).get("quiet_until", 0))

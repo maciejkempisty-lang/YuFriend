@@ -156,6 +156,10 @@ var play_view: TouchPlayView
 var play_hint: Label
 var play_cue: Button
 var play_again: Button
+var play_buttons := {}
+var play_menu_hint: Label
+var practice_return := false
+var practice_back: Button
 var app_foreground := true
 const ACTION_NEEDS := {"feed": "fullness", "rest": "energy", "clean": "hygiene", "play": "play", "pet": "contact"}
 const ACTION_LABELS := {"feed": "Nakarm", "rest": "Drzemka", "clean": "Wyczesz", "play": "Pobaw się", "pet": "Przytul"}
@@ -584,6 +588,12 @@ func _build_ui() -> void:
 	today_button.custom_minimum_size.x = 54
 	action_row.add_child(today_button)
 	today_home = action_row
+	practice_back = _button("Zabawy", func():
+		_select_tab("care")
+		_show_play_menu())
+	practice_back.accessibility_name = "Wróć do zabaw"
+	practice_back.hide()
+	action_row.add_child(practice_back)
 	action_row.add_child(settings)
 	header_actions.add_child(wellbeing_button)
 	bubble = PanelContainer.new()
@@ -1021,11 +1031,12 @@ func _build_dialogs() -> void:
 	settings_scroll.add_child(settings_box)
 	settings_box.add_child(_button("Próba opieki na kopii", _show_care_trial))
 	trial_retry = ConfirmationDialog.new()
-	trial_retry.title = "Nie udało się zapisać próby"
+	trial_retry.title = "Błąd zapisu próby"
+	trial_retry.dialog_autowrap = true
 	trial_retry.dialog_text = "Ostatnie zmiany w próbie mogą przepaść. Główny zapis jest bezpieczny."
 	trial_retry.ok_button_text = "Ponów"
 	trial_retry.cancel_button_text = "Zostań"
-	trial_retry.add_button("Wróć bez zapisu próby", true, "leave")
+	trial_retry.add_button("Wróć bez zapisu", true, "leave")
 	trial_retry.confirmed.connect(_switch_care_save.bind("", true))
 	trial_retry.custom_action.connect(func(_action):
 		trial_retry.hide()
@@ -1047,7 +1058,12 @@ func _build_dialogs() -> void:
 	trial_box.add_child(_button("Wywołaj chorobę", _select_care_scenario.bind(CareEpisode.SICK)))
 	trial_switch = _button("Otwórz kopię", _select_care_scenario.bind(""))
 	trial_box.add_child(trial_switch)
-	trial_box.add_child(_button("Zamknij", trial_dialog.hide))
+	var trial_actions := HBoxContainer.new()
+	trial_box.add_child(trial_actions)
+	trial_actions.add_child(_button("Dziś", func():
+		trial_dialog.hide()
+		AdventurePanel.show_plan(self)))
+	trial_actions.add_child(_button("Zamknij", trial_dialog.hide))
 	trial_dialog.visibility_changed.connect(_update_attention)
 	settings_box.add_child(_button("Dekoracje pokoju", func():
 		_hide_settings()
@@ -1145,7 +1161,9 @@ func _build_play_dialogs() -> void:
 	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	play_menu.add_child(choices_scroll)
 	choices_scroll.add_child(choices)
-	choices.add_child(_label("Wybierz jedną z 9 zabaw", 16, INK, true))
+	play_menu_hint = _label("Wybierz jedną z 9 zabaw", 14, INK, true)
+	play_menu_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	choices.add_child(play_menu_hint)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 8)
@@ -1153,6 +1171,8 @@ func _build_play_dialogs() -> void:
 	choices.add_child(grid)
 	for entry in [["bubbles", "Bańki\nPodwórko"], ["freestyle", "Psi freestyle"], ["tag", "Berek\nPodwórko"], ["frisbee", "Frisbee\nPodwórko"], ["cups2", "Kubki z nosem"], ["ball", "Piłka"], ["tug", "Lina"], ["cups", "Kubki klasyczne"], ["agility", "Tor na czas\nPodwórko"]]:
 		var button := _button(entry[1], _choose_play.bind(entry[0]))
+		play_buttons[entry[0]] = button
+		button.set_meta("caption", entry[1])
 		button.name = "Play_" + entry[0]
 		button.custom_minimum_size = Vector2(0, 64)
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1220,12 +1240,49 @@ func _show_play_menu() -> void:
 		if CareEpisode.kind(session.pet) == CareEpisode.SAD: room._clear_ball_from_pet()
 		session.say(reason)
 		return
+	play_menu_hint.text = "Wybierz jedną z 9 zabaw" if session.in_yard else "Do zabaw na dworze wyjdziemy razem."
+	for key in play_buttons:
+		var button: Button = play_buttons[key]
+		var need := ActivityAccess.requirement(session.pet, key)
+		button.text = button.get_meta("caption")
+		if not need.is_empty():
+			button.text = button.text.get_slice("\n", 0) + "\nĆwicz " + need
+		button.accessibility_name = button.text.replace("\n", ". ")
 	play_menu.popup()
 	_position_dialog(play_menu, Vector2i(360, 520))
 
 func _choose_play(kind: String) -> void:
+	var need := ActivityAccess.requirement(session.pet, kind)
+	if not need.is_empty() and session.play_readiness().is_empty():
+		play_menu.hide()
+		_select_tab("training")
+		_choose_trick("sit")
+		practice_return = true
+		today_button.hide()
+		practice_back.show()
+		session.say("Do tańca wystarczy jedna sztuczka na 50%. Poćwiczmy Siad." if kind == "freestyle" else "Do toru potrzebne jest Zostań. Odblokujesz je ćwicząc Siad do 100%.")
+		return
+	var reason := ActivityAccess.reason(session, kind)
+	if not reason.is_empty():
+		session.last_issue = "play_blocked"
+		play_menu_hint.text = reason
+		return
 	play_menu.hide()
-	if kind == "agility": session.timed_course.start(session)
+	open_activity(kind)
+
+func open_activity(kind: String) -> void:
+	var reason := ActivityAccess.reason(session, kind)
+	if not reason.is_empty():
+		session.last_issue = "activity_blocked"
+		session.say(reason)
+		return
+	_select_tab("care")
+	if kind in ActivityAccess.OUTSIDE and not session.in_yard:
+		yard_transition.start(true, kind)
+		return
+	if kind == "garden": _show_garden()
+	elif kind == "treasure": _show_yard_games()
+	elif kind == "agility": session.timed_course.start(session)
 	elif kind == "ball": _aim_ball()
 	else: session.start_touch_game(kind)
 
@@ -1256,6 +1313,10 @@ func _select_tab(key: String) -> void:
 		bubble_left = 0
 		training_feedback_left = 0
 		if key == "training": room.focus_pet()
+	if key != "training" and practice_return:
+		practice_return = false
+		practice_back.hide()
+		today_button.show()
 	selected_tab = key
 	for tab in panels:
 		panels[tab].visible = tab == key
@@ -1677,12 +1738,14 @@ func _refresh() -> void:
 	room.ball_throw_enabled = session.play_readiness().is_empty()
 	_refresh_companion()
 	play_hint.text = session.play.hint()
+	if session.pregame_idle >= GameSession.PREGAME_WARNING:
+		play_hint.text = "Czas na sen. Za chwilę wrócę do legowiska. Zabawę możemy zacząć po pobudce."
 	play_cue.disabled = false
 	play_cue.visible = (session.play.kind == "cups" and session.play.phase in ["ready", "found"]) or (session.play.kind == "tug" and session.play.phase == "demo_done")
 	play_cue.text = "Zagraj rundę" if session.play.kind == "tug" else ("Brawo!" if session.play.phase == "found" else "Szukaj!")
 	if session.play.kind in SkillPlaySystem.EXTRA:
 		play_cue.visible = (session.play.kind == "cups2" and session.play.phase == "guess" and not session.play.assisted) or (session.play.kind == "frisbee" and session.play.phase == "flight" and not session.play.jumped)
-		play_cue.text = "Pomóż, Gloria" if session.play.kind == "cups2" else "Skacz!"
+		play_cue.text = "Podpowiedz" if session.play.kind == "cups2" else "Skacz!"
 		if session.play.kind == "freestyle":
 			play_cue.visible = session.play.phase in ["ready", "dance"]
 			play_cue.text = "Zaczynamy!" if session.play.phase == "ready" else "W rytm!"
@@ -1691,6 +1754,7 @@ func _refresh() -> void:
 		if session.play.kind == "bubbles":
 			play_cue.visible = session.play.phase == "ready"
 			play_cue.text = "Puszczamy bańki!"
+	practice_back.disabled = session.training.phase != "idle" or session.busy(false)
 	play_again.visible = session.play.phase == "result"
 	play_again.disabled = session.play.phase != "result" or (session.busy() and session.activity != "happy")
 	room.mood_walk_speed = session.walk_speed()
@@ -1894,6 +1958,7 @@ func _refresh() -> void:
 	var today_parent: Node = album_actions if selected_tab == "journal" else today_home
 	if today_button.get_parent() != today_parent:
 		today_button.reparent(today_parent)
+		if today_parent == today_home: today_home.move_child(today_button, 0)
 	var visitor_lines: PackedStringArray = []
 	for guest in YardVisitors.KINDS:
 		visitor_lines.append("%s\n%s" % [YardVisitors.LABELS[guest], VisitorMemory.describe(pet, guest)])
@@ -2009,6 +2074,10 @@ func _activity_status(voice_line: Dictionary = {}) -> String:
 	return session.feeling_label() + " · dotknij, by zadbać"
 
 func _show_feedback(text: String) -> void:
+	if session.is_sleeping() and text == DailyRhythm.sleep_label(session.pet, session._local_now()):
+		bubble_left = 0
+		bubble.hide()
+		return
 	if selected_tab == "training":
 		# Keep instructions and outcomes in one place, clear of the puppy.
 		training_feedback = text

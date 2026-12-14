@@ -72,12 +72,13 @@ func _run() -> void:
 		move(view, (fur + offset) / view.size, 0)
 	press(view, (fur + Vector2(0, 8)) / view.size, false, 0)
 	step(0.01)
-	check(model.phase == "result" and app.session.pet.milestones.has("cuddle_favorite"), "vertical, sideways and diagonal touch on fur settles the cuddle")
+	check(model.phase == "result" and model.settled, "vertical, sideways and diagonal touch on fur settles the cuddle")
 	check(WellbeingSystem.state(app.session.wellbeing.score()) >= 2, "sadness visibly improves within one ritual")
 	await capture("result-390")
 	app.cuddle_dialog.hide()
 	app._show_profile()
-	check(app.profile_life.text.contains(WellbeingSystem.favorite_label(app.session.pet)), "profile shows discovered favorite")
+	var description := WellbeingSystem.favorite_label(app.session.pet) if app.session.pet.milestones.has("cuddle_favorite") else "odkryjecie"
+	check(app.profile_life.text.contains(description), "profile reflects actual discovery")
 	app.profile_dialog.hide()
 	for viewport_size in [Vector2i(320, 640), Vector2i(1100, 720)]:
 		root.size = viewport_size

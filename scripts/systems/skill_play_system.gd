@@ -344,7 +344,7 @@ func hint() -> String:
 		elif kind == "cups2": record_detail = " · poziom %d" % int(best_record.get("score", 0))
 		return "%s · %d/3 gwiazdki. Rekord: %d/3%s." % [detail, stars, int(best_record.get("stars", 0)), record_detail]
 	if kind == "tag": return "%d s · %d/3. %s" % [ceili(clock_left), score, "TERAZ! Dotknij pieska w ukłonie." if phase == "bow" else ("Zmyłka — poczekaj na napis TERAZ!" if phase == "feint" else "Poczekaj na pełny ukłon i napis TERAZ!")]
-	if kind == "cups2": return {"show": "Zapamiętaj kubek ze smakołykiem.", "shuffle": "Śledź kubek podczas tasowania…", "guess": "Wskaż kubek lub poproś Glorię o pomoc (2 zamiast 3 gwiazdek).", "hint": "Gloria węszy przy właściwym kubku."}.get(phase, "")
+	if kind == "cups2": return {"show": "Zapamiętaj kubek ze smakołykiem.", "shuffle": "Śledź kubek podczas tasowania…", "guess": "Wskaż kubek lub poproś o podpowiedź (2 zamiast 3 gwiazdek).", "hint": "Piesek węszy przy właściwym kubku."}.get(phase, "")
 	return "Rzut %d/5 · Wiatr %s %d%% · %s" % [mini(rounds + 1, 5), "→" if wind >= 0 else "←", roundi(absf(wind) * 100), {"aim": "Przeciągnij i puść, żeby rzucić dyskiem.", "flight": "Złapany! Lądujemy z dyskiem." if caught else ("Skok!" if jumped else "Dotknij Skacz, zanim dysk dotrze do znacznika!"), "land": feedback}.get(phase, "")]
 
 func reset() -> void:

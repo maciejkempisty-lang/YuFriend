@@ -264,7 +264,11 @@ func tick(s: GameSession, delta: float) -> void:
 	settled(e)
 	s.wellbeing.shared_time("care_company")
 	s.wellbeing.comfort(was_sad)
-	if not _save_recovery(s, before, now): return
+	var previous_social := s.pet.social.duplicate(true)
+	SharedActivities.rest_after(s.pet, now)
+	if not _save_recovery(s, before, now):
+		s.pet.social = previous_social
+		return
 	bring_ball = was_sad and s.care_before_company().is_empty() and not s.sleep_warning
 	s.pose = "stand"
 	s.clip_requested.emit("tail_wag_stand" if was_sad else "get_up")

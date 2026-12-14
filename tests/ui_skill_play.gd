@@ -82,7 +82,7 @@ func run() -> void:
    elif kind == 'cups2':
     app.session.play.advance(10)
     await settle()
-    check(app.play_cue.visible and app.play_cue.text == 'Pomóż, Gloria', 'hint available')
+    check(app.play_cue.visible and app.play_cue.text == 'Podpowiedz', 'hint available')
     await touch((app.session.play.cup_point(app.session.play.treat_cup) - Vector2(0, 0.1)) * app.play_view.size)
     check(app.session.play.stars == 3 and app.play_again.visible, 'cup touch scores and retry appears')
    else:

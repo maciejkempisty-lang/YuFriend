@@ -48,8 +48,11 @@ func _initialize() -> void:
 	check(s.pet.needs.hygiene == 64, "shaking does not wash mud")
 	check(s.last_message.contains("Kąpiel"), "dirty dog offered bath")
 	check(not s.water.start(s, "sprinkler"), "shared water cooldown")
+	var social := s.pet.social.duplicate(true)
+	social.erase("activities")
+	check(SharedActivities.quiet(s.pet) and social == before.social and s.pet.social.activities.counts.is_empty(), "water pauses invitations without learning a game or changing existing social history")
 	for key in before:
-		if key not in ["needs", "journal", "milestones", "last_seen_at", "history", "life"]: check(s.pet.to_dict()[key] == before[key], "preserves " + key)
+		if key not in ["needs", "journal", "milestones", "last_seen_at", "history", "life", "social"]: check(s.pet.to_dict()[key] == before[key], "preserves " + key)
 	check(s.pet.history[-1].events.get("play", 0) == 3, "completed splashes record three play events")
 	check(s.start_bath(), "puddle followed by existing bath")
 	s.bath.stage = 3

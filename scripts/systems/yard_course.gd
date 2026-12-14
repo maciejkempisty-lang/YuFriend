@@ -10,9 +10,9 @@ var remaining := 0.0
 var trial := TrainingSystem.new()
 
 func active() -> bool: return not phase.is_empty()
-func readiness(s: GameSession) -> String:
+func readiness(s: GameSession, preview: bool = false) -> String:
 	if not CareEpisode.kind(s.pet).is_empty(): return CareEpisode.refusal(s.pet)
-	if not s.in_yard or not s.writable or s.suspended or s.busy(false) or s.is_sleeping() or not s.outdoor_commands.phase.is_empty(): return "Dokończmy obecną czynność przed torem."
+	if (not s.in_yard and not preview) or not s.writable or s.suspended or s.busy(false) or s.is_sleeping() or not s.outdoor_commands.phase.is_empty(): return "Dokończmy obecną czynność przed torem."
 	if DailyRhythm.quiet(s.pet, s._local_now()): return "Tor odpoczywa wieczorem. Wrócimy za dnia."
 	if s.pet.needs.energy < 45 or s.pet.needs.fullness < 30 or s.pet.fatigue >= 63: return "Najpierw odpoczynek i posiłek — tor wymaga sił."
 	var locked := TrainingSystem.unlock_reason(s.pet, "stay")

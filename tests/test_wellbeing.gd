@@ -224,7 +224,7 @@ func _test_session() -> void:
 	session.resume_session()
 	check(session.wellbeing.reunion_left == 60, "real resume arms a welcoming reunion")
 	check(session.start_cuddle() and session.cuddle.running(), "reunion offers short cuddle")
-	session.cuddle_stroke(36)
+	session.cuddle_stroke(36, WellbeingSystem.favorite(session.pet))
 	check(session.pet.milestones.has("cuddle_favorite") and session.wellbeing.reunion_left == 0, "completion saves discovery and consumes reunion once")
 	var saved := session.pet.to_dict()
 	session.cuddle_stroke(40)
@@ -257,8 +257,10 @@ func _test_session() -> void:
 	play_session.play.phase = "result"
 	play_session._settle_touch_game()
 	check(play_session.wellbeing.lonely_seconds == 14400, "unattended round cannot erase longing")
+	play_session.play.tug_demo_seen = true
 	play_session.play.start("tug")
 	play_session.play_press(Vector2(0.6, 0.54))
+	play_session.play_release(Vector2(0.85, 0.54))
 	play_session.play.phase = "result"
 	play_session._settle_touch_game()
 	check(play_session.wellbeing.lonely_seconds == 0, "participating in a finished round comforts dog")
@@ -368,8 +370,10 @@ func _test_hardening() -> void:
 	check(session.flush(), "baseline state commits")
 	var before := session.pet.to_dict()
 	session.storage = FailingSave.new(directory.path_join("unwritable-round.json"))
+	session.play.tug_demo_seen = true
 	session.play.start("tug")
 	session.play_press(Vector2(0.6, 0.54))
+	session.play_release(Vector2(0.85, 0.54))
 	session.play.phase = "result"
 	session._settle_touch_game()
 	check(session.pet.to_dict() == before, "failed round restores all durable pet fields")

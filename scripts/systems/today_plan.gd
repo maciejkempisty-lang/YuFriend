@@ -16,8 +16,9 @@ static func suggestions(pet: PetState, local_seconds: float) -> Array[Dictionary
 			{"id": "album", "title": "Wasze wspomnienia", "detail": "Możesz zajrzeć do Albumu, gdy piesek śpi.", "button": "Otwórz Album"},
 		]
 	if not condition.is_empty():
+		var request := CareEpisode.request(pet)
 		return [
-			{"id": "together", "title": "Chwila z pieskiem", "detail": CareEpisode.request(pet)[0], "button": "Do pieska"},
+			{"id": "together", "title": "Chwila z pieskiem", "detail": request[0], "action": request[1], "button": request[2] if not request[1].is_empty() else "Do pieska"},
 			{"id": "album", "title": "Wasze wspomnienia", "detail": "Możesz zajrzeć do wspólnego Albumu.", "button": "Otwórz Album"},
 		]
 	var state := DailyAdventure.view(pet, local_seconds)
