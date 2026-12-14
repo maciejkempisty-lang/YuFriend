@@ -42,6 +42,7 @@ func _run() -> void:
 	app.set_process(false)
 	await settle()
 	app._show_settings()
+	check(not app.haptics_toggle.visible, "Desktop hides unsupported vibration controls")
 	check(app.reminders_toggle.disabled and not app.reminders.enabled, "Desktop shows unavailable reminders without opting in")
 	app.reminders.start(app.save_path_override, true)
 	app.reminders_toggle.disabled = false
@@ -69,9 +70,10 @@ func _run() -> void:
 		var dialog: Rect2 = app.settings_dialog.get_global_rect()
 		check(app.safe_rect.encloses(dialog), "Settings fit safe bounds at " + str(layout))
 		check(app.reminders_toggle.size.y >= 44, "Toggle has a touch target at " + str(layout))
-		check(app.settings_scroll.get_global_rect().end.y <= app.settings_close.get_global_rect().position.y, "Scrollable content cannot cover the exit at " + str(layout))
-		for button in [app.settings_close, app.settings_close_top]:
-			check(app.safe_rect.encloses(button.get_global_rect()) and button.size.y >= 44, "Exit stays below island and above home indicator at " + str(layout))
+		check(app.settings_close.get_global_rect().end.y <= app.settings_scroll.global_position.y, "Scrollable content cannot cover the exit at " + str(layout))
+		var exits: Array = app.settings_dialog.find_children("*", "Button", true, false).filter(func(b): return b.text in ["Wróć do pokoju", "Zamknij"])
+		check(exits.size() == 1 and exits[0] == app.settings_close, "A single exit in settings")
+		check(app.safe_rect.encloses(app.settings_close.get_global_rect()) and app.settings_close.size.y >= 44, "Exit stays below island and above home indicator at " + str(layout))
 		var close_position: Vector2 = app.settings_close.global_position
 		app.settings_scroll.scroll_vertical = 10000
 		await settle()
@@ -82,12 +84,15 @@ func _run() -> void:
 		check(not app.settings_dialog.visible and not app._dialog_open(), "Touching return closes settings at " + str(layout))
 		app._show_settings()
 		await settle()
-		await tap(app.settings_close_top)
-		check(not app.settings_dialog.visible, "Touching top close also exits at " + str(layout))
+		await tap(app.settings_close)
+		check(not app.settings_dialog.visible, "The same button also exits without scrolling at " + str(layout))
 	app.reminders_toggle.button_pressed = false
 	check(not app.reminders.enabled, "UI opt-out is saved")
 	var pulses: Array[int] = []
 	app.haptics.supported = true
+	app._show_settings()
+	check(app.haptics_toggle.is_visible_in_tree(), "A supported device can opt in")
+	app._hide_settings()
 	app.haptics.backgrounded = false
 	app.haptics.output = func(ms: int): pulses.append(ms)
 	app.haptics_toggle.button_pressed = true

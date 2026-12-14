@@ -4,7 +4,7 @@ config_version=5
 [application]
 config/name="YuFriend"
 config/version="0.1.0"
-config/build=63
+config/build=64
 config/icon="res://assets/art/app/yufriend-icon-v1.png"
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")

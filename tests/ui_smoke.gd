@@ -779,7 +779,7 @@ func _test_redesigned_ui() -> void:
 	var original := game.pet.needs.duplicate()
 	game.pet.needs.fullness = 21.0
 	app._refresh()
-	check(app.care_buttons.feed.need_value == 21 and app.care_buttons.feed.caption == "Głód", "low need has a readable percentage and a status caption")
+	check(app.care_buttons.feed.need_value == 21 and app.care_buttons.feed.caption == "Głód" and app.care_buttons.feed.accessibility_name.contains("21 procent"), "low need has a spoken percentage and a visible status caption")
 	check(NeedIndicator.level_color(35) != NeedIndicator.level_color(100) and NeedIndicator.level_color(20) != NeedIndicator.level_color(35), "critical, medium and satisfied needs use distinct colors")
 	game.cooldowns.feed = 6.0
 	app._refresh()

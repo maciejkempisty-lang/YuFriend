@@ -12,7 +12,7 @@ Próba opieki ma osobny zapis i czytelne oznaczenie w nagłówku. Wznowienie ost
 
 Po dwóch godzinach czuwania bez wizyty Gloria może powitać Cię prośbą o głaski w ulubionym miejscu. Po całym dniu rozłąki prosi o wspólne siedzenie. Gdy śpi, powitanie jej nie budzi.
 
-W **Próbie opieki na kopii** wybierz „Wywołaj smutek”, a potem „Posiedź ze mną”.
+W **Próbie opieki na kopii** otwórz **Narzędzia testowe**, wybierz „Wywołaj smutek”, a potem „Posiedź ze mną”.
 
 1. Po 7 sekundach Gloria podaje łapę. W nagłówku zobaczysz „Spokojniejsza”. Spróbuj zaprosić ją do zabawy. Poprosi o jeszcze chwilę.
 2. Po kolejnych 7 sekundach pojawi się „Zadowolona”. Jeśli ma siłę, nie ma pilniejszych potrzeb i nie zbliża się drzemka, przyniesie piłkę. Przejście w tło wstrzymuje wspólne siedzenie.
@@ -30,7 +30,7 @@ Przy włączonych przypomnieniach iOS Gloria może raz poprosić o lek podczas d
 
 ## Zwykła opieka nad Glorią · build 53
 
-Smutek, osłabienie i choroba występują w zwykłej grze. W ustawieniach nadal można wybrać **Próba opieki na kopii** i natychmiast wywołać każdy z trzech stanów. Z próby wrócisz do głównego zapisu przez **Próba → Wróć do swojego psa**.
+Smutek, osłabienie i choroba występują w zwykłej grze. W ustawieniach nadal można wybrać **Próba opieki na kopii → Narzędzia testowe** i wywołać każdy z trzech stanów na oddzielnej kopii. Z próby wrócisz do głównego zapisu przez **Próba → Wróć do swojego psa**.
 
 - **Po dłuższej nieobecności** Gloria tęskni i odmawia zabawy. Wystarczą dwie godziny jej czuwania podczas jednej przerwy między wizytami. Noc i drzemki nie zwiększają tęsknoty. Jeśli wrócisz podczas zaplanowanej drzemki, czas na pocieszenie obejmie też kolejną pobudkę. Możesz wybrać „Posiedź ze mną” lub przytulić Glorię i pogłaskać w ulubionym miejscu. Po pocieszeniu znowu ma ochotę na piłkę.
 - **Choroba** może pojawić się w spokojnej chwili w domu, kiedy Gloria jest na jawie. Ma 4% szans w kwalifikującym się oknie czuwania. Między początkami chorób upływa co najmniej siedem dni. Długość nieobecności nie wpływa na losowanie. Chora Gloria odmawia zabawy i treningu oraz prosi „Podasz mi lek?”. W domu wybierz „Podaj lek”. Gloria pamięta dawkę po zamknięciu gry. Wraca do zdrowia po minucie odpoczynku lub po dziesięciu sekundach wspólnego siedzenia po podaniu leku. Możesz wrócić z lekiem w dogodnym momencie.
@@ -52,7 +52,7 @@ W spokojnej chwili w domu Gloria może posmutnieć lub poczuć się osłabiona. 
 
 - **Smutek.** Zaproponuj zabawę, a potem wybierz „Posiedź ze mną”. Po około siedmiu sekundach Gloria podaje łapę. Po następnych siedmiu sama idzie po piłkę. Pomaga też pełne przytulenie z głaskaniem w ulubionym miejscu.
 - **Osłabienie.** Gloria odmawia aportu i intensywnych ćwiczeń. Wybierz „Podaj wodę”, poczekaj, aż skończy pić, i wybierz „Otul kocykiem”. Po dziesięciu sekundach wspólnego odpoczynku pod kocykiem Gloria wstaje.
-- **Próba.** Wybierz **Ustawienia → Próba opieki na kopii** i jeden z dwóch stanów. Możesz powtarzać oba na tej samej kopii. Przycisk **Próba → Wróć do swojego psa** otwiera ponownie główny zapis. Po zamknięciu aplikacji gra pamięta wybrany zapis i etap opieki. Wspólne siedzenie liczy się, gdy pokój jest otwarty na ekranie.
+- **Próba.** Wybierz **Ustawienia → Próba opieki na kopii → Narzędzia testowe** i wybrany stan. Możesz powtarzać scenariusze na tej samej kopii. Przycisk **Próba → Wróć do swojego psa** otwiera ponownie główny zapis. Po zamknięciu aplikacji gra pamięta wybrany zapis i etap opieki. Wspólne siedzenie liczy się, gdy pokój jest otwarty na ekranie.
 
 ## Krótka wizyta po przerwie · build 50
 
@@ -77,7 +77,7 @@ Przy włączonych przypomnieniach iOS może zaprosić do zabawy podczas dziennej
 - Zapis emocji utrwala strefę czasową i harmonogram z chwili zapisu. Okres nieobecności rozlicza się według tego harmonogramu; nowa strefa i adaptacja obowiązują od następnego zapisu. Nie przeliczamy minionych godzin wstecz przy podróży ani zmianie czasu. Ręczna drzemka chroni krótki okres regeneracji, wyliczony z energii w chwili zapisu. Starsze zapisy v18 bez dodatkowych pól są nadal obsługiwane.
 - Wycofanie nieudanego zapisu nie projektuje ponownie nieobecności. Nieudany zapis rundy cofa również potrzeby, nagrody, rekord psa i emocje; znacznik ostatniego zapisu nie przesuwa się przy błędzie.
 - Pilne zmęczenie i głód mają pierwszeństwo przed tęsknotą. Smutna lub mniej energiczna Gloria proponuje przytulenie, bardziej wypoczęta zabawę, z uwzględnieniem ostatnich rund. Opcjonalna prośba trwa do 30 sekund, potem następuje spokojna przerwa w trzyminutowym cyklu.
-- W profilu pieska przycisk „Kopiuj raport diagnostyczny” zapisuje `diagnostic-report.json` obok zapisu gry i kopiuje treść do schowka. Raport zawiera wersję/build, stan zapisu, emocje, potrzeby, ostatnie dzienne liczniki aktywności i status przypomnień. Pomija imię, identyfikator, zdjęcia oraz ścieżki. Nic nie jest automatycznie wysyłane.
+- W sekcji **Ustawienia → Pomoc** przycisk „Kopiuj raport diagnostyczny” zapisuje `diagnostic-report.json` obok zapisu gry i kopiuje treść do schowka. Raport zawiera wersję/build, stan zapisu, emocje, potrzeby, ostatnie dzienne liczniki aktywności i status przypomnień. Pomija imię, identyfikator, zdjęcia oraz ścieżki. Nic nie jest automatycznie wysyłane.
 - Weryfikacja: 44/44 zestawy logiki, 101 sprawdzeń samopoczucia, 16 sprawdzeń UI, 5592 sprawdzenia widgetu i 894 projekcje zgodne z Godot, testy planera i kontrolera przypomnień. Build 48 przygotowany lokalnie; na iPhonie pozostaje testowany build 47.
 
 ## Aktualizacja 7 grudnia 2026 — trwałe emocje (v18)

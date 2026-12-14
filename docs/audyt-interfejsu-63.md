@@ -32,7 +32,7 @@ To przegląd działania gry i zrzutów na danych testowych. Uwagi o czytelności
 
 ## Co ukryć, co połączyć, a co zostawić
 
-Poniższe zmiany wymagają decyzji projektowej. W wersji 63 żadna z tych funkcji nie została wyłączona.
+W wersji 63 były to propozycje. [Wersja 64](interfejs-64.md) wprowadza wszystkie osiem zmian z tabeli.
 
 | Priorytet | Decyzja | Uzasadnienie i warunek odbioru |
 |---|---|---|

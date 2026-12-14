@@ -1,5 +1,19 @@
 # Test YuFriend na iPhonie
 
+## Build 64 · uproszczenie interfejsu i instalacja na iPhonie 15 Pro Max
+
+14 grudnia 2026 o 21:02 zainstalowano YuFriend 0.1.0 (64) na fizycznym iPhonie jako aktualizację wersji 62. Odczyt aplikacji z urządzenia potwierdził numer 64. Podpisy aplikacji i widżetu zweryfikowano przez `codesign`. Identyfikatory, zespół i grupa aplikacji odpowiadają wersji 62. Zawartość pakietu gry w podpisanej aplikacji jest identyczna z eksportem Godota.
+
+**Zachowanie postępów.** Przed pracami i bezpośrednio przed instalacją skopiowano Documents. Po instalacji, przed uruchomieniem, pobrano katalog jeszcze raz. Trzy manifesty SHA-256 są identyczne dla 47 z 47 plików. Obejmują zapis główny v18, aktywną próbę v19, ich kopie, znacznik aktywnej próby, zdjęcia, rekordy, ustawienia i archiwa. Oryginały, kopie i dane kontrolne z telefonu pozostają poza historią Git.
+
+**Kontrole na Macu.** Przeszło 49/49 zestawów logiki oraz 44/44 zestawy interfejsu. W pierwszym przebiegu nie przeszły próba baniek i sprawdzenie ulubionych głasków w dawnym miejscu profilu. Bańki przeszły dwukrotnie osobno i w powtórzonym pełnym przebiegu. Test profilu sprawdza widoczną informację obok ulubionej nagrody. Dwa testy przy zamykaniu sceny używają teraz wspólnej procedury zwalniania dźwięku. Widżet przeszedł 6618 kontroli, w tym 1011 porównań z grą. Planer przypomnień przeszedł 3454 kontrole, a kontroler 32.
+
+Z pakietu podpisanej aplikacji na Macu przeszło także 371 kontroli na syntetycznych zapisach. Objęły 69 sprawdzeń kąpieli, 31 mapy, 49 uproszczeń interfejsu, 82 Albumu i pamiątek, 66 próby opieki oraz 74 wyboru gier i sterowania. Są to powtórzenia sześciu zestawów interfejsu.
+
+Na odizolowanej kopii danych pobranych z telefonu po instalacji wykonano z tego samego pakietu 31 kontroli. Obejmują odczyt obu zapisów i obu plików zapasowych, serce w nagłówku, aktywną próbę, trening, profil, podgląd zdjęcia, symulację błędu zapisu i bezpieczny powrót po ponowieniu. W próbie otwarcia starszego zapisu na Macu zachowano oryginał v18, opanowanie dziewięciu sztuczek, więź, zdjęcia i osiągnięcia. Sprawdzono osobno, że aktualizacja formy treningowej wynika wyłącznie ze zmiany dnia. Na telefonie przy instalacji nie przełączano zapisów. [Opis interfejsu i zrzuty na danych testowych](interfejs-64.md).
+
+Pierwszą próbę uruchomienia wersji 64 na telefonie po instalacji zablokował ekran blokady iOS.
+
 ## Build 63 · łazienka i panoramy · weryfikacja lokalna
 
 14 grudnia 2026 wykonano eksport Godota i kompilację Debug w Xcode dla urządzenia iOS z wyłączonym podpisywaniem. Zarówno aplikacja, jak i rozszerzenie widżetu wskazują wersję 63. Pakiet PCK w aplikacji był identyczny z wynikiem eksportu. Na Macu uruchomiono z niego scenariusze łazienki i mapy na tymczasowych danych. Wszystkie 102 sprawdzenia przeszły. [Wyniki audytu i porównania ekranów](audyt-interfejsu-63.md).

@@ -13,6 +13,33 @@ func shot(name: String) -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("/tmp/yuf-extra-" + name + ".png")
+func wait_for_photo(box: Control) -> void:
+	# Decoding runs only in the foreground and takes one frame per nearby PNG.
+	for i in 12:
+		if not box.has_meta("preview"): return
+		app.app_foreground = true
+		await process_frame
+
+func active_window() -> AcceptDialog:
+	for panel in app.get_children():
+		if panel is AcceptDialog and panel.visible: return panel
+	return null
+func remove_button(panel: Window) -> Button:
+	for button in panel.find_children("*", "Button", true, false):
+		if button.text == "Usuń z Albumu": return button
+	return null
+func tap(control: Button) -> void:
+	var viewport := control.get_viewport()
+	check(viewport.get_visible_rect().encloses(control.get_global_rect()), "touch target visible in dialog or album " + control.text)
+	if viewport is Window and viewport != root:
+		check(root.get_visible_rect().encloses(Rect2(viewport.position, viewport.size)), "dialog actually fits on screen " + control.text)
+	var point := control.get_global_rect().get_center()
+	for down in [true, false]:
+		var event := InputEventScreenTouch.new()
+		event.position = point
+		event.pressed = down
+		viewport.push_input(event, true)
+	for i in 5: await process_frame
 func close_windows() -> void:
 	for child in app.get_children():
 		if child is AcceptDialog: child.hide()
@@ -91,23 +118,36 @@ func run() -> void:
 	var loaded: PetState = game.storage.load_pet().pet
 	check(loaded.photos.size() == 2 and loaded.decor.size() == KeepsakeSystem.DECOR.size() and loaded.skills.paw.mastery == 57, "reload keeps new extras and old partial mastery")
 	app._select_tab("journal")
-	var remove_id: String = game.pet.photos[0].id
-	app._confirm_remove_photo(remove_id)
-	await process_frame
-	var removal: ConfirmationDialog
-	for child in app.get_children():
-		if child is ConfirmationDialog: removal = child
+	for i in 6: await process_frame
+	var thumb := app.photos_list.get_child(0).find_children("*", "Button", true, false)[0] as Button
+	check(thumb.accessibility_name.contains("Podwórko") and not thumb.disabled, "photo thumbnail has a descriptive name")
+	for action in app.photos_list.find_children("*", "Button", true, false):
+		check(not action.text.contains("Usuń"), "no destructive action in list")
+	await tap(thumb)
+	var viewer := active_window()
+	check(viewer != null and viewer.title.ends_with("Podwórko"), "tapping thumbnail opens the right photo")
+	if viewer == null:
+		quit(1)
+		return
+	await shot("preview")
+	var full := viewer.find_children("*", "TextureRect", true, false)[0] as TextureRect
+	check(full.texture != null and full.size.y > 150 and full.get_global_rect().end.y < remove_button(viewer).global_position.y, "full preview above removal button")
+	await tap(remove_button(viewer))
+	var removal := active_window() as ConfirmationDialog
 	check(removal != null and removal.visible and removal.size.x <= 320, "photo removal requires readable confirmation")
-	removal.hide()
-	await process_frame
+	if removal == null:
+		quit(1)
+		return
+	await shot("confirm")
+	await tap(removal.get_cancel_button())
 	check(game.pet.photos.size() == 2, "cancel confirmation preserves both photos")
-	app._confirm_remove_photo(remove_id)
-	await process_frame
-	for child in app.get_children():
-		if child is ConfirmationDialog and child.visible:
-			child.confirmed.emit()
-			child.hide()
-	await process_frame
+	viewer = active_window()
+	check(viewer != null and viewer.title.ends_with("Podwórko"), "cancel reopens the same preview")
+	if viewer == null:
+		quit(1)
+		return
+	await tap(remove_button(viewer))
+	await tap(active_window().get_ok_button())
 	check(game.pet.photos.size() == 1 and app.photos_list.get_child_count() == 1, "confirmed removal updates album immediately")
 	check(game.storage.load_pet().pet.photos.size() == 1, "confirmed removal persists")
 	check(app.photos_list.get_child(0) == first_box, "unchanged photo keeps its texture and controls")
@@ -131,8 +171,34 @@ func run() -> void:
 	var scroll: ScrollContainer = app.photos_list.get_parent().get_parent()
 	var last: Control = app.photos_list.get_child(23)
 	scroll.scroll_vertical = int(last.position.y + app.photos_list.position.y)
-	for i in 5: await process_frame
+	await process_frame
+	await wait_for_photo(last)
+	await process_frame
 	check(not last.has_meta("preview") and last.find_children("*", "TextureRect", true, false)[0].texture != null, "last photo decoded after scrolling")
+	# A missing PNG must not permanently consume a slot in a full album.
+	scroll.scroll_vertical = 100000
+	await process_frame
+	await process_frame
+	check(scroll.get_global_rect().intersects(app.journal_list.get_global_rect()), "memories remain reachable beyond all 24 photos")
+	var missing_id: String = game.pet.photos.back().id
+	game.pet.photos.back().caption = "Nieobecny plik"
+	check(DirAccess.remove_absolute(KeepsakeSystem.photo_path(game.storage.path, missing_id)) == OK, "simulate missing PNG in isolated album")
+	app._refresh()
+	last = app.photos_list.get_child(23)
+	for i in 3: await process_frame
+	scroll.scroll_vertical = int(last.position.y + app.photos_list.position.y)
+	await process_frame
+	await wait_for_photo(last)
+	await process_frame
+	var missing := last.find_children("*", "Button", true, false)[0] as Button
+	check(not missing.disabled and missing.text.contains("Brak zdjęcia"), "entry without PNG remains accessible")
+	await tap(missing)
+	viewer = active_window()
+	check(viewer != null and viewer.title == "Nieobecny plik", "missing photo has a preview with an explanation")
+	if viewer != null:
+		await tap(remove_button(viewer))
+		await tap(active_window().get_ok_button())
+		check(game.pet.photos.size() == 23 and game.pet.photos[0].id == photo.id, "only the selected missing entry was removed")
 	app.music.stop()
 	app.effects.stop_all()
 	app.queue_free()

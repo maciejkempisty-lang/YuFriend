@@ -78,7 +78,7 @@ func _run() -> void:
 	app.cuddle_dialog.hide()
 	app._show_profile()
 	var description := WellbeingSystem.favorite_label(app.session.pet) if app.session.pet.milestones.has("cuddle_favorite") else "odkryjecie"
-	check(app.profile_life.text.contains(description), "profile reflects actual discovery")
+	check(app.profile_traits.text.contains("Ulubione głaski: " + description) and app.profile_traits.is_visible_in_tree(), "favorite strokes appear among the profile highlights")
 	app.profile_dialog.hide()
 	for viewport_size in [Vector2i(320, 640), Vector2i(1100, 720)]:
 		root.size = viewport_size

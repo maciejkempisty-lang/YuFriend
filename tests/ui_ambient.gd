@@ -152,10 +152,6 @@ func run() -> void:
 	app.app_foreground = false
 	app._update_attention()
 	check(not view.is_processing() and view.life.actors.is_empty(), "backgrounding stops animation work")
-	app.music.stop()
-	app.effects.stop_all()
-	app.queue_free()
-	await process_frame
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	print("AMBIENT UI RESULTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

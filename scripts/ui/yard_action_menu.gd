@@ -54,7 +54,7 @@ func offer(id: String) -> bool:
 		secondary.text = "Chowanka"
 	elif id in ["puddle", "sprinkler"]:
 		primary.text = "Pluskaj" if id == "puddle" else "Zraszaj"
-		secondary.text = "Kąpiel"
+		secondary.text = "Kąpiel" if app.session.bath_readiness().is_empty() else "Pielęgnacja"
 	else:
 		primary.text = "Rzuć piłkę"
 		secondary.text = TrainingSystem.LABELS[app.session.outdoor_commands.available_key(app.session)]
@@ -84,7 +84,9 @@ func _activate(use_secondary: bool) -> void:
 	if not accepted: return
 	if not use_secondary: app._room_care_action("yard_" + id)
 	elif id.begins_with("bush_"): app._show_yard_games()
-	elif id in ["puddle", "sprinkler"]: app._show_bath()
+	elif id in ["puddle", "sprinkler"]:
+		if secondary.text == "Kąpiel" and app.session.bath_readiness().is_empty(): app._show_bath()
+		else: app._show_grooming()
 	elif id == "fetch": OutdoorPanels.command(app)
 	elif id == "course": app.session.timed_course.start(app.session)
 

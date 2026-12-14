@@ -32,6 +32,7 @@ func run() -> void:
 	s._brain_left = INF
 	app.room.set_process(false)
 	app.room.animator.set_process(false)
+	s.pet.needs.hygiene = 50 # A bath remains available during an interruptible visit.
 	s.pet.traits = {"curiosity": 0.65, "patience": 0.8, "sociability": 0.4, "sensitivity": 0.25}
 	await process_frame
 	app._toggle_yard(false)

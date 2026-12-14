@@ -16,6 +16,7 @@ var selected: bool = false:
 var navigation: bool = false
 var compact: bool = false
 var need_value := -1.0
+var show_number := false
 var cooldown_ratio := 0.0
 var cooldown_left := 0.0
 var reward_ratio := -1.0
@@ -53,7 +54,8 @@ func _draw() -> void:
 		return
 	var ink := Color("24483d") if not disabled else Color("8f9487")
 	var fill := accent if not disabled else Color("eae9df")
-	var center := Vector2(size.x / 2, 26 if not navigation else 18)
+	var offset := 8 if need_value >= 0 and not show_number else 0
+	var center := Vector2(size.x / 2, 26 + offset if not navigation else 18)
 	if navigation:
 		fill = Color("e3ecd8") if selected else Color.TRANSPARENT
 		ink = Color("24483d") if selected else Color("7b8172")
@@ -87,8 +89,8 @@ func _draw() -> void:
 		_draw_centered("%d s" % ceili(cooldown_left), center.y + 5, 14, ink)
 	else:
 		draw_texture_rect(GameIcons.texture(icon_name, ink), Rect2(center - Vector2(11, 11), Vector2(22, 22)), false)
-	_draw_centered(caption, 66 if not navigation else 48, 12 if not navigation else 13, ink)
-	if need_value >= 0:
+	_draw_centered(caption, 66 + offset if not navigation else 48, 12 if not navigation else 13, ink)
+	if need_value >= 0 and show_number:
 		_draw_centered("%d%%" % roundi(need_value), 83, 12, NeedIndicator.level_color(need_value))
 	elif favorite:
 		_draw_centered("Ulubiona", 83, 11, Color("527c51"))

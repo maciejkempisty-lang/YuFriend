@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import CoreHaptics
 import WidgetKit
 import OSLog
 
@@ -123,5 +124,7 @@ import OSLog
 
 @_cdecl("yufriend_widget_start")
 func yufriendWidgetStart() {
+    // Make the actual device capability available before Godot builds Settings.
+    setenv("YUFRIEND_HAPTICS", CHHapticEngine.capabilitiesForHardware().supportsHaptics ? "1" : "0", 1)
     DispatchQueue.main.async { PetWidgetBridge.shared.start() }
 }

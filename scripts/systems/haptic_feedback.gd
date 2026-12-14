@@ -3,12 +3,22 @@ extends RefCounted
 
 # Feedback follows accepted game events, never animation frames or footsteps.
 var enabled := false
-var supported := OS.has_feature("ios") or OS.has_feature("android")
+var supported := _has_haptics()
 var backgrounded := false
 var settings_path := ""
 var clock: Callable = func(): return Time.get_ticks_msec()
 var output: Callable = func(duration: int): Input.vibrate_handheld(duration)
 var last_pulse := -1000
+
+static func _has_haptics() -> bool:
+	if OS.has_feature("ios"):
+		return OS.get_environment("YUFRIEND_HAPTICS") == "1"
+	if OS.has_feature("android") and Engine.has_singleton("AndroidRuntime"):
+		var activity: Object = Engine.get_singleton("AndroidRuntime").getActivity()
+		if activity != null:
+			var vibrator: Object = activity.getSystemService("vibrator")
+			return vibrator != null and vibrator.hasVibrator()
+	return false
 
 func start(path: String) -> void:
 	settings_path = path

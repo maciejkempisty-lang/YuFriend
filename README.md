@@ -2,18 +2,18 @@
 
 Grywalny prototyp opieki nad szczeniakiem golden retrievera w Godocie. Dom, podwórko, kąpiel, temperament kształtowany przez wspólne rytuały i dziewięć sztuczek. Działa lokalnie, bez konta, internetu i klucza API.
 
-Pokój wypełnia wysokość ekranu, a interfejs pływa nad nim. W widoku 390 × 844 około 75% wysokości znajduje się nad panelem opieki. Jeden rząd pięciu przycisków łączy akcję, obwódkę potrzeby i widoczny procent. U góry są imię otwierające kartę psa, pasek więzi i osobne ustawienia. Stała nawigacja **Dom / Trening / Album** pozostaje przy dolnej krawędzi bezpiecznego obszaru; szerokie okno ma sterowanie z boku.
+Pokój wypełnia wysokość ekranu. W widoku 390 × 844 na scenę nad panelem opieki przypada około 70% wysokości. Pięć przycisków pokazuje czynność i pierścień potrzeby. Aby zobaczyć także procenty, dotknij imienia psa i włącz **Pokaż liczby**. U góry znajdziesz również poziom więzi i ustawienia. Nawigacja **Dom / Trening / Album** pozostaje przy dolnej krawędzi bezpiecznego obszaru. W szerokim oknie sterowanie jest z boku.
 
 <p>
-  <img src="docs/images/interfejs-dom.png" width="260" alt="YuFriend — pokój i opieka nad pieskiem">
-  <img src="docs/images/interfejs-trening.png" width="260" alt="YuFriend — trening i okno nagrody">
+  <img src="docs/images/ui64/dom.png" width="260" alt="YuFriend — pokój i opieka nad pieskiem">
+  <img src="docs/images/ui64/siad.png" width="260" alt="YuFriend — przygotowanie do ćwiczenia Siad">
 </p>
 
 Zrzuty z wersji komputerowej, wykonane na syntetycznym zapisie testowym.
 
 ## Stan na 14 grudnia 2026
 
-**YuFriend 0.1.0 (63) · zapis v19 · lokalnie.** [Audyt interfejsu i porównanie ekranów](docs/audyt-interfejsu-63.md) pokazują łazienkę Japandi, czytelniejszą mapę i szersze panoramy. Ostatnia wersja sprawdzona na iPhonie to 62. Gra korzysta z własnej ikony serca przy poziomie więzi. [Pakiety 59–61 i wyniki testów](docs/wdrozenie-59-61.md) obejmują bezpieczny powrót z próby opieki, drzemkę po zablokowaniu telefonu, krótszą drogę do zabawy i ulubione miejsce psa. Po powrocie można od razu zająć się psem. Pełna historia czeka w Albumie.
+**YuFriend 0.1.0 (64) · zapis v19.** [Uproszczenia interfejsu](docs/interfejs-64.md) obejmują profil, potrzeby, pielęgnację, trening, wybór zabaw, Album, próbę opieki i ustawienia. Wydanie zawiera również [łazienkę Japandi, czytelniejszą mapę i szersze panoramy](docs/audyt-interfejsu-63.md) oraz [pakiety 59–61](docs/wdrozenie-59-61.md).
 
 Jeżeli na przycisku w nagłówku widnieje **Próba**, grasz na osobnym zapisie. Wybór **Wróć do swojego psa** otwiera stan główny. Zapis próby pozostaje dostępny z ustawień. Postępy obu wersji są niezależne.
 
@@ -83,7 +83,7 @@ Po co najmniej 30 minutach nieobecności pojawia się krótka relacja „Kiedy C
 
 Gloria sama zaprasza do piłki, liny, szukania smakołyka albo bliskości. Możesz odpowiedzieć, wybrać „Później” lub zająć się czymś innym. Zapamiętuje reakcje i częściej proponuje lubiane aktywności; karta psa pokazuje **Wasz rytm**. Odmowa nie zmniejsza więzi.
 
-Wybierz **Pobaw się**, aby otworzyć dziewięć zabaw. W podstawowych grach przeciągnij piłkę i puść, pociągnij węzeł liny i puść, żeby pies odpowiedział własnym pociągnięciem, albo schowaj smakołyk pod kubkiem i daj pieskowi komendę „Szukaj!”. Działa dotyk i mysz. [Sterowanie i zasady nagród](docs/mechaniki-gry.md#zabawy-dotykiem).
+Wybierz **Pobaw się**, aby zobaczyć trzy propozycje. **Wszystkie zabawy** otwiera pełny katalog dziewięciu gier. Pod przyciskiem **Kubki** znajdziesz dwa warianty. W podstawowych grach przeciągnij piłkę i puść, pociągnij węzeł liny i puść, żeby pies odpowiedział własnym pociągnięciem, albo schowaj smakołyk pod kubkiem i daj pieskowi komendę „Szukaj!”. Działa dotyk i mysz. [Sterowanie i zasady nagród](docs/mechaniki-gry.md#zabawy-dotykiem).
 
 ## Grafika i sprite’y
 
@@ -135,7 +135,7 @@ Nie uruchamiaj równolegle dwóch zwykłych instancji na tym samym zapisie. Do p
 
 ## Sprawdzenie projektu
 
-Korekta kadru i albumu, 15 listopada 2026: **531/531 sprawdzeń** (113 logiki/zapisu, 46 życia, 61 zabaw, 38 animacji, 33 audio, 214 UI, 26 UI zabaw). Domyślny widok jest szerszy, a album zachowuje 10 ostatnich relacji obok trwałych wspomnień, również po wczytaniu starego v4. Wersję **0.1.0 (7)** zbudowano, podpisano, zainstalowano i uruchomiono na iPhonie 15 Pro Max. [Zrzut z urządzenia](docs/images/interfejs-dom.png) potwierdza widoczność psa, miski i piłki; porównanie zapisów potwierdza zachowanie Glorii i postępów. Ocena wygody gestów pozostaje próbą użytkownika.
+Korekta kadru i albumu, 15 listopada 2026: **531/531 sprawdzeń** (113 logiki/zapisu, 46 życia, 61 zabaw, 38 animacji, 33 audio, 214 UI, 26 UI zabaw). Domyślny widok jest szerszy, a album zachowuje 10 ostatnich relacji obok trwałych wspomnień, również po wczytaniu starego v4. Wersję **0.1.0 (7)** zbudowano, podpisano, zainstalowano i uruchomiono na iPhonie 15 Pro Max. [Zrzut z urządzenia](docs/images/ui64/dom.png) potwierdza widoczność psa, miski i piłki; porównanie zapisów potwierdza zachowanie Glorii i postępów. Ocena wygody gestów pozostaje próbą użytkownika.
 
 Poprawki po audycie, 15 listopada 2026: **524/524 sprawdzenia** w siedmiu zestawach (112 logiki/zapisu, 46 życia psa, 61 inicjatywy/zabaw, 38 animacji, 33 audio, 208 UI i 26 UI zabaw). Album chroni trwałe wspomnienia, nieobecność nie odkrywa dziwactw, zaproszenia są rzadsze i neutralnie reagują na inną opiekę, teksty pasują też do suczki, a senność ma równą wagę temperamentu. [Widok całego pokoju](docs/images/pokoj-caly.png) sprawdzono w 390 × 844, 320 × 640 i 1080 × 2340; dotknięcie miejsca i powrót do psa są objęte testami. Fizycznego iPhone’a nie użyto do weryfikacji tych poprawek. Wspomnienia usunięte przez wcześniejszą wersję nie są automatycznie odtwarzane.
 

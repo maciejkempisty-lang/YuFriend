@@ -46,6 +46,14 @@ func refresh() -> void:
 	app._refresh()
 	app._refresh_companion()
 
+func reveal_tools() -> void:
+	check(app.trial_switch.is_visible_in_tree() and not app.trial_scenarios.is_visible_in_tree(), "switch available without exposing scenarios")
+	tap(app.trial_tools)
+	await frames()
+	check(app.trial_scenarios.is_visible_in_tree() and app.trial_switch.is_visible_in_tree(), "test tools expand separately")
+	for control in app.trial_scenarios.get_children():
+		check(app.trial_dialog.get_global_rect().encloses(control.get_global_rect()), "scenario fits inside trial panel")
+
 func press_care(label: String) -> void:
 	refresh()
 	var action: Button = app.home_invite_accept if app.home_invite_actions.is_visible_in_tree() else app.companion_action
@@ -75,6 +83,7 @@ func _run() -> void:
 	button(app.settings_dialog, "Próba opieki na kopii").pressed.emit()
 	check(app.trial_dialog.visible and root.get_visible_rect().encloses(app.trial_dialog.get_global_rect()), "selector fits a narrow phone")
 	await capture("proba-320")
+	await reveal_tools()
 	tap(button(app.trial_dialog, "Wywołaj smutek"))
 	await frames()
 	app = current_scene
@@ -99,6 +108,7 @@ func _run() -> void:
 		await process_frame
 	check(animator.current == "give_paw" and animator.real_clip, "the animated paw is visible during relief")
 	await capture("lapka-320")
+	refresh() # The scripted seven seconds represent time in the foreground.
 	app.session.episode.tick(app.session, 7)
 	refresh()
 	check(app.wellbeing_button.text == "Zadowolona" and app.wellbeing_button.feeling == 2, "calm smile after company")
@@ -109,6 +119,7 @@ func _run() -> void:
 	await frames()
 	app.today_button.pressed.emit()
 	await frames()
+	await reveal_tools()
 	tap(button(app.trial_dialog, "Wywołaj osłabienie"))
 	await frames()
 	refresh()
@@ -130,6 +141,7 @@ func _run() -> void:
 	check(not app.room.care_blanket and app.session.play_readiness().is_empty(), "blanket removed and games available")
 	app.today_button.pressed.emit()
 	await frames()
+	await reveal_tools()
 	tap(button(app.trial_dialog, "Wywołaj chorobę"))
 	await frames()
 	refresh()

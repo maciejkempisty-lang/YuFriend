@@ -47,13 +47,26 @@ func run() -> void:
   app.care_buttons.play.pressed.emit()
   await settle()
   check(not app.session.fetch.active and app.session.play.kind.is_empty(), 'yard play button does not start fetch')
-  check(app.play_menu.visible and app.safe_rect.encloses(Rect2(Vector2(app.play_menu.position), Vector2(app.play_menu.size))), 'six-game menu fits screen')
-  for key in ['bubbles', 'freestyle', 'tag', 'frisbee', 'cups2', 'ball', 'tug', 'cups', 'agility']:
+  check(app.play_menu.visible and app.safe_rect.encloses(Rect2(Vector2(app.play_menu.position), Vector2(app.play_menu.size))), 'suggestions fit screen')
+  var picker := app.play_menu
+  check(picker.suggestions == ["bubbles", "tag", "frisbee"], "first yard visit offers three outdoor games")
+  check(picker.scroll.get_global_rect().encloses(picker.more.get_global_rect()), "all games button fits")
+  picker.more.pressed.emit()
+  await settle()
+  check(not picker.buttons.cups.visible and not picker.buttons.cups2.visible, "variants are grouped")
+  for key in ['bubbles', 'freestyle', 'tag', 'frisbee', 'cups_menu', 'ball', 'tug', 'agility']:
    var button: Button = app.play_menu.find_child('Play_' + key, true, false)
    var scroll: ScrollContainer = button.get_parent().get_parent().get_parent()
-   check(scroll.get_global_rect().encloses(button.get_global_rect()) and button.size.y >= 44, 'game visible without scrolling: ' + key)
+   check(button.is_visible_in_tree() and scroll.get_global_rect().encloses(button.get_global_rect()) and button.size.y >= 44, 'game visible without scrolling: ' + key)
   await RenderingServer.frame_post_draw
   root.get_texture().get_image().save_png('/tmp/yuf-menu42-%d.png' % width)
+  picker.buttons.cups_menu.pressed.emit()
+  await settle()
+  check(picker.page == "cups" and app.session.play.kind.is_empty(), "cup choice starts no game")
+  for key in ["cups", "cups2"]:
+   check(picker.buttons[key].is_visible_in_tree() and picker.scroll.get_global_rect().encloses(picker.buttons[key].get_global_rect()), "cup variant fits: " + key)
+  picker.more.pressed.emit()
+  check(picker.page == "all", "back preserves catalog")
   app.play_menu.hide()
   app._room_care_action('play')
   check(app.session.fetch.active, 'direct ball interaction still starts fetch')

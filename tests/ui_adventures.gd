@@ -89,6 +89,5 @@ func run() -> void:
 	app._update_attention()
 	check(app.session.attention_available, "closing Today restores attention")
 	print("TODAY UI RESULTS: %d passed, %d failed" % [passed, failed])
-	app.queue_free()
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	quit(1 if failed else 0)

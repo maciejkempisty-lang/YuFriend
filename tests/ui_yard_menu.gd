@@ -90,6 +90,12 @@ func run() -> void:
 	if is_instance_valid(hide_dialog): hide_dialog.hide()
 	await process_frame
 	reset_action()
+	app.session.pet.needs.hygiene = 85
+	check(menu.offer("puddle") and menu.secondary.text == "Pielęgnacja", "clean coat offers care details instead of an unavailable bath")
+	menu.secondary.pressed.emit()
+	check(app.grooming_dialog.visible and app.grooming_bath.disabled and not app.session.in_bath, "outdoor details show requirements without leaving yard")
+	app.grooming_dialog.hide()
+	app.session.pet.needs.hygiene = 60
 	for id in ["puddle", "sprinkler"]:
 		check(menu.offer(id) and menu.secondary.text == "Kąpiel", "water offers bath: " + id)
 		menu.back.pressed.emit()

@@ -26,7 +26,7 @@ Podczas nieobecności symulowane jest najwyżej 8 godzin. Zasady czasu i wznowie
 
 Karmienie, odpoczynek i zabawa zaczynają się od dojścia do przedmiotu. Pies idzie do miski, zanim dostanie sytość; do legowiska, zanim zacznie regenerować energię; goni toczącą się piłkę, zanim dostanie efekt zabawy. Po dojściu jedzenie i zabawa trwają 2 sekundy, a wtedy zaczyna się ich czas ponownego użycia. Animator kończy aktualne przejście przed zmianą klipu. Czesanie działa w miejscu przez 2 sekundy. Przejście aplikacji w tło anuluje niedokończone dojście bez naliczania efektów.
 
-Ikony opieki w zakładce Dom i dotknięcia przedmiotów korzystają z reguł sesji. „Pobaw się” otwiera wybór dziewięciu zabaw dotykowych. Krótkie stuknięcie piłki w pokoju zachowuje prosty pościg opisany w tabeli. Głaskanie od razu reaguje na kolejne dotknięcie, również podczas zwykłego spaceru lub zaproszenia psa. Przyrost bliskości, zabawy, więzi oraz zdarzenie w historii są naliczane najwyżej raz na 4 sekundy. Sama reakcja nie wymaga czekania na ten licznik; trening, posiłek i sen nadal mają pierwszeństwo.
+Ikony opieki w zakładce Dom i dotknięcia przedmiotów korzystają z reguł sesji. „Pobaw się” otwiera trzy propozycje i przycisk „Wszystkie zabawy”. Krótkie stuknięcie piłki w pokoju zachowuje prosty pościg opisany w tabeli. Głaskanie od razu reaguje na kolejne dotknięcie, również podczas zwykłego spaceru lub zaproszenia psa. Przyrost bliskości, zabawy, więzi oraz zdarzenie w historii są naliczane najwyżej raz na 4 sekundy. Sama reakcja nie wymaga czekania na ten licznik; trening, posiłek i sen nadal mają pierwszeństwo.
 
 | Działanie | Klucz | Efekt | Ponowne użycie |
 |---|---|---|---:|
@@ -52,7 +52,7 @@ Przycisk uruchamia odpowiadającą opiekę, wybór zabawy, przyjęcie zaproszeni
 
 ## Zabawy dotykiem
 
-Przycisk **Pobaw się** pokazuje dziewięć gier. Do wyboru są Bańki, Psi freestyle, Berek, Frisbee, Kubki z nosem, Piłka, Lina, Kubki klasyczne i Tor na czas. Bańki, Berek, Frisbee oraz Tor na czas wymagają wyjścia. Po wyborze gra przeprowadza psa przez drzwi. Gdy brakuje wymaganej umiejętności, kafelek pokazuje próg i prowadzi do ćwiczeń. Powrót do menu zabaw jest w nagłówku.
+Przycisk **Pobaw się** pokazuje trzy dostępne propozycje. **Wszystkie zabawy** prowadzą do dziewięciu gier na ośmiu kafelkach. **Kubki** otwierają wybór wariantu przed rozpoczęciem rundy. Do wyboru są Bańki, Psi freestyle, Berek, Frisbee, Kubki z nosem, Piłka, Lina, Kubki klasyczne i Tor na czas. Bańki, Berek, Frisbee oraz Tor na czas wymagają wyjścia. Po wyborze gra przeprowadza psa przez drzwi. Gdy brakuje wymaganej umiejętności, kafelek pokazuje próg i prowadzi do ćwiczeń. Powrót do menu zabaw jest w nagłówku.
 
 Poniższa tabela opisuje trzy pierwsze gry. Każda działa palcem i myszą. Wymagają obudzonego psa, energii co najmniej 28, zmęczenia poniżej 85 i braku innej trwającej czynności. Można bawić się także przy pełnej potrzebie zabawy.
 
@@ -180,7 +180,7 @@ Zapis v7 dodaje komendę `stay` bez zmiany wcześniejszych postępów; widget pr
 
 Przycisk Podwórko w Domu lub dotknięcie drzwi otwiera osobną scenerię w tym samym przewijanym świecie. Przycisk Dom przywraca wnętrze. Pies musi być obudzony; wejście nie przerywa trwającego treningu ani opieki. Powrót może anulować rozpoczęte szukanie lub pościg bez przyznawania nagrody. Karmienie, czesanie i odpoczynek z przycisków najpierw przywracają wnętrze. Po ponownym uruchomieniu gra otwiera dom.
 
-Na zewnątrz przeciągnięcie piłki wyznacza rzut, a dotknięcie piłki lub Pobaw się daje krótki rzut. Pościg korzysta z nowej animacji `run` i większej prędkości. Dopiero dotarcie do piłki kończy rundę; nagrody zachowują dotychczasowy wspólny odstęp 30 sekund. Pies nadal może chodzić do wskazanego miejsca i samodzielnie spacerować.
+Na zewnątrz przeciągnięcie piłki wyznacza rzut, a dotknięcie piłki daje krótki rzut. Przycisk **Pobaw się** otwiera menu również na podwórku. Pościg korzysta z nowej animacji `run` i większej prędkości. Dopiero dotarcie do piłki kończy rundę; nagrody zachowują dotychczasowy wspólny odstęp 30 sekund. Pies nadal może chodzić do wskazanego miejsca i samodzielnie spacerować.
 
 Węsz i szukaj prowadzi kolejno do trzech krzaków. Po dojściu pies węszy przez trzy sekundy (`sniff`). Pierwsze odkrycia — Gładki kamyk, Złoty liść, Ulubiony patyk — trafiają jako trwałe wspomnienia do Albumu. Każdy pierwszy skarb daje +5 zabawy i kosztuje 2 energii; powtórki nie dublują wpisów ani efektów. Przerwanie lub wstrzymanie aplikacji nie daje znaleziska. Węszenie wymaga co najmniej 25 energii.
 
@@ -188,9 +188,9 @@ Kolekcja używa istniejących `milestones` i `journal`, więc etap 3 nie zmienia
 
 Test integracyjny podwórka: `tests/ui_yard.gd` (syntetyczny zapis w /tmp). Obejmuje anulowanie przed dotarciem, wszystkie znaleziska, brak duplikatów, bieg za piłką, powrót do domu i odczyt zachowanych umiejętności oraz kolekcji.
 
-## Łazienka i kąpiel · aktualizacja w wersji 63
+## Łazienka i kąpiel · aktualizacja w wersji 64
 
-Przycisk Kąpiel jest dostępny w Domu i na podwórku. Obudzony, wolny pies przechodzi do łazienki; trwająca opieka, trening, węszenie i zabawa muszą się najpierw zakończyć. Kąpiel pokazuje pieska w wannie i trzy oznaczone obszary sierści. Gracz przesuwa gąbkę po wszystkich obszarach, potem prysznic, a następnie ręcznik. Wypełnienie wszystkich trzech obszarów i puszczenie palca przełącza etap. Samo trzymanie palca oraz drugi palec nie naliczają ruchów.
+Gdy pies jest gotowy, w Domu i na podwórku pojawia się skrót **Kąpiel**. Podczas snu, przy czystej sierści, niskiej energii albo małej sytości w Domu znajdziesz **Pielęgnację** z wyjaśnieniem i progami. Nadal można używać **Wyczesz**. Trwająca opieka, trening, węszenie i zabawa muszą się najpierw zakończyć. Kąpiel pokazuje pieska w wannie i trzy oznaczone obszary sierści. Gracz przesuwa gąbkę po wszystkich obszarach, potem prysznic, a następnie ręcznik. Wypełnienie wszystkich trzech obszarów i puszczenie palca przełącza etap. Samo trzymanie palca oraz drugi palec nie naliczają ruchów.
 
 Po wycieraniu i udanym zapisie czystość rośnie o 45 punktów do maksymalnie 100%, energia spada o 5, a sytość o 2. Pies dostaje jednorazowe wspomnienie „Pierwsza kąpiel”, otrzepuje się i merda ogonem. Powtarzanie kąpieli nie dodaje punktów więzi. Jeśli zapis się nie uda, gra przywraca wcześniejsze wartości i pozwala ponowić zapis bez powtarzania gestów. Zamknięcie łazienki lub przejście aplikacji w tło anuluje nieukończoną kąpiel bez poprawy czystości. Kolejne wejście zaczyna od namydlania. Postęp gestów jest chwilowy; umiejętności, znaleziska, tożsamość i historia psa pozostają zachowane.
 
@@ -294,7 +294,7 @@ Weryfikacja: 16 zestawów logiki i 11 interfejsu przechodzi, nowy `test_balance`
 
 Zmęczenie poniżej 28 energii powoduje powrót z podwórka do domu i podejście do legowiska. Trwająca zabawa kończy się najpierw; bezczynny pies nie czeka na noc. Dotarcie do legowiska uruchamia odpoczynek.
 
-Album ma przy każdym zdjęciu przycisk Usuń z Albumu, również przy brakującym pliku. Potwierdzenie jest zawijane na ekranie 320 px; anulowanie nie zmienia danych. Po udanym zapisie zwalnia się miejsce w limicie 24 zdjęć. Przy nieudanym zapisie wpis wraca. Sam PNG pozostaje w danych aplikacji, ponieważ starsze kopie `.bak` i `.vN` nadal mogą go potrzebować; ta operacja nie obiecuje zwolnienia miejsca na dysku. Pozostałe zdjęcia i postępy nie są zmieniane.
+W Albumie dotknięcie miniatury otwiera zdjęcie. **Usuń z Albumu** pojawia się w podglądzie, również przy brakującym pliku. **Zachowaj** wraca do podglądu. Dopiero **Usuń wpis** i udany zapis zwalniają miejsce w limicie 24 zdjęć. W razie błędu wpis wraca. Plik PNG pozostaje w danych aplikacji dla kopii `.bak` i `.vN`. Pozostałe zdjęcia i postępy psa są zachowane.
 
 Kąpiel wymaga co najmniej 35 energii i 30 sytości oraz czystości poniżej 80. Czystszemu psu wystarcza czesanie. Dopiero pełne namydlenie, spłukanie i wytarcie dodaje 45 czystości (do limitu 100), odejmuje 5 energii i 2 sytości. Anulowanie nie daje efektów ani kosztów, a powtórne potwierdzenie nie nalicza ich drugi raz. Widoczny brud nadal jest wyliczany z higieny; osobne trwałe pole błota nie zostało dodane.
 
@@ -424,7 +424,7 @@ Opcjonalna flaga `yard_routines.mess` jest zgodna ze schematem 15. Jej brak w st
 
 ## Uporządkowanie interfejsu — build 31
 
-W domu Podwórko, Kąpiel i Cały pokój są w dolnym panelu, obok opieki. Pies jest prezentowany o 15% większy; współrzędne świata i zapisy pozostają takie same. Panel ponownie dopasowuje szerokość po zmianie widocznych akcji, także po powrocie z zaproszenia na podwórku.
+W domu dolny panel zawiera **Podwórko**, **Pielęgnację** lub gotową **Kąpiel** oraz **Cały pokój**. Pies jest prezentowany o 15% większy; współrzędne świata i zapisy pozostają takie same. Panel ponownie dopasowuje szerokość po zmianie widocznych akcji, także po powrocie z zaproszenia na podwórku.
 
 Dziś ma jeden współdzielony przycisk: na górze Domu i Treningu, a w Albumie w jego pasku akcji. Usunięto dodatkowe wejścia z wyboru zabaw i listy treningowej. Pierwsze spotkanie, menu zabaw i katalog sztuczek są kartami z własnym nagłówkiem i przyciskiem na dole, bez systemowego paska tytułu. Katalog nadal przewija dziewięć sztuczek. Pierwsze spotkanie uwzględnia wysokość klawiatury i nie pozwala pominąć nadania imienia.
 

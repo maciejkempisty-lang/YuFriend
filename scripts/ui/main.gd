@@ -55,6 +55,11 @@ var visitor_interact_button: Button
 var visitor_dialog: AcceptDialog
 var visitor_dialog_kind := ""
 var yard_bath_button: Button
+var grooming_button: Button
+var grooming_dialog: AcceptDialog
+var grooming_hint: Label
+var grooming_clean: Button
+var grooming_bath: Button
 var yard_button: Button
 var sniff_button: Button
 var reward_buttons: Dictionary = {}
@@ -71,6 +76,7 @@ var cuddle_hint: Label
 var bond_label: Label
 var bond_detail: Label
 var message_label: Label
+var wake_feedback := false
 var footer_label: Label
 var retry_button: Button
 var bypass_trial := false
@@ -96,12 +102,16 @@ var journal_count: int = -1
 var profile_dialog: AcceptDialog
 var name_edit: LineEdit
 var profile_traits: Label
+var profile_bond: Button
+var numbers_toggle: CheckButton
+var preference_warning: Label
+var training_preferences := {"sit": false, "other": true}
 var profile_bars: VBoxContainer
 var profile_badges: HFlowContainer
 var modal_shade: ColorRect
 var settings_dialog: PanelContainer
 var settings_close: Button
-var settings_close_top: Button
+var help_status: Label
 var settings_scroll: ScrollContainer
 var profile_life: Label
 var profile_social: Label
@@ -118,6 +128,9 @@ var initial_care_trial := ""
 static var checked_trial_argument := false
 var trial_dialog: PanelContainer
 var trial_switch: Button
+var trial_tools: Button
+var trial_scenarios: VBoxContainer
+var trial_note: Label
 var journal_signature: String = ""
 var header: PanelContainer
 var sheet: PanelContainer
@@ -153,14 +166,12 @@ var companion_action: Button
 var companion_later: Button
 var companion_tail: Polygon2D
 var companion_data: Dictionary = {}
-var play_menu: AcceptDialog
+var play_menu := preload("res://scripts/ui/play_picker.gd").new()
 var play_dialog: AcceptDialog
 var play_view: TouchPlayView
 var play_hint: Label
 var play_cue: Button
 var play_again: Button
-var play_buttons := {}
-var play_menu_hint: Label
 var practice_return := false
 var practice_back: Button
 var app_foreground := true
@@ -245,7 +256,7 @@ func _ready() -> void:
 	effects_toggle.set_pressed_no_signal(effects.enabled)
 	haptics.start(ui_settings_path)
 	haptics_toggle.set_pressed_no_signal(haptics.enabled)
-	haptics_toggle.disabled = not haptics.supported
+	haptics_toggle.visible = haptics.supported
 	session.sound_requested.connect(haptics.play_event)
 	session.sound_requested.connect(effects.play_effect)
 	session.away_report_ready.connect(_show_reunion)
@@ -270,14 +281,19 @@ func _ready() -> void:
 
 func _show_care_trial() -> void:
 	if settings_dialog.visible: _hide_settings()
-	trial_switch.text = "Wróć do swojego psa" if not session.trial_live_path.is_empty() else "Otwórz kopię"
+	var on_copy := session.is_care_trial()
+	trial_note.text = "Jesteś na kopii. Powrót zachowa postępy z próby na osobnym zapisie." if on_copy else "Próba ma osobny zapis. Możesz do niej wrócić w każdej chwili."
+	trial_switch.text = "Wróć do swojego psa" if on_copy else "Otwórz kopię"
+	trial_tools.set_pressed_no_signal(false)
+	trial_tools.text = "Narzędzia testowe"
+	trial_scenarios.hide()
 	trial_dialog.show()
 	trial_dialog.move_to_front()
 	_fit_care_trial()
 
 func _fit_care_trial() -> void:
 	var area := _safe_content_rect()
-	var panel_size := Vector2(minf(350, area.size.x - 24), 368)
+	var panel_size := Vector2(minf(350, area.size.x - 24), minf(area.size.y - 24, 426 if trial_scenarios.visible else 280))
 	_place(trial_dialog, Rect2(area.position + (area.size - panel_size) / 2, panel_size))
 
 func _select_care_scenario(which: String) -> void:
@@ -714,7 +730,8 @@ func _refresh_companion(delta: float = 0.0) -> void:
 	# Renaming the dog also updates the bubble without restarting its quiet timer.
 	companion_title.text = "%s · %s" % [session.pet.pet_name, {"need": "potrzebuje", "care": "potrzebuje opieki", "invitation": "ma ochotę", "thought": "myśli", "memory": "wspomina", "activity": "teraz", "wake": "po pobudce"}[data.kind]]
 	_position_companion()
-	if data.kind == "care" and not session.in_yard:
+	var urgent: bool = data.kind == "need" and not session.care_before_company().is_empty() and session.invitation.is_empty()
+	if (data.kind == "care" or urgent) and not session.in_yard:
 		care_status.text = "" if companion_card.visible and companion_card.modulate.a > 0 else data.text
 	elif not session.in_yard and not session.invitation.is_empty():
 		care_status.text = _activity_status(data)
@@ -772,6 +789,9 @@ func _build_care() -> VBoxContainer:
 	outdoors.add_child(sniff_button)
 	yard_bath_button = _button("Kąpiel", _show_bath)
 	outdoors.add_child(yard_bath_button)
+	grooming_button = _button("Pielęgnacja", _show_grooming)
+	grooming_button.accessibility_name = "Pielęgnacja. Czesanie i warunki kąpieli"
+	outdoors.add_child(grooming_button)
 	yard_command_button = _button("Komenda", func(): OutdoorPanels.command(self))
 	outdoors.add_child(yard_command_button)
 	yard_command_button.hide()
@@ -897,7 +917,12 @@ func _build_training() -> VBoxContainer:
 	guidance_toggle.custom_minimum_size.y = 44
 	guidance_toggle.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	guidance_toggle.toggled.connect(func(value: bool):
-		guidance_toggle.text = "Z podpowiedzią" if value else "Bez podpowiedzi"
+		var group := "sit" if selected_trick == "sit" else "other"
+		if not _save_ui_choice("training", group, value):
+			guidance_toggle.set_pressed_no_signal(not value)
+			session.say("Nie udało się zapisać ustawienia treningu.")
+			return
+		training_preferences[group] = value
 		training_feedback_left = 0
 		_refresh())
 	var guidance_options := VBoxContainer.new()
@@ -906,7 +931,11 @@ func _build_training() -> VBoxContainer:
 	marker_gentle = CheckButton.new()
 	marker_gentle.text = "Łagodny czas"
 	marker_gentle.add_theme_font_size_override("font_size", 12)
-	marker_gentle.custom_minimum_size.y = 40
+	marker_gentle.custom_minimum_size.y = 44
+	marker_gentle.toggled.connect(func(value: bool):
+		if not _save_ui_choice("training", "gentle", value):
+			marker_gentle.set_pressed_no_signal(not value)
+			session.say("Nie udało się zapisać ustawienia treningu."))
 	guidance_options.add_child(marker_gentle)
 	guided_button = _button("Pokaż gest", func(): _train(guidance_toggle.button_pressed), true)
 	guided_button.add_theme_font_size_override("font_size", 13)
@@ -992,26 +1021,35 @@ func _build_dialogs() -> void:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 12)
 	scroll.add_child(box)
-	box.add_child(_button("Kopiuj raport diagnostyczny", func():
-		var report := DiagnosticReport.export_report(session)
-		if report.is_empty(): session.say("Nie udało się zapisać raportu.")
-		else:
-			DisplayServer.clipboard_set(report)
-			session.say("Raport zapisany i skopiowany. Możesz wkleić go do wiadomości.")))
 	box.add_child(_label("Imię pieska", 16, INK, true))
 	name_edit = LineEdit.new()
 	name_edit.max_length = 24
 	name_edit.custom_minimum_size.y = 44
 	box.add_child(name_edit)
-	box.add_child(_button("Poziomy więzi", func():
+	profile_bond = _button("", func():
 		profile_dialog.hide()
-		ProgressionPanels.bond(self)))
+		ProgressionPanels.bond(self))
+	box.add_child(profile_bond)
+	profile_traits = _label("", 14, INK)
+	profile_traits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(profile_traits)
+	numbers_toggle = CheckButton.new()
+	numbers_toggle.text = "Pokaż liczby"
+	numbers_toggle.accessibility_name = "Pokaż liczby przy potrzebach pieska"
+	numbers_toggle.custom_minimum_size.y = 44
+	numbers_toggle.toggled.connect(func(value: bool):
+		var ok := _save_ui_choice("display", "need_numbers", value)
+		preference_warning.visible = not ok
+		if not ok: numbers_toggle.set_pressed_no_signal(not value)
+		_refresh())
+	box.add_child(numbers_toggle)
+	preference_warning = _label("Nie udało się zapisać ustawienia.", 13, Color("a2553b"))
+	preference_warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	preference_warning.hide()
+	box.add_child(preference_warning)
 	profile_bars = VBoxContainer.new()
 	profile_bars.add_theme_constant_override("separation", 9)
 	box.add_child(profile_bars)
-	profile_traits = _label("", 13, MUTED)
-	profile_traits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(profile_traits)
 	box.add_child(_label("Nasze nawyki", 16, INK, true))
 	profile_badges = HFlowContainer.new()
 	profile_badges.add_theme_constant_override("h_separation", 6)
@@ -1040,9 +1078,9 @@ func _build_dialogs() -> void:
 	var settings_title := _label("Ustawienia", 20, INK, true)
 	settings_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_header.add_child(settings_title)
-	settings_close_top = _button("Zamknij", _hide_settings)
-	settings_close_top.custom_minimum_size.y = 44
-	settings_header.add_child(settings_close_top)
+	settings_close = _button("Zamknij", _hide_settings)
+	settings_close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	settings_header.add_child(settings_close)
 	settings_scroll = ScrollContainer.new()
 	settings_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	settings_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -1051,7 +1089,6 @@ func _build_dialogs() -> void:
 	settings_box.add_theme_constant_override("separation", 12)
 	settings_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	settings_scroll.add_child(settings_box)
-	settings_box.add_child(_button("Próba opieki na kopii", _show_care_trial))
 	trial_retry = ConfirmationDialog.new()
 	trial_retry.title = "Błąd zapisu próby"
 	trial_retry.dialog_autowrap = true
@@ -1073,13 +1110,29 @@ func _build_dialogs() -> void:
 	trial_box.add_theme_constant_override("separation", 8)
 	trial_dialog.add_child(trial_box)
 	trial_box.add_child(_label("Próba na kopii zapisu", 20, INK, true))
-	var trial_note := _label("Wybierz stan pieska. Opieka w próbie\nzapisuje się na osobnej kopii.", 14, INK)
+	trial_note = _label("", 14, INK)
+	trial_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	trial_note.custom_minimum_size.x = 234
+	trial_note.size.x = 234
 	trial_box.add_child(trial_note)
-	trial_box.add_child(_button("Wywołaj smutek", _select_care_scenario.bind(CareEpisode.SAD)))
-	trial_box.add_child(_button("Wywołaj osłabienie", _select_care_scenario.bind(CareEpisode.WEAK)))
-	trial_box.add_child(_button("Wywołaj chorobę", _select_care_scenario.bind(CareEpisode.SICK)))
-	trial_switch = _button("Otwórz kopię", _select_care_scenario.bind(""))
+	trial_switch = _button("Otwórz kopię", _select_care_scenario.bind(""), true)
 	trial_box.add_child(trial_switch)
+	trial_tools = _button("Narzędzia testowe", func(): pass)
+	trial_tools.toggle_mode = true
+	trial_tools.toggled.connect(func(expanded: bool):
+		trial_scenarios.visible = expanded
+		trial_tools.text = "Ukryj narzędzia" if expanded else "Narzędzia testowe"
+		_fit_care_trial())
+	trial_box.add_child(trial_tools)
+	var trial_scroll := ScrollContainer.new()
+	trial_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	trial_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	trial_box.add_child(trial_scroll)
+	trial_scenarios = VBoxContainer.new()
+	trial_scenarios.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	trial_scroll.add_child(trial_scenarios)
+	for item in [["Wywołaj smutek", CareEpisode.SAD], ["Wywołaj osłabienie", CareEpisode.WEAK], ["Wywołaj chorobę", CareEpisode.SICK]]:
+		trial_scenarios.add_child(_button(item[0], _select_care_scenario.bind(item[1])))
 	var trial_actions := HBoxContainer.new()
 	trial_box.add_child(trial_actions)
 	trial_actions.add_child(_button("Dziś", func():
@@ -1087,6 +1140,8 @@ func _build_dialogs() -> void:
 		AdventurePanel.show_plan(self)))
 	trial_actions.add_child(_button("Zamknij", trial_dialog.hide))
 	trial_dialog.visibility_changed.connect(_update_attention)
+	trial_dialog.minimum_size_changed.connect(func():
+		if trial_dialog.visible: _fit_care_trial.call_deferred())
 	settings_box.add_child(_button("Dekoracje pokoju", func():
 		_hide_settings()
 		_show_decor()))
@@ -1119,9 +1174,12 @@ func _build_dialogs() -> void:
 	reminders_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	settings_box.add_child(reminders_status)
 	settings_box.add_child(_label("Zmiany zapisują się od razu.", 12, MUTED))
-	settings_close = _button("Wróć do pokoju", _hide_settings)
-	settings_close.custom_minimum_size.y = 48
-	settings_layout.add_child(settings_close)
+	settings_box.add_child(_button("Próba opieki na kopii", _show_care_trial))
+	settings_box.add_child(_label("Pomoc", 16, INK, true))
+	settings_box.add_child(_button("Kopiuj raport diagnostyczny", _copy_diagnostics))
+	help_status = _label("", 13, MUTED)
+	help_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	settings_box.add_child(help_status)
 	reunion_dialog = AcceptDialog.new()
 	reunion_dialog.title = "Znów razem"
 	reunion_dialog.ok_button_text = "Miło wrócić"
@@ -1155,6 +1213,7 @@ func _build_dialogs() -> void:
 	command_edit.text_submitted.connect(func(_text: String):
 		text_dialog.hide()
 		_submit_command())
+	_build_grooming()
 	_build_play_dialogs()
 	_build_cuddle_dialog()
 	var update_shade := func():
@@ -1170,36 +1229,8 @@ func _build_dialogs() -> void:
 	wellbeing_dialog.visibility_changed.connect(update_shade)
 
 func _build_play_dialogs() -> void:
-	play_menu = AcceptDialog.new()
-	play_menu.title = "Pobawmy się"
-	play_menu.ok_button_text = "Zamknij"
-	play_menu.min_size = Vector2i(280, 300)
 	add_child(play_menu)
-	var choices := VBoxContainer.new()
-	choices.add_theme_constant_override("separation", 12)
-	var choices_scroll := ScrollContainer.new()
-	choices_scroll.custom_minimum_size.y = 220
-	choices_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	choices.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	play_menu.add_child(choices_scroll)
-	choices_scroll.add_child(choices)
-	play_menu_hint = _label("Wybierz jedną z 9 zabaw", 14, INK, true)
-	play_menu_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	choices.add_child(play_menu_hint)
-	var grid := GridContainer.new()
-	grid.columns = 2
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	choices.add_child(grid)
-	for entry in [["bubbles", "Bańki\nPodwórko"], ["freestyle", "Psi freestyle"], ["tag", "Berek\nPodwórko"], ["frisbee", "Frisbee\nPodwórko"], ["cups2", "Kubki z nosem"], ["ball", "Piłka"], ["tug", "Lina"], ["cups", "Kubki klasyczne"], ["agility", "Tor na czas\nPodwórko"]]:
-		var button := _button(entry[1], _choose_play.bind(entry[0]))
-		play_buttons[entry[0]] = button
-		button.set_meta("caption", entry[1])
-		button.name = "Play_" + entry[0]
-		button.custom_minimum_size = Vector2(0, 64)
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.add_theme_font_size_override("font_size", 14)
-		grid.add_child(button)
+	play_menu.setup(self)
 	play_dialog = AcceptDialog.new()
 	play_dialog.title = "Wspólna zabawa"
 	play_dialog.ok_button_text = "Zakończ"
@@ -1262,16 +1293,7 @@ func _show_play_menu() -> void:
 		if CareEpisode.kind(session.pet) == CareEpisode.SAD: room._clear_ball_from_pet()
 		session.say(reason)
 		return
-	play_menu_hint.text = "Wybierz jedną z 9 zabaw" if session.in_yard else "Do zabaw na dworze wyjdziemy razem."
-	for key in play_buttons:
-		var button: Button = play_buttons[key]
-		var need := ActivityAccess.requirement(session.pet, key)
-		button.text = button.get_meta("caption")
-		if not need.is_empty():
-			button.text = button.text.get_slice("\n", 0) + "\nĆwicz " + need
-		button.accessibility_name = button.text.replace("\n", ". ")
-	play_menu.popup()
-	_position_dialog(play_menu, Vector2i(360, 520))
+	play_menu.open()
 
 func _choose_play(kind: String) -> void:
 	var need := ActivityAccess.requirement(session.pet, kind)
@@ -1280,14 +1302,15 @@ func _choose_play(kind: String) -> void:
 		_select_tab("training")
 		_choose_trick("sit")
 		practice_return = true
-		today_button.hide()
+		today_button.visible = session.is_care_trial()
 		practice_back.show()
 		session.say("Do tańca wystarczy jedna sztuczka na 50%. Poćwiczmy Siad." if kind == "freestyle" else "Do toru potrzebne jest Zostań. Odblokujesz je ćwicząc Siad do 100%.")
 		return
 	var reason := ActivityAccess.reason(session, kind)
 	if not reason.is_empty():
 		session.last_issue = "play_blocked"
-		play_menu_hint.text = reason
+		play_menu.hint.text = reason
+		play_menu.scroll.scroll_vertical = 0
 		return
 	play_menu.hide()
 	open_activity(kind)
@@ -1364,6 +1387,7 @@ func _fit_room() -> void:
 	var yard_height := 152.0 if session.timed_course.active() else (192.0 if care_actions.visible or yard_menu.visible else (160.0 if session.visitors.active() else 112.0))
 	var panel_height := (yard_height if session.in_yard else 192.0) if selected_tab == "care" else 274.0
 	if selected_tab == "care" and reunion_link.visible: panel_height += 14
+	if selected_tab == "training" and not training_steps[0].get_parent().visible: panel_height -= 30
 	var panel_top := nav_y - panel_height - 8 - warning_space
 	if selected_tab == "journal":
 		panel_x = safe_rect.position.x + 12
@@ -1404,7 +1428,7 @@ func _fit_room() -> void:
 	room.update_placement()
 	_position_feedback()
 	_position_companion()
-	for dialog in [profile_dialog, text_dialog, reunion_dialog, play_menu, play_dialog, cuddle_dialog, wellbeing_dialog]:
+	for dialog in [profile_dialog, text_dialog, reunion_dialog, play_menu, play_dialog, cuddle_dialog, wellbeing_dialog, grooming_dialog]:
 		if dialog != null and dialog.visible: _position_dialog(dialog, dialog.size)
 	if first_meeting != null and first_meeting.visible: _position_dialog(first_meeting, Vector2i(340, 290))
 	if settings_dialog != null and settings_dialog.visible: _fit_settings()
@@ -1513,7 +1537,7 @@ func _celebrate_mastery() -> void:
 func _choose_trick(key: String) -> void:
 	if session.training.phase != "idle": return
 	selected_trick = key
-	if key == "sit": guidance_toggle.set_pressed_no_signal(false)
+	guidance_toggle.set_pressed_no_signal(training_preferences.sit if key == "sit" else training_preferences.other)
 	training_feedback_left = 0
 	_refresh()
 
@@ -1669,6 +1693,11 @@ func _reward(kind: String) -> void:
 func _show_profile() -> void:
 	if session.pet == null: return
 	name_edit.text = session.pet.pet_name
+	profile_bond.text = "Więź · " + BondLevels.summary(session.pet)
+	profile_bond.accessibility_name = "Poziomy więzi. " + BondLevels.summary(session.pet)
+	preference_warning.hide()
+	var scroll := name_edit.get_parent().get_parent() as ScrollContainer
+	scroll.scroll_vertical = 0
 	for container in [profile_bars, profile_badges]:
 		for child in container.get_children():
 			container.remove_child(child)
@@ -1682,7 +1711,7 @@ func _show_profile() -> void:
 		profile_bars.add_child(bar)
 	profile_traits.text = "Ulubiona nagroda: " + (REWARD_LABELS[session.pet.favorite_reward] if session.pet.milestones.has("favorite_reward") else "odkryjecie ją podczas ćwiczeń")
 	profile_life.text = "Samopoczucie: %s\nCharakter dnia: %s\n%s\n\nMałe dziwactwa\n%s" % [session.feeling_label(), LifeSystem.mood_label(session.pet), session.pet.life.mood_reason, "\n".join(PackedStringArray(LifeSystem.quirk_lines(session.pet)))]
-	profile_life.text += "\n\nUlubione głaski: " + (WellbeingSystem.favorite_label(session.pet) if session.pet.milestones.has("cuddle_favorite") else "odkryjecie podczas przytulania")
+	profile_traits.text += "\nUlubione głaski: " + (WellbeingSystem.favorite_label(session.pet) if session.pet.milestones.has("cuddle_favorite") else "odkryjecie podczas przytulania")
 	profile_social.text = "Wasz rytm\n" + DailyRhythm.schedule_label(session.pet) + "\n" + InitiativeSystem.profile_text(session.pet)
 	var favorite_place := SharedActivities.favorite_place(session.pet)
 	if not favorite_place.is_empty(): profile_social.text += "\nUlubione miejsce · " + SharedActivities.PLACE_NAMES[favorite_place]
@@ -1696,7 +1725,20 @@ func _show_profile() -> void:
 	_position_dialog(profile_dialog, Vector2i(350, 520))
 	profile_dialog.get_ok_button().grab_focus()
 
+func _copy_diagnostics() -> void:
+	var report := DiagnosticReport.export_report(session)
+	if report.is_empty():
+		help_status.text = "Nie udało się zapisać raportu."
+	elif not DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		help_status.text = "Raport zapisany. Schowek jest niedostępny."
+	else:
+		DisplayServer.clipboard_set(report)
+		help_status.text = "Raport skopiowany. Możesz wkleić go do wiadomości."
+	settings_scroll.ensure_control_visible.call_deferred(help_status)
+
 func _show_settings() -> void:
+	haptics_toggle.visible = haptics.supported
+	help_status.text = "Raport nie zawiera imienia ani zdjęć. Wysyłasz go samodzielnie."
 	reminders_status.text = reminders.status_text()
 	settings_dialog.show()
 	settings_dialog.move_to_front()
@@ -1808,18 +1850,26 @@ func _refresh() -> void:
 	bond_label.text = BondLevels.summary(pet)
 	bond_bar.value = BondLevels.progress(pet)
 	bond_detail.text = "Kopia zapisu · próba opieki" if not session.trial_live_path.is_empty() else BondLevels.detail(pet, session._local_now())
+	var priority := session.care_before_company()
+	if priority.is_empty():
+		for need_id in NEED_LABELS:
+			if float(pet.needs[need_id]) < 30 and (priority.is_empty() or pet.needs[need_id] < pet.needs[priority]):
+				priority = need_id
 	for key in care_buttons:
 		var button: IconActionButton = care_buttons[key]
 		var need: String = ACTION_NEEDS[key]
 		button.need_value = float(pet.needs[need])
-		button.caption = LOW_LABELS[key] if button.need_value < 30 else ACTION_LABELS[key]
+		button.show_number = numbers_toggle.button_pressed
+		button.caption = LOW_LABELS[key] if need == priority else ACTION_LABELS[key]
 		# An unavailable action stays tappable so the session can explain why.
 		button.disabled = not session.writable
 		button.cooldown_left = float(session.cooldowns.get(key, 0))
 		button.cooldown_ratio = clampf(button.cooldown_left / float(GameSession.CARE_COOLDOWNS.get(key, 1)), 0, 1)
 		button.accessibility_name = "%s. %s %d procent.%s" % [ACTION_LABELS[key], NEED_LABELS[need], roundi(button.need_value), " Kolejny przyrost za %d sekund." % ceili(button.cooldown_left) if button.cooldown_left > 0 else ""]
 		button.queue_redraw()
-	care_buttons.rest.caption = "Obudź" if session.is_sleeping() else ("Senność" if float(pet.needs.energy) < 30 else "Drzemka")
+	if session.is_sleeping():
+		care_buttons.rest.caption = "Obudź"
+		care_buttons.rest.accessibility_name = "Obudź. Energia %d procent." % roundi(pet.needs.energy)
 	care_buttons.rest.icon_name = "sun" if session.is_sleeping() else "moon"
 	var offer := session.invitation
 	var offered_ball: bool = offer.get("kind") == "ball" and offer.get("carrying", false)
@@ -1829,7 +1879,10 @@ func _refresh() -> void:
 	room.care_blanket = CareEpisode.kind(pet) == CareEpisode.WEAK and pet.care_episode.stage == 2 and not session.busy()
 	var command := session.outdoor_commands.available_key(session)
 	yard_command_button.visible = not command.is_empty()
-	yard_bath_button.visible = command.is_empty()
+	var can_bathe := session.bath_readiness().is_empty()
+	yard_bath_button.visible = command.is_empty() and can_bathe
+	grooming_button.visible = not session.in_yard and not can_bathe and command.is_empty()
+	if grooming_dialog.visible: _refresh_grooming()
 	yard_command_button.text = "Pochwal" if session.outdoor_commands.phase == "praise" else TrainingSystem.LABELS.get(command, "Komenda")
 	yard_command_button.disabled = session.outdoor_commands.phase == "perform" or (command == "come" and session.busy() and not session.outdoor_commands.running())
 	# "Dom" is the navigation tab; the yard exit says where it leads.
@@ -1951,7 +2004,11 @@ func _refresh() -> void:
 		trick_buttons[key].add_theme_color_override("font_disabled_color", INK if key == selected_trick else Color("9b9e8c"))
 	sit_help_button.visible = selected_trick == "sit"
 	sit_help_button.disabled = session.training.phase != "idle"
-	marker_gentle.visible = selected_trick == "sit"
+	var preparing_sit := selected_trick == "sit" and sit_tutorial_seen and not guided_button.disabled and session.training.phase == "idle"
+	marker_gentle.visible = preparing_sit
+	# Only the marker exercise needs a click. During the attempt the live cue takes its place.
+	training_steps[0].get_parent().visible = preparing_sit
+	guidance_toggle.visible = selected_trick != "sit" or sit_tutorial_seen
 	guidance_toggle.text = ("Pełny gest" if guidance_toggle.button_pressed else "Według nauki") if selected_trick == "sit" else ("Z podpowiedzią" if guidance_toggle.button_pressed else "Bez podpowiedzi")
 	if selected_trick == "sit":
 		guided_button.text = "Ćwicz Siad" if sit_tutorial_seen else "Zacznij od pokazu"
@@ -2094,6 +2151,8 @@ func _activity_status(voice_line: Dictionary = {}) -> String:
 			return InitiativeSystem.invitation_text(session.pet, session.invitation.kind)
 		return current.text
 	if companion_data.get("kind") == "care": return "" if companion_card.visible and companion_card.modulate.a > 0 else companion_data.text
+	if companion_data.get("kind") == "need" and not session.care_before_company().is_empty():
+		return "" if companion_card.visible and companion_card.modulate.a > 0 else companion_data.text
 	if session.activity == "sniff_walk": return "Podąża za zapachem…"
 	if session.activity == "sniff": return "Węszy… jeszcze %d s" % ceili(session.activity_left)
 	if session.play.running(): return "Wspólna zabawa · " + SkillPlaySystem.label(session.play.kind)
@@ -2140,6 +2199,7 @@ func _show_feedback(text: String) -> void:
 		if text.begins_with(entry[0]):
 			short = entry[1]
 			break
+	wake_feedback = session.wake_report_left > 0 and text == CompanionVoice.wake_report(session).text
 	message_label.text = short
 	bubble_left = 3.5 if short.length() < 35 else 6.0
 	bubble.size = Vector2(minf(330, room.size.x - 32) if short.length() > 35 else minf(250, maxf(150, short.length() * 7 + 55)), 0)
@@ -2245,7 +2305,8 @@ func _position_feedback() -> void:
 	# Wake reports can arrive both as a response and as a card with an action.
 	# Suppress only the duplicate while that card actually fits on screen.
 	var card_shown := companion_card.visible and companion_card.modulate.a > 0
-	var card_feedback: bool = (companion_card.visible and companion_data.get("kind") == "care") or (
+	var urgent: bool = companion_data.get("kind") == "need" and not session.care_before_company().is_empty()
+	var card_feedback: bool = (companion_card.visible and (companion_data.get("kind") == "care" or (urgent and wake_feedback))) or (
 		card_shown and (companion_data.get("kind") == "invitation" or message_label.text == companion_label.text))
 	bubble.visible = (not yard_instruction and not _dialog_open() and not session.portal_active and bubble_left > 0
 		and on_screen and not session.fetch.catching and not session.hide_game.active() and not card_feedback)
@@ -2273,6 +2334,7 @@ func _position_feedback() -> void:
 			companion_card.modulate.a = 0
 			obstacles.resize(fixed_obstacles)
 			_place_pet_overlay(bubble, preferred, obstacles)
+			if urgent and not session.in_yard: care_status.text = companion_data.text
 	bubble.modulate.a *= minf(1, bubble_left * 3)
 	gain_label.reset_size()
 	if bubble.visible and bubble.modulate.a > 0: obstacles.append(bubble.get_rect().grow(8))
@@ -2280,9 +2342,20 @@ func _position_feedback() -> void:
 		_place_pet_overlay(gain_label, Vector2(head.x - gain_label.size.x / 2, pet_bounds.end.y + 24 - (1.8 - gain_left) * 10), obstacles)
 	gain_label.modulate.a *= minf(1, gain_left * 2)
 
+func _save_ui_choice(section: String, key: String, value: bool) -> bool:
+	var config := ConfigFile.new()
+	if config.load(ui_settings_path) not in [OK, ERR_FILE_NOT_FOUND]: return false
+	config.set_value(section, key, value)
+	return config.save(ui_settings_path) == OK
+
 func _load_ui_preferences() -> void:
 	var config := ConfigFile.new()
 	if config.load(ui_settings_path) == OK:
+		numbers_toggle.set_pressed_no_signal(config.get_value("display", "need_numbers", false) == true)
+		marker_gentle.set_pressed_no_signal(config.get_value("training", "gentle", false) == true)
+		for key in training_preferences:
+			training_preferences[key] = config.get_value("training", key, training_preferences[key]) == true
+		guidance_toggle.set_pressed_no_signal(training_preferences.other)
 		room.pan_hint_dismissed = config.get_value("tutorial", "room_dragged", false) == true
 		sit_tutorial_seen = config.get_value("tutorial", "sit_marker_demo", false) == true
 		if config.has_section("yard_seen"):
@@ -2392,6 +2465,45 @@ func _room_care_action(action: String) -> void:
 		session.throw_ball(YardFetch.target(room.ball_world, Vector2(100 if room.ball_world.x < 720 else -100, 0)), room.ball_world)
 	else: session.act(action)
 
+func _build_grooming() -> void:
+	grooming_dialog = AcceptDialog.new()
+	grooming_dialog.title = "Pielęgnacja"
+	grooming_dialog.ok_button_text = "Wróć"
+	add_child(grooming_dialog)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 10)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	grooming_dialog.add_child(scroll)
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(box)
+	grooming_clean = _button("Wyczesz", func():
+		grooming_dialog.hide()
+		_care_action("clean"))
+	box.add_child(grooming_clean)
+	grooming_bath = _button("Kąpiel", func():
+		grooming_dialog.hide()
+		_show_bath(), true)
+	box.add_child(grooming_bath)
+	grooming_hint = _label("", 14)
+	grooming_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	box.add_child(grooming_hint)
+	grooming_dialog.visibility_changed.connect(_update_attention)
+	_prepare_card_dialog(grooming_dialog)
+
+func _refresh_grooming() -> void:
+	var reason := session.bath_readiness()
+	grooming_clean.disabled = session.is_sleeping() or session.busy(false) or session.suspended or not session.writable or float(session.pet.needs.hygiene) >= GameSession.SATISFIED_NEED
+	grooming_bath.disabled = not reason.is_empty()
+	if session.is_sleeping(): reason = "Piesek śpi. Zaczekaj na pobudkę."
+	elif float(session.pet.needs.hygiene) >= GameSession.SATISFIED_NEED: reason = "Sierść jest już czysta. Może trochę głaskania?"
+	grooming_hint.text = ("Pora na pianę i ciepłą wodę!" if reason.is_empty() else reason) + "\nKąpiel wymaga czystości poniżej 80%, energii od 35% i sytości od 30%."
+
+func _show_grooming() -> void:
+	_refresh_grooming()
+	_position_dialog(grooming_dialog, Vector2i(340, 388))
+	grooming_dialog.popup()
+
 func _show_bath() -> void:
 	OutdoorPanels._show_bath(self)
 
@@ -2446,17 +2558,20 @@ func _refresh_photos() -> void:
 		photos_list.move_child(box, index)
 		box.add_child(_label(photo.caption, 15, INK, true))
 		var date := Time.get_datetime_dict_from_unix_time(int(photo.at) + int(Time.get_time_zone_from_system().bias) * 60)
-		box.add_child(_label("%02d.%02d · %02d:%02d" % [date.day, date.month, date.hour, date.minute], 11, MUTED))
-		box.add_child(_button("Usuń z Albumu", func(): _confirm_remove_photo(photo.id)))
+		var taken := "%02d.%02d · %02d:%02d" % [date.day, date.month, date.hour, date.minute]
+		box.add_child(_label(taken, 12, MUTED))
 		var preview := TextureRect.new()
 		preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		preview.custom_minimum_size = Vector2(0, 160)
 		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		box.add_child(preview)
-		var open_photo := _button("Otwórz zdjęcie", func(): _show_photo(preview.texture, photo.caption))
+		preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var open_photo := _button("", func(): _show_photo(preview.texture, photo))
 		open_photo.disabled = true
+		open_photo.custom_minimum_size.y = 160
+		open_photo.accessibility_name = "Otwórz zdjęcie. " + photo.caption + ". " + taken
 		box.add_child(open_photo)
+		open_photo.add_child(preview)
+		preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 5)
 		box.set_meta("preview", preview)
 		box.set_meta("open_photo", open_photo)
 
@@ -2473,26 +2588,50 @@ func _load_visible_photos() -> void:
 		var path := KeepsakeSystem.photo_path(session.storage.path, photo.id)
 		var picture := Image.new()
 		if not FileAccess.file_exists(path) or picture.load(path) != OK:
-			open_photo.text = "Zdjęcie niedostępne"
+			open_photo.text = "Brak zdjęcia · szczegóły"
+			open_photo.accessibility_name = open_photo.text + ". " + photo.caption
 		else:
 			preview.texture = ImageTexture.create_from_image(picture)
-			open_photo.disabled = false
+		open_photo.disabled = false
 		return
 
-func _show_photo(texture: Texture2D, caption: String) -> void:
+func _show_photo(texture: Texture2D, photo: Dictionary) -> void:
 	var dialog := AcceptDialog.new()
-	dialog.title = caption
-	var preview := TextureRect.new()
-	preview.texture = texture
-	preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	preview.custom_minimum_size = Vector2(250, 300)
-	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	dialog.add_child(preview)
+	dialog.title = photo.caption
+	dialog.ok_button_text = "Wróć"
+	var content := VBoxContainer.new()
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	content.add_theme_constant_override("separation", 12)
+	dialog.add_child(content)
+	if texture != null:
+		var preview := TextureRect.new()
+		preview.texture = texture
+		preview.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		preview.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		content.add_child(preview)
+	else:
+		var missing := _label("Plik zdjęcia jest niedostępny. Możesz zachować wpis lub usunąć go z Albumu.", 15)
+		missing.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		missing.size.x = 240
+		content.add_child(missing)
+	var remove := _button("Usuń z Albumu", func():
+		dialog.hide()
+		_confirm_remove_photo(photo.id, _show_photo.bind(texture, photo)))
+	remove.disabled = not session.writable or session.suspended
+	remove.add_theme_color_override("font_color", Color("944934"))
+	content.add_child(remove)
 	add_child(dialog)
 	dialog.visibility_changed.connect(func():
+		_update_attention()
 		if not dialog.visible: dialog.queue_free())
-	_position_dialog(dialog, Vector2i(340, 420))
+	_prepare_card_dialog(dialog)
+	var height := 316
+	if texture != null:
+		var width := minf(430, safe_rect.size.x - 24) - 36
+		height = clampi(ceili(width * texture.get_height() / texture.get_width()) + 246, 432, 640)
+	_position_dialog(dialog, Vector2i(430, height))
 	dialog.popup()
 
 func _show_decor() -> void:
@@ -2538,19 +2677,27 @@ func _show_decor() -> void:
 func _show_yard_games() -> void:
 	OutdoorPanels._show_yard_games(self)
 
-func _confirm_remove_photo(id: String) -> void:
+func _confirm_remove_photo(id: String, reopen: Callable = Callable()) -> void:
 	var dialog := ConfirmationDialog.new()
-	dialog.title = "Usunąć zdjęcie z Albumu?"
-	dialog.dialog_autowrap = true
-	dialog.dialog_text = "Zwolnisz jedno miejsce w Albumie. Pozostałe zdjęcia i postępy pieska zostaną zachowane. Plik pozostanie w danych aplikacji dla starszych kopii zapisu."
-	dialog.get_ok_button().text = "Usuń z Albumu"
+	dialog.title = "Usunąć wpis z Albumu?"
+	var notice := _label("Zwolnisz jedno miejsce. Pozostałe zdjęcia i postępy pieska zostaną zachowane. Usunięcie wpisu nie kasuje pliku potrzebnego starszym kopiom zapisu.", 15)
+	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	notice.size.x = 240
+	dialog.add_child(notice)
+	dialog.get_ok_button().text = "Usuń wpis"
 	dialog.get_cancel_button().text = "Zachowaj"
-	dialog.confirmed.connect(func(): KeepsakeSystem.remove_photo(session, id))
+	dialog.get_cancel_button().custom_minimum_size.y = 48
+	dialog.confirmed.connect(func():
+		if not KeepsakeSystem.remove_photo(session, id): session.say("Nie udało się usunąć zdjęcia. Wpis pozostał w Albumie."))
+	if reopen.is_valid(): dialog.canceled.connect(func(): reopen.call_deferred())
 	add_child(dialog)
 	dialog.visibility_changed.connect(func():
+		_update_attention()
 		if not dialog.visible: dialog.queue_free())
-	_position_dialog(dialog, Vector2i(300, 260))
+	_prepare_card_dialog(dialog)
+	_position_dialog(dialog, Vector2i(340, 310))
 	dialog.popup()
+	dialog.get_cancel_button().grab_focus()
 
 func _show_garden() -> void:
 	OutdoorPanels._show_garden(self)
