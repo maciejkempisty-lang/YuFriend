@@ -1,95 +1,156 @@
 class_name BathView
 extends Control
 signal finished
+
+const Art = preload("res://scripts/ui/bath_artwork.gd")
+const TASKS := ["Pocieraj gąbką sierść w kółkach.", "Spłucz pianę w każdym kółku.", "Osusz kropelki ręcznikiem."]
+const RELEASE := ["Puść palec, żeby spłukać pianę.", "Puść palec, żeby wziąć ręcznik.", "Puść palec, żeby skończyć."]
+const INK := Color("24483d")
+const MUTED := Color("536954")
+const GREEN := Color("356346")
+const SCENE_RATIO := 0.68
 var bath: BathSystem
-var puppy := PetAnimator.new()
-var foam := Control.new()
+var art := Art.new()
+var puppy: PetAnimator = art.puppy
+var frame := Control.new()
 var initial_dirt := 0.0
-var tool_point := Vector2.ZERO
+var bold: Font
+var hint := Label.new()
+var _heading := Label.new()
+var _step := Label.new()
+var _result := ""
+var _compact := false
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(250, 330)
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	custom_minimum_size = Vector2(220, 180)
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(puppy)
-	puppy.set_skin(load("res://data/skins/puppy_pixel.tres"))
-	puppy.scale = Vector2.ONE * 0.7
-	puppy.request_clip("idle")
-	add_child(foam)
-	foam.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	foam.draw.connect(_draw_foam)
+	frame.clip_contents = true
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(frame)
+	art.bath = bath
+	frame.add_child(art)
+	if not bold: bold = get_theme_default_font()
+	for label in [_heading, _step, hint]:
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		label.add_theme_font_override("font", bold)
+		label.add_theme_color_override("font_color", INK)
+		add_child(label)
+	_heading.add_theme_font_size_override("font_size", 21)
+	_heading.text = "Łazienka"
+	_step.add_theme_font_size_override("font_size", 13)
+	_step.add_theme_color_override("font_color", MUTED)
+	_step.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	hint.add_theme_font_size_override("font_size", 14)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.custom_minimum_size.x = 216
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hint.max_lines_visible = 2
+	hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	resized.connect(_layout)
 	_layout()
 
 func _layout() -> void:
-	puppy.position = Vector2(size.x / 2, 215)
-	foam.size = size
-	queue_redraw()
-	foam.queue_redraw()
+	if not art.is_node_ready() or size.x < 220 or size.y < 180: return
+	if bath.pointer != -2: bath.release(bath.pointer, true)
+	_compact = size.y < 300
+	_heading.visible = not _compact
+	_step.visible = not _compact
+	_heading.position = Vector2(4, 0)
+	_step.position = Vector2(0, 7)
+	_step.size.x = size.x - 4
+	var top := 0.0 if _compact else 40.0
+	var bottom := 36.0 if _compact else 103.0
+	var height := minf(size.y - top - bottom, maxf(202, size.x * SCENE_RATIO))
+	var width := minf(size.x, height * 2)
+	frame.position = Vector2(roundf((size.x - width) / 2), top)
+	frame.size = Vector2(width, height)
+	art.fit(frame.size)
+	hint.size = Vector2(size.x, 36 if _compact else 42)
+	hint.position = Vector2(0, frame.get_rect().end.y + (0 if _compact else 60))
+	_update_feedback()
 
 func zone_center(index: int) -> Vector2:
-	return Vector2(size.x / 2 - 55 + index * 50, 170)
+	return frame.position + art.transform * art.target(index)
 
 func zone_at(point: Vector2) -> int:
+	if not frame.get_rect().has_point(point): return -1
+	var closest := -1
+	var distance := maxf(24, 18 * art.scale.x)
 	for i in 3:
-		if point.distance_to(zone_center(i)) <= 34: return i
-	return -1
+		var d := point.distance_to(zone_center(i))
+		if d < distance:
+			closest = i
+			distance = d
+	return closest
 
 func _gui_input(event: InputEvent) -> void:
-	if bath == null: return
+	if not bath.active or bath.stage == 3: return
 	if event is InputEventScreenTouch:
-		if event.pressed: bath.press(event.position, event.index)
+		if event.pressed: _press(event.position, event.index)
 		else: _release(event.index, event.canceled)
 	elif event is InputEventScreenDrag: _move(event.position, event.index)
 	elif event is InputEventMouseButton and event.device != -1 and event.button_index == MOUSE_BUTTON_LEFT:
-		if event.pressed: bath.press(event.position, -1)
+		if event.pressed: _press(event.position, -1)
 		else: _release(-1, false)
-	elif event is InputEventMouseMotion and event.device != -1: _move(event.position, -1)
+	elif event is InputEventMouseMotion and event.device != -1 and bath.pointer == -1:
+		_move(event.position, -1)
+	else: return
 	accept_event()
-	queue_redraw()
-	foam.queue_redraw()
+
+func _press(point: Vector2, id: int) -> void:
+	if bath.pointer != -2 or not frame.get_rect().has_point(point): return
+	bath.press(point, id)
+	art.tool = art.transform.affine_inverse() * (point - frame.position)
+	_update_feedback()
 
 func _move(point: Vector2, id: int) -> void:
+	if bath.pointer != id: return
 	bath.move(point, id, zone_at(point))
-	tool_point = point
+	art.tool = art.transform.affine_inverse() * (point - frame.position)
+	_update_feedback()
 
 func _release(id: int, canceled: bool) -> void:
+	if bath.pointer != id: return
 	if bath.release(id, canceled) and bath.stage == 3: finished.emit()
+	_update_feedback()
 
-func celebrate() -> void:
-	puppy.request_clip("shake")
-	queue_redraw()
-	foam.queue_redraw()
+func celebrate(hygiene: int) -> void:
+	_result = "Czystość po kąpieli · %d%%" % hygiene
+	art.celebrate()
+	_update_feedback()
 
-func _process(_delta: float) -> void:
+func _update_feedback() -> void:
+	if bath.stage == 3:
+		_step.text = "Gotowe!" if bath.settled else "Błąd zapisu"
+		hint.text = _result if bath.settled else "Nie zapisano kąpieli. Spróbuj ponownie."
+	else:
+		_step.text = "Krok %d z 3" % (bath.stage + 1)
+		hint.text = TASKS[bath.stage]
+		if bath.covered():
+			hint.text = RELEASE[bath.stage] if bath.pointer != -2 else "Dotknij sierści i puść palec."
+	accessibility_name = "Łazienka. " + _step.text + ". " + hint.text
 	if puppy.sprite.material is ShaderMaterial:
-		puppy.sprite.material.set_shader_parameter("dirt", initial_dirt if bath.stage == 0 else 0.0)
+		var clean := 0.0
+		for i in 3: clean += bath.fraction(i) / 3.0
+		puppy.sprite.material.set_shader_parameter("dirt", initial_dirt * (1.0 - clean) if bath.stage == 0 else 0.0)
+	art.sync()
+	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("d8e8e1"))
-	for x in range(0, int(size.x), 32): draw_line(Vector2(x, 40), Vector2(x, 235), Color("b1cdc6"), 2)
-	for y in range(40, 235, 32): draw_line(Vector2(0, y), Vector2(size.x, y), Color("b1cdc6"), 2)
-	draw_rect(Rect2(15, 207, size.x - 30, 45), Color("f6f2dc"))
-	draw_rect(Rect2(24, 252, 12, 12), Color("8b9c8a"))
-	draw_rect(Rect2(size.x - 36, 252, 12, 12), Color("8b9c8a"))
-	var title: String = BathSystem.LABELS[bath.stage] if bath.stage < 3 else "Czysty piesek!"
-	draw_string(ThemeDB.fallback_font, Vector2(0, 25), title, HORIZONTAL_ALIGNMENT_CENTER, size.x, 20, Color("294b40"))
-	var hint: String = ["Pocieraj trzy miejsca gąbką.", "Przesuwaj prysznic po sierści.", "Pocieraj ręcznikiem trzy miejsca.", "Piesek otrzepuje kropelki."][bath.stage]
-	draw_string(ThemeDB.fallback_font, Vector2(0, 290), hint, HORIZONTAL_ALIGNMENT_CENTER, size.x, 14, Color("294b40"))
-	draw_string(ThemeDB.fallback_font, Vector2(0, 315), "Puść palec, aby przejść dalej." if bath.stage < 3 else "Możesz wrócić do domu.", HORIZONTAL_ALIGNMENT_CENTER, size.x, 13, Color("294b40"))
-
-func _draw_foam() -> void:
-	if bath.stage >= 3: return
+	if _compact: return
+	var y := frame.get_rect().end.y + 10
+	var width := size.x / 3.0
 	for i in 3:
-		var center := zone_center(i)
-		var amount: float = bath.coverage[i] / 60.0
-		foam.draw_arc(center, 28, 0, TAU, 24, Color("719b85"), 2)
-		foam.draw_arc(center, 28, -PI / 2, -PI / 2 + TAU * amount, 24, Color("f0b75d"), 5)
-		var bubbles := amount if bath.stage == 0 else (1 - amount if bath.stage == 1 else 0.0)
-		for j in int(bubbles * 5):
-			foam.draw_circle(center + Vector2((j % 3) * 10 - 10, (j / 3) * 12 - 5), 9, Color(0.96, 0.99, 1, 0.85))
-	if bath.pointer != -2:
-		if bath.stage == 1:
-			for i in 4: foam.draw_line(tool_point + Vector2(i * 4, -20), tool_point + Vector2(i * 4, 12), Color("78b9dc"), 3)
+		var center := Vector2((i + 0.5) * width, y + 13)
+		var is_done := i < bath.stage and (bath.stage < 3 or bath.settled)
+		var current := i == bath.stage
+		var tint := GREEN if is_done or current else MUTED
+		if is_done:
+			draw_texture_rect(GameIcons.texture("check", GREEN), Rect2(center - Vector2(10,10), Vector2(20,20)), false)
 		else:
-			foam.draw_rect(Rect2(tool_point - Vector2(18, 10), Vector2(36, 20)), Color("e8bd70") if bath.stage == 0 else Color("d297ac"))
+			var texture: Texture2D = Art.SHEETS[Art.TOOLS[i]]
+			var extent := texture.get_size() * minf(30.0 / texture.get_width(), 23.0 / texture.get_height())
+			draw_texture_rect(texture, Rect2(center - extent / 2, extent), false, Color(1,1,1,1 if current else 0.65))
+		draw_string(bold if current else get_theme_default_font(), Vector2(width * i, y + 41),
+			BathSystem.LABELS[i], HORIZONTAL_ALIGNMENT_CENTER, width, 14, tint)
+		draw_rect(Rect2(width * i + 4, y + 47, width - 8, 3), GREEN if current or is_done else Color("e4e6d5"))

@@ -142,10 +142,6 @@ func run() -> void:
 	menu.offer("bush_0")
 	app._notification(MainLoop.NOTIFICATION_APPLICATION_PAUSED)
 	check(not menu.visible and app.session.suspended, "background closes the menu before suspending")
-	app.music.stop()
-	app.effects.stop_all()
-	app.queue_free()
-	await process_frame
-	await process_frame
+	await preload("res://tests/helper_scene.gd").close(app)
 	print("YARD MENU UI: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)

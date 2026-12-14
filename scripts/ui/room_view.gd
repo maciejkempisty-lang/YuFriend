@@ -16,7 +16,9 @@ signal yard_place_used(id: String)
 
 const WALK_SPEED := 60.0 * RoomLayout.PUPPY_SCALE
 const DRAG_THRESHOLD := 9.0
-const YARD_COLUMNS := 6
+# The map groups everyday care, activities, and the three hiding spots.
+const YARD_ORDER := ["gate", "shade", "garden", "outing", "puddle", "sprinkler", "dig", "fetch", "course", "bush_0", "bush_1", "bush_2"]
+const SHORT_PLACES := {"outing":"Toaleta", "gate":"Dom", "garden":"Ogród", "dig":"Kop"}
 # Small props first, so a sign or flag wins over a bush or lawn behind it.
 const YARD_HIT_ORDER := ["outing", "sprinkler", "course", "fetch", "gate", "dig", "garden", "puddle", "shade", "bush_0", "bush_1", "bush_2"]
 # The initial bowl-to-ball span, including both silhouettes, fits in 480 world units.
@@ -55,7 +57,6 @@ var yard_nodes: Dictionary = {}
 var yard_sparkles: Dictionary = {}
 # Places the player has already tried; untried ones get a quiet twinkle.
 var yard_seen: Dictionary = {}
-var yard_controls_bottom := 0.0
 var hide_phase := ""
 var hide_spot := -1
 var hide_tail := RoomArtwork.new()
@@ -264,16 +265,22 @@ func _ready() -> void:
 	for id in RoomLayout.YARD_STATIONS:
 		var marker := Button.new()
 		var entry: Dictionary = RoomLayout.YARD_STATIONS[id]
-		marker.text = entry.label
-		marker.icon = GameIcons.texture(entry.icon)
+		marker.accessibility_name = entry.label
+		var icon_key: String = "bush" if id.begins_with("bush_") else (id if id in ["course", "dig", "shade"] else entry.icon)
+		marker.icon = GameIcons.texture(icon_key)
+		marker.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		marker.expand_icon = true
-		marker.add_theme_constant_override("icon_max_width", 16)
-		marker.add_theme_font_size_override("font_size", 12)
-		var badge := StyleBoxFlat.new()
-		badge.bg_color = Color("fff9eded")
-		badge.set_corner_radius_all(10)
-		marker.add_theme_stylebox_override("normal", badge)
-		marker.custom_minimum_size = Vector2(82, 44)
+		marker.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
+		marker.add_theme_constant_override("icon_max_width", 17)
+		marker.add_theme_constant_override("h_separation", 1)
+		marker.add_theme_constant_override("v_separation", 1)
+		for state in ["normal", "hover", "pressed"]:
+			var badge := StyleBoxFlat.new()
+			badge.bg_color = {"normal": Color("fff9ed"), "hover": Color("e1e7d2"), "pressed": Color("356346")}[state]
+			badge.set_corner_radius_all(10)
+			badge.set_content_margin_all(1)
+			marker.add_theme_stylebox_override(state, badge)
+		marker.custom_minimum_size = Vector2(44, 44)
 		marker.pressed.connect(func():
 			mark_yard_place(id)
 			care_requested.emit("yard_" + id))
@@ -306,8 +313,9 @@ func _ready() -> void:
 		prop_markers[id] = marker
 	room_hint.text = "Przesuń pokój ↔"
 	room_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	room_hint.add_theme_font_size_override("font_size", 11)
-	room_hint.add_theme_color_override("font_color", Color("78826c"))
+	room_hint.add_theme_font_size_override("font_size", 12)
+	room_hint.add_theme_color_override("font_color", Color("365643"))
+	room_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(room_hint)
 	return_button.text = "Do pieska"
 	return_button.add_theme_font_size_override("font_size", 12)
@@ -575,21 +583,30 @@ func update_placement() -> void:
 		_base_pixel_scale = maxi(1, floori(size.x * output_scale.x / (HOME_FRAME_WIDTH / RoomLayout.PIXEL_SIZE)))
 	if overview:
 		var available_width := size.x * output_scale.x
-		_render_pixel_size *= maxf(1, ceil((RoomLayout.SIZE.x / RoomLayout.PIXEL_SIZE) / available_width))
-		_base_pixel_scale = maxi(1, floori(available_width / (RoomLayout.SIZE.x / _render_pixel_size)))
-		var top := maxf(hud_bottom + 54, yard_controls_bottom + ceilf(RoomLayout.YARD_STATIONS.size() / float(YARD_COLUMNS)) * 48) if in_yard else hud_bottom + 54
+		# Both panoramas use the full screen width, with integer magnification
+		# even when 480 logical art pixels cannot fit on a narrow phone.
+		_base_pixel_scale = maxi(1, floori(available_width * RoomLayout.PIXEL_SIZE / RoomLayout.SIZE.x))
+		var map_width := maxf(1, floorf(available_width / _base_pixel_scale))
+		_render_pixel_size = RoomLayout.SIZE.x / map_width
+		var top := _layout_yard_map(stage_height) if in_yard else hud_bottom + 54
 		_available_rect = Rect2(0, top, size.x, maxf(1, stage_height - top - 12))
 	world.scale = Vector2.ONE / _render_pixel_size
 	_apply_pixel_scale(_wanted_zoom())
 	animator.scale = Vector2.ONE * presentation_scale
 	shadow.scale = Vector2.ONE * presentation_scale
-	room_hint.position = Vector2(20, hud_bottom + 54)
-	room_hint.text = (YardWeather.LABELS[yard_weather.kind] + " · wybierz miejsce" if in_yard else "Dotknij miejsca, aby przybliżyć") if overview else (YardWeather.LABELS[yard_weather.kind] + " · przesuń ↔" if in_yard else "Przesuń pokój ↔")
+	var weather: String = YardWeather.LABELS[yard_weather.kind]
+	room_hint.text = "Dotknij miejsca, aby przybliżyć" if overview else "Przesuń pokój ↔"
+	room_hint.position = Vector2(overlay_left + 4, hud_bottom)
+	if in_yard:
+		room_hint.text = weather + ("\nWybierz miejsce" if overview else " · przesuń ↔")
+		room_hint.position.x = overlay_left + 122
+	var right := overlay_right if overlay_right > 0 else size.x - 12
+	room_hint.size = Vector2(maxf(1, right - room_hint.position.x), 44)
 	overview_button.text = "Do pieska" if overview else ("Całe podwórko" if in_yard else "Cały pokój")
 	if overview_button.get_parent() == self:
 		overview_button.position = Vector2(overlay_left, hud_bottom)
 		overview_button.size = Vector2(112, 44)
-	room_hint.visible = in_yard and not pan_hint_dismissed
+	_update_room_hint()
 	return_button.position = Vector2((overlay_right if overlay_right > 0 else size.x - 12) - 100, hud_bottom)
 	return_button.size = Vector2(100, 44)
 	if not _camera_initialized:
@@ -601,6 +618,30 @@ func update_placement() -> void:
 		_follow_position.y = _world_bottom() - _visible_world_size().y * 0.5
 	_set_camera_center(_follow_position)
 	_sync_layers()
+
+func _update_room_hint() -> void:
+	var can_pan := not pan_hint_dismissed and not camera_manual and not interaction_focus and focus_left <= 0
+	room_hint.visible = overview or can_pan
+
+func _layout_yard_map(stage_height: float) -> float:
+	var top := hud_bottom + 54
+	var left := maxf(12, overlay_left)
+	var span := (overlay_right if overlay_right > 0 else size.x - 12) - left
+	var width := minf(552, span)
+	left += (span - width) / 2.0
+	var columns := 4 if stage_height - top >= 216 and width < 500 else 6
+	var gap := 4.0
+	var cell_width := (width - gap * (columns - 1)) / columns
+	var cell_height := 48.0 if columns == 4 else 44.0
+	for i in YARD_ORDER.size():
+		var id: String = YARD_ORDER[i]
+		var marker: Button = yard_markers[id]
+		marker.add_theme_font_size_override("font_size", 11 if cell_width < 60 else 12)
+		var label: String = RoomLayout.YARD_STATIONS[id].label
+		marker.text = SHORT_PLACES.get(id, label) if cell_width < 68 else label
+		marker.position = Vector2(left + (i % columns) * (cell_width + gap), top + floorf(float(i) / columns) * (cell_height + gap)).round()
+		marker.size = Vector2(floorf(cell_width), cell_height)
+	return top + ceilf(YARD_ORDER.size() / float(columns)) * (cell_height + gap)
 
 func _wanted_zoom() -> int:
 	if overview: return 1
@@ -626,7 +667,11 @@ func _apply_pixel_scale(level: int) -> void:
 	var available := (end - origin).max(Vector2.ONE)
 	var logical_size := (available / pixel_scale).floor().max(Vector2.ONE)
 	logical_size.x = minf(logical_size.x, RoomLayout.SIZE.x / _render_pixel_size)
-	if overview and not in_yard: logical_size.y = minf(logical_size.y, RoomLayout.SIZE.y / _render_pixel_size)
+	if overview:
+		# Continue the floor or lawn to the care panel. Stay inside the
+		# existing painted ground below the center of the panorama.
+		var max_height := 2.0 * (backdrop.area.y - RoomLayout.SIZE.y * 0.5)
+		logical_size.y = minf(logical_size.y, max_height / _render_pixel_size)
 	_view_size = Vector2i(logical_size)
 	viewport.size = _view_size + Vector2i(2, 2)
 	display.region_rect = Rect2(Vector2.ONE, Vector2(_view_size))
@@ -713,6 +758,7 @@ func look_at_world(point: Vector2) -> void:
 	camera_manual = true
 	_set_camera_center(Vector2(point.x, _world_bottom() - _visible_world_size().y * 0.5))
 	return_button.visible = not (in_yard and hide_phase in ["hiding", "guess"])
+	_update_room_hint()
 
 func _update_camera(delta: float) -> void:
 	if not _camera_initialized or _pointer_id != -1: return
@@ -725,7 +771,7 @@ func _update_camera(delta: float) -> void:
 	else:
 		_set_camera_center(_follow_position)
 	return_button.visible = camera_manual and not overview and not (in_yard and hide_phase in ["hiding", "guess"])
-	room_hint.visible = overview or (not pan_hint_dismissed and not (interaction_focus or focus_left > 0))
+	_update_room_hint()
 
 func move_to(point: Vector2) -> void:
 	cancel_activity()
@@ -992,13 +1038,10 @@ func _sync_layers() -> void:
 	var lower_limit := (content_bottom - 52 if fence_visitor.visible else content_bottom) if content_bottom > 0 else size.y
 	for id in yard_markers:
 		var marker: Button = yard_markers[id]
-		marker.text = str(int(id.trim_prefix("bush_")) + 1) if id.begins_with("bush_") else ""
-		marker.custom_minimum_size = Vector2(44, 44)
-		marker.size = Vector2(44, 44)
-		var index := RoomLayout.YARD_STATIONS.keys().find(id)
-		marker.position = Vector2(12 + (index % YARD_COLUMNS) * (size.x - 68) / (YARD_COLUMNS - 1), maxf(yard_controls_bottom, render_rect.position.y - ceilf(RoomLayout.YARD_STATIONS.size() / float(YARD_COLUMNS)) * 48) + (index / YARD_COLUMNS) * 48)
+		if id == "outing":
+			marker.text = "Sprzątnij" if yard_potty.mess else "Toaleta"
 		marker.accessibility_name = "Sprzątnij kupę" if id == "outing" and yard_potty.mess else RoomLayout.YARD_STATIONS[id].label
-		marker.visible = overview and in_yard and not yard_course.playing and yard_water.kind.is_empty() and not catch_active and marker.position.x >= 2 and marker.get_rect().end.x <= size.x - 2 and marker.position.y >= maxf(hud_bottom + 8, yard_controls_bottom) and marker.get_rect().end.y < lower_limit
+		marker.visible = overview and in_yard and not yard_course.playing and yard_water.kind.is_empty() and not catch_active and marker.position.x >= 2 and marker.get_rect().end.x <= size.x - 2 and marker.position.y >= hud_bottom + 54 and marker.get_rect().end.y < lower_limit
 		var sparkle: Control = yard_sparkles[id]
 		var place := _screen_rect(RoomLayout.YARD_STATIONS[id].bounds)
 		sparkle.position = Vector2(place.get_center().x - sparkle.size.x / 2, place.position.y - sparkle.size.y - 2)

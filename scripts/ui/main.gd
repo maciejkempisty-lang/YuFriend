@@ -1372,7 +1372,6 @@ func _fit_room() -> void:
 		panel_height = nav_y - panel_top - 8 - warning_space
 	yard_toolbar.visible = selected_tab == "care" and not home_invite_actions.visible
 	visitor_toolbar.visible = selected_tab == "care" and session.visitors.active()
-	room.yard_controls_bottom = header.get_rect().end.y + 64
 	_place(sheet, Rect2(panel_x, panel_top, panel_width, panel_height))
 	_place(navigation, Rect2(safe_rect.end.x - rail + (rail - minf(rail - 24, 540)) / 2, nav_y, minf(rail - 24, 540), 60))
 	var scene_width := safe_rect.end.x - rail if layout_wide else size.x
@@ -1411,6 +1410,7 @@ func _fit_room() -> void:
 	if settings_dialog != null and settings_dialog.visible: _fit_settings()
 	if is_instance_valid(trial_dialog) and trial_dialog.visible: _fit_care_trial()
 	if is_instance_valid(visitor_dialog) and visitor_dialog.visible: _position_dialog(visitor_dialog, Vector2i(320, 330))
+	if is_instance_valid(bath_dialog) and bath_dialog.visible: OutdoorPanels.fit_bath(self)
 
 func _safe_content_rect() -> Rect2:
 	var full := Rect2(Vector2.ZERO, size)
@@ -1854,7 +1854,6 @@ func _refresh() -> void:
 	var visiting := session.visitors.active() and session.in_yard
 	room.fence_visitor.present(session.visitors.kind if visiting else "")
 	visitor_toolbar.visible = visiting and selected_tab == "care"
-	room.yard_controls_bottom = header.get_rect().end.y + 64
 	visitor_soothe_button.visible = visiting
 	visitor_recall_button.visible = visiting
 	visitor_interact_button.visible = visiting
@@ -2200,9 +2199,6 @@ func _position_companion() -> void:
 	var below := companion_card.position.y >= pet_bounds.end.y
 	companion_tail.position = Vector2(clampf(pet_bounds.get_center().x - companion_card.position.x, 20, companion_card.size.x - 38), 0 if below else companion_card.size.y)
 	companion_tail.scale.y = -1 if below else 1
-	# Only move this UI hint; room bounds, camera and the approved framing stay intact.
-	if companion_card.visible and not room.overview and session.in_yard:
-		room.room_hint.position = Vector2(room.overview_button.get_rect().end.x + 12, room.hud_bottom + 14)
 
 func _place_pet_overlay(control: Control, preferred: Vector2, obstacles: Array[Rect2]) -> bool:
 	var left := maxf(12, safe_rect.position.x + 8)
@@ -2246,7 +2242,13 @@ func _position_feedback() -> void:
 	var pet_point := room.pet_position()
 	var on_screen := room.render_rect.has_point(pet_point) and selected_tab == "care" and not room.overview
 	var yard_instruction := session.in_yard and (session.activity in ["outing_walk", "outing_pause", "outing_praise"] or session.water.active() or session.course.active() or session.timed_course.active() or session.yard_rest.active() or str(session.invitation.get("kind", "")).begins_with("yard_"))
-	bubble.visible = not yard_instruction and not _dialog_open() and not session.portal_active and bubble_left > 0 and on_screen and not session.fetch.catching and not session.hide_game.active() and not (companion_card.visible and (companion_data.get("kind") == "care" or (companion_card.modulate.a > 0 and companion_data.get("kind") == "invitation")))
+	# Wake reports can arrive both as a response and as a card with an action.
+	# Suppress only the duplicate while that card actually fits on screen.
+	var card_shown := companion_card.visible and companion_card.modulate.a > 0
+	var card_feedback: bool = (companion_card.visible and companion_data.get("kind") == "care") or (
+		card_shown and (companion_data.get("kind") == "invitation" or message_label.text == companion_label.text))
+	bubble.visible = (not yard_instruction and not _dialog_open() and not session.portal_active and bubble_left > 0
+		and on_screen and not session.fetch.catching and not session.hide_game.active() and not card_feedback)
 	gain_label.visible = not _dialog_open() and gain_left > 0 and on_screen and not session.hide_game.active()
 	var pet_bounds := room.pet_screen_bounds()
 	var head := Vector2(pet_bounds.get_center().x, pet_bounds.position.y)

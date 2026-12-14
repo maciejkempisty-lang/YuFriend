@@ -65,6 +65,10 @@ func _run() -> void:
 		await settle()
 		await capture("companion-need-%d.png" % layout.x)
 		check(app.companion_data.action == "feed" and app.companion_action.text == "Nakarm", "hungry bubble routes to feeding at " + str(layout))
+		game.say(app.companion_label.text)
+		await settle()
+		check(app.bubble_left > 0 and app.companion_card.modulate.a > 0 and not app.bubble.visible, "a visible need has no duplicate reply at " + str(layout))
+		app.bubble_left = 0
 		check(app.room.camera_center() == camera and app.room.screen_scale() == scale and app.room.pet_position() == pet_point, "bubble does not change camera, scale or dog position at " + str(layout))
 		var rect: Rect2 = app.companion_card.get_global_rect()
 		check(app.safe_rect.encloses(rect) and rect.position.y >= app.room.overview_button.get_rect().end.y + 4, "bubble fits below the toolbar inside safe bounds at " + str(layout))

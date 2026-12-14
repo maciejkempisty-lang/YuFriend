@@ -17,5 +17,15 @@ func _initialize() -> void:
 	bath.cancel()
 	bath.move(Vector2(20, 0), 0, 0)
 	assert(bath.coverage[0] == 0 and not bath.active)
-	print("BATH INPUT: 6 checks passed")
+	bath.start()
+	bath.press(Vector2.ZERO, 3)
+	for i in 60:
+		bath.move(Vector2(i % 3, 0), 3, 0)
+	assert(bath.fraction(0) == 0.0)
+	for x in range(1, 61):
+		bath.move(Vector2(x, 0), 3, 0)
+	assert(bath.fraction(0) == 1.0 and not bath.covered())
+	bath.move(Vector2(160, 0), 3, 1)
+	assert(bath.fraction(1) == 0.0)
+	print("BATH INPUT: 9 checks passed")
 	quit()

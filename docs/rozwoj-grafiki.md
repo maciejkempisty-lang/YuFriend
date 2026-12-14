@@ -2,7 +2,11 @@
 
 Adaptacja audytu i materiałów z `codex/garden-sprites-kitchen-2026-11-23` (`30636e7`) do obecnego projektu. Makiety są referencjami; pokazują także propozycje, których nie wdrożono. Podstawą zleceń animacji jest bieżący [manifest](../assets/sprites/puppy/pixel/manifest.json), nie liczby w dawnych opisach.
 
-## Stan obecny
+## Aktualizacja z 14 grudnia 2026
+
+W wersji 63 [łazienka Japandi](../assets/art/bath/README.md) korzysta z przygotowanych teł dnia i nocy oraz 18 niezależnych arkuszy. [Audyt interfejsu](audyt-interfejsu-63.md) pokazuje jej działanie w Godocie oraz poprawki tła i mapy. Poniżej zachowano wcześniejszy plan graficzny z listopada.
+
+## Stan z 24 listopada
 
 Manifest zawiera 28 klipów, 169 wpisów klatek i 24 używane arkusze. Ogród ma panoramę oraz 14 przezroczystych sprite’ów (12 miejsc, dodatkowe stany furtki i kałuży). Rośliny, pogoda, woda i tor korzystają z warstw aktualizowanych podczas gry. Kuchnia jest rysowana w kodzie. Stan i reguły rozgrywki pozostają oddzielone od grafiki.
 

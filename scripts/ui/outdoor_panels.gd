@@ -8,20 +8,41 @@ static func _show_bath(app: GameUI) -> void:
 	app.bath_dialog = AcceptDialog.new()
 	var dialog := app.bath_dialog
 	dialog.title = "Łazienka"
+	dialog.borderless = true
+	dialog.transparent_bg = true
+	dialog.transparent = true
+	dialog.add_theme_stylebox_override("panel", app._style(GameUI.CREAM, 18, 12))
+	dialog.get_ok_button().custom_minimum_size.y = 44
 	dialog.get_ok_button().text = "Wróć do domu"
 	var view := BathView.new()
 	view.bath = app.session.bath
+	view.bold = app.bold_font
+	view.art.night = DailyRhythm.quiet(app.session.pet, app.session._local_now())
 	view.initial_dirt = clampf((80.0 - float(app.session.pet.needs.hygiene)) / 60.0, 0, 1)
 	dialog.add_child(view)
-	view.finished.connect(func():
-		if app.session.finish_bath(): view.celebrate())
+	var retry := dialog.add_button("Ponów zapis", true)
+	retry.custom_minimum_size.y = 44
+	retry.hide()
+	var finish := func():
+		if app.session.finish_bath():
+			retry.hide()
+			view.celebrate(roundi(app.session.pet.needs.hygiene))
+		else:
+			retry.show()
+	view.finished.connect(finish)
+	retry.pressed.connect(finish)
 	app.add_child(dialog)
 	dialog.visibility_changed.connect(func():
 		if not dialog.visible:
 			app.session.cancel_bath()
 			dialog.queue_free())
-	app._position_dialog(dialog, Vector2i(340, 430))
+	fit_bath(app)
 	dialog.popup()
+
+static func fit_bath(app: GameUI) -> void:
+	var width := minf(574, app.safe_rect.size.x - 24)
+	var height := minf(535, maxf(202, (width - 24) * BathView.SCENE_RATIO) + 222)
+	app._position_dialog(app.bath_dialog, Vector2i(width, height))
 
 
 static func _show_yard_games(app: GameUI) -> void:

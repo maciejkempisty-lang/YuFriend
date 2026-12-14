@@ -1,5 +1,11 @@
 # Test YuFriend na iPhonie
 
+## Build 63 · łazienka i panoramy · weryfikacja lokalna
+
+14 grudnia 2026 wykonano eksport Godota i kompilację Debug w Xcode dla urządzenia iOS z wyłączonym podpisywaniem. Zarówno aplikacja, jak i rozszerzenie widżetu wskazują wersję 63. Pakiet PCK w aplikacji był identyczny z wynikiem eksportu. Na Macu uruchomiono z niego scenariusze łazienki i mapy na tymczasowych danych. Wszystkie 102 sprawdzenia przeszły. [Wyniki audytu i porównania ekranów](audyt-interfejsu-63.md).
+
+Wersja 63 nie została zainstalowana na iPhonie. Ostatnie potwierdzone uruchomienie na urządzeniu dotyczy wersji 62. W kolejnej próbie na telefonie warto sprawdzić powolny ruch jednym palcem, położenie narzędzi względem dłoni oraz odłożenie telefonu przed ukończeniem kąpieli.
+
 ## Build 62 · serce przy poziomie więzi
 
 14 grudnia 2026 dodano do obu odmian Nunito znak U+2665 z [ikony serca gry](../scripts/ui/game_icons.gd). Gra używa go również w szczegółach więzi i tekstach zapisanych wcześniej w Albumie. Zmiana dotyczy wyświetlania. Wartości więzi, progi i format zapisu v19 pozostają bez zmian.

@@ -13,7 +13,7 @@ Zrzuty z wersji komputerowej, wykonane na syntetycznym zapisie testowym.
 
 ## Stan na 14 grudnia 2026
 
-**YuFriend 0.1.0 (62) · zapis v19.** Gra korzysta z własnej ikony serca przy poziomie więzi. [Pakiety 59–61 i wyniki testów](docs/wdrozenie-59-61.md) obejmują bezpieczny powrót z próby opieki, drzemkę po zablokowaniu telefonu, krótszą drogę do zabawy i ulubione miejsce psa. Po powrocie można od razu zająć się psem. Pełna historia czeka w Albumie.
+**YuFriend 0.1.0 (63) · zapis v19 · lokalnie.** [Audyt interfejsu i porównanie ekranów](docs/audyt-interfejsu-63.md) pokazują łazienkę Japandi, czytelniejszą mapę i szersze panoramy. Ostatnia wersja sprawdzona na iPhonie to 62. Gra korzysta z własnej ikony serca przy poziomie więzi. [Pakiety 59–61 i wyniki testów](docs/wdrozenie-59-61.md) obejmują bezpieczny powrót z próby opieki, drzemkę po zablokowaniu telefonu, krótszą drogę do zabawy i ulubione miejsce psa. Po powrocie można od razu zająć się psem. Pełna historia czeka w Albumie.
 
 Jeżeli na przycisku w nagłówku widnieje **Próba**, grasz na osobnym zapisie. Wybór **Wróć do swojego psa** otwiera stan główny. Zapis próby pozostaje dostępny z ustawień. Postępy obu wersji są niezależne.
 

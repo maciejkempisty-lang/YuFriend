@@ -20,6 +20,27 @@ func shot(name: String) -> void:
 	RenderingServer.force_draw()
 	root.get_texture().get_image().save_png("/tmp/yuf-yard-places-" + name + ".png")
 
+func check_map(room: RoomView, layout: Vector2i) -> void:
+	var visible_rect := Rect2(Vector2.ZERO, room.size)
+	var rows_clear := true
+	var captions_fit := true
+	var distinct: Array[String] = []
+	for marker: Button in room.yard_markers.values():
+		var rect := marker.get_rect()
+		rows_clear = rows_clear and marker.visible and visible_rect.encloses(rect)
+		rows_clear = rows_clear and rect.size.x >= 44 and rect.size.y >= 44 and rect.end.y <= room.content_bottom
+		rows_clear = rows_clear and not rect.intersects(room.room_hint.get_rect()) and not rect.intersects(room.render_rect)
+		rows_clear = rows_clear and not rect.intersects(room.overview_button.get_rect())
+		for other in room.yard_markers.values():
+			if other != marker and rect.intersects(other.get_rect()): rows_clear = false
+		captions_fit = captions_fit and marker.text != "" and marker.accessibility_name != "" and marker.icon != null
+		var text_width := marker.get_theme_font("font").get_string_size(marker.text, HORIZONTAL_ALIGNMENT_LEFT, -1, marker.get_theme_font_size("font_size")).x
+		captions_fit = captions_fit and text_width <= marker.size.x - 2
+		if marker.text not in distinct: distinct.append(marker.text)
+	check(rows_clear, "weather, camera, twelve places and panorama stay separate at " + str(layout))
+	check(captions_fit and distinct.size() == 12, "distinct visible captions and accessibility names fit at " + str(layout))
+	check(room.render_rect.size.x >= room.size.x - 3 and room.render_rect.end.y <= room.content_bottom, "map fills width above the panel at " + str(layout))
+
 func run() -> void:
 	root.size = Vector2i(390, 844)
 	root.content_scale_size = root.size
@@ -27,6 +48,7 @@ func run() -> void:
 	app = load("res://scenes/Main.tscn").instantiate()
 	app.save_path_override = data_dir + "/pet.json"
 	app.room.ambient_life.life.autoplay = false
+	app.session.local_clock = func(): return 100 * 86400.0 + 12 * 3600.0
 	root.add_child(app)
 	app.session.set_process(false)
 	app.room.set_process(false)
@@ -38,6 +60,9 @@ func run() -> void:
 	# so the session is placed outside directly and the view follows it.
 	app.session.in_yard = true
 	room.set_yard(true)
+	app.session.weather.override_kind = "sun"
+	app._refresh()
+	app._fit_room()
 	room.update_placement()
 	room._sync_layers()
 	await process_frame
@@ -93,6 +118,24 @@ func run() -> void:
 			if a != b and a.get_global_rect().intersects(b.get_global_rect()): overlap = true
 	check(not overlap, "map buttons do not overlap")
 
+	for layout in [Vector2i(320,640), Vector2i(320,680), Vector2i(390,844), Vector2i(430,932), Vector2i(768,1024)]:
+		root.size = layout
+		root.content_scale_size = layout
+		app.safe_area_override = Rect2(0, 60, 430, 835) if layout.x == 430 else Rect2()
+		await process_frame
+		app._fit_room()
+		room._sync_layers()
+		await shot("map-%d-%d" % [layout.x, layout.y])
+		check_map(room, layout)
+	room.focus_pet()
+	root.size = Vector2i(390,844)
+	root.content_scale_size = root.size
+	await process_frame
+	app._fit_room()
+	for area in ["gate", "sprinkler"]:
+		room.look_at_world(RoomLayout.YARD_STATIONS[area].bounds.get_center())
+		room._sync_layers()
+		await shot(area)
 	# A fresh start restores what was already tried.
 	app.queue_free()
 	await process_frame

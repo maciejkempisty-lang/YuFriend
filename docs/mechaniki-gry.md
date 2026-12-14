@@ -188,15 +188,15 @@ Kolekcja używa istniejących `milestones` i `journal`, więc etap 3 nie zmienia
 
 Test integracyjny podwórka: `tests/ui_yard.gd` (syntetyczny zapis w /tmp). Obejmuje anulowanie przed dotarciem, wszystkie znaleziska, brak duplikatów, bieg za piłką, powrót do domu i odczyt zachowanych umiejętności oraz kolekcji.
 
-## Łazienka i kąpiel — etap 4, 17 listopada 2026
+## Łazienka i kąpiel · aktualizacja w wersji 63
 
 Przycisk Kąpiel jest dostępny w Domu i na podwórku. Obudzony, wolny pies przechodzi do łazienki; trwająca opieka, trening, węszenie i zabawa muszą się najpierw zakończyć. Kąpiel pokazuje pieska w wannie i trzy oznaczone obszary sierści. Gracz przesuwa gąbkę po wszystkich obszarach, potem prysznic, a następnie ręcznik. Wypełnienie wszystkich trzech obszarów i puszczenie palca przełącza etap. Samo trzymanie palca oraz drugi palec nie naliczają ruchów.
 
-Dopiero ukończenie wycierania ustawia czystość na 100%, zapisuje jednorazowe wspomnienie Pierwsza kąpiel i odtwarza nowy klip `shake`. Nie dodaje punktów więzi za wielokrotne powtarzanie. Zamknięcie łazienki lub przejście aplikacji w tło anuluje nieukończoną kąpiel bez poprawy czystości. Kolejne wejście zaczyna od namydlania. Postęp gestów jest chwilowy; umiejętności, znaleziska, tożsamość i historia psa pozostają zachowane.
+Po wycieraniu i udanym zapisie czystość rośnie o 45 punktów do maksymalnie 100%, energia spada o 5, a sytość o 2. Pies dostaje jednorazowe wspomnienie „Pierwsza kąpiel”, otrzepuje się i merda ogonem. Powtarzanie kąpieli nie dodaje punktów więzi. Jeśli zapis się nie uda, gra przywraca wcześniejsze wartości i pozwala ponowić zapis bez powtarzania gestów. Zamknięcie łazienki lub przejście aplikacji w tło anuluje nieukończoną kąpiel bez poprawy czystości. Kolejne wejście zaczyna od namydlania. Postęp gestów jest chwilowy; umiejętności, znaleziska, tożsamość i historia psa pozostają zachowane.
 
 Każde ukończone węszenie na podwórku obniża czystość o 8. Nagrodzona runda piłki na podwórku kosztuje dodatkowe 9 punktów czystości oprócz dotychczasowego kosztu zabawy; obowiązuje wspólny limit nagród co 30 sekund. Niedokończone aktywności nie naliczają brudu. Widoczny brud narasta poniżej 80% czystości jako warstwa koloru na nieprzezroczystej sylwetce, bez modyfikowania arkuszy. Czesanie nadal pozostaje szybką pielęgnacją.
 
-Nie dodano nowych pól zapisu: brud wynika z istniejącego `needs.hygiene`, a pierwsza kąpiel trafia do `milestones` i `journal`. Format pozostaje v7 i działa z obecnym adapterem widgetu. Paczka animacji zawiera teraz 25 klipów / 158 klatek. Oryginalny arkusz otrzepywania, prompt i pochodzenie: `assets/sprites/puppy/pixel/BATH-GENERATION.md`.
+[Wnętrze Japandi](../assets/art/bath/README.md) ma osobne warianty na dzień i na spokojne pory dnia. Piana przyrasta w umytych miejscach, znika pod prysznicem, a po spuszczeniu wody ręcznik osusza pozostałe krople. Brud wynika z `needs.hygiene`, a pierwsza kąpiel trafia do `milestones` i `journal`. W wersji 63 format zapisu pozostaje v19. [Źródło animacji otrzepywania](../assets/sprites/puppy/pixel/BATH-GENERATION.md).
 
 Weryfikacja: `tests/test_bath.gd` sprawdza wejście, anulowanie i wiele palców; `tests/ui_bath.gd` sprawdza pełny cykl, duplikaty, przerwania, brudzenie, zapis i wąski ekran. Próby używają własnych danych w /tmp. Dotyk na fizycznym iPhonie pozostaje do sprawdzenia po instalacji.
 

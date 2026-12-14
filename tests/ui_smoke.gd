@@ -961,6 +961,7 @@ func _test_room_overview() -> void:
 			var bounds := room._screen_rect(room.station_bounds(id))
 			all_visible = all_visible and room.render_rect.encloses(bounds)
 		check(room.overview and all_visible, "overview shows every station at " + str(layout))
+		check(room.render_rect.size.x >= room.size.x - 3 and not room.room_hint.get_rect().intersects(room.render_rect), "overview fills width below the hint at " + str(layout))
 		check(room.render_rect.position.y >= room.hud_bottom + 44 and room.render_rect.end.y <= room.content_bottom, "overview fits between HUD and controls at " + str(layout))
 		var physical := room.screen_scale().x * room._render_pixel_size * root.get_final_transform().get_scale().x
 		check(absf(physical - roundf(physical)) < 0.001, "overview retains whole physical pixels at " + str(layout))

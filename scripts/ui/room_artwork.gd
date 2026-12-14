@@ -543,13 +543,29 @@ func _draw_yard() -> void:
 	if area.x <= 0: return
 	# The 3:1 source is cropped to the 4:1 playable world. Its fence and
 	# grass line then meet the existing stations at y=190 and y=265.
-	draw_rect(Rect2(0, -2400, area.x, 2400), Color("acd7dd"))
+	# Continue the painted sky above the horizon. The sides of the source
+	# contain tree crowns, so stretching the entire top row makes green pillars.
+	var sky := Color("b7dfee")
+	draw_rect(Rect2(0, -2400, area.x, 2400), Color("99cfeb"))
+	draw_polygon(PackedVector2Array([Vector2(0,-360), Vector2(area.x,-360), Vector2(area.x,0), Vector2.ZERO]),
+		PackedColorArray([Color("99cfeb"), Color("99cfeb"), sky, sky]))
+	for crown: Vector3 in [Vector3(40,-8,128),Vector3(155,-18,120),Vector3(261,-11,91),Vector3(337,0,45),
+			Vector3(1275,2,70),Vector3(1352,-16,82),Vector3(1420,-15,105)]:
+		var center := Vector2(crown.x, crown.y)
+		_pixel_ellipse(center, Vector2(crown.z, crown.z * 0.49), Color("aabb64"))
+		_pixel_ellipse(center - Vector2(12, crown.z * 0.30), Vector2(crown.z * 0.65, crown.z * 0.25), Color("b7c86d"))
+	draw_texture_rect_region(YARD_BACKGROUND, Rect2(0, -20, area.x, 20), Rect2(0, 0, 2172, 30))
 	draw_texture_rect_region(YARD_BACKGROUND, Rect2(0, 0, area.x, RoomLayout.SIZE.y), Rect2(0, 30, 2172, 543))
 	# Portrait screens can reveal ground below the panorama. Repeat a lawn-only
 	# strip from the same painting, without stretching a single scanline.
-	for y in range(int(RoomLayout.SIZE.y), int(area.y), 105):
-		var height := minf(105, area.y - y)
-		draw_texture_rect_region(YARD_BACKGROUND, Rect2(0, y, area.x, height), Rect2(0, 480, 2172, height * 1.5))
+	# Alternate lawn patches so a daisy does not repeat in a vertical column.
+	var flip := false
+	for y in range(int(RoomLayout.SIZE.y), int(area.y), 132):
+		var height := minf(132, area.y - y)
+		draw_set_transform(Vector2(area.x if flip else 0, 0), 0, Vector2(-1 if flip else 1, 1))
+		draw_texture_rect_region(YARD_BACKGROUND, Rect2(0, y, area.x, height), Rect2(165, 463, 1850, height * 1.5))
+		flip = not flip
+	draw_set_transform(Vector2.ZERO, 0)
 
 func _draw_yard_garden() -> void:
 	# Raised wooden bed. Growth remains live and comes from the saved garden state.
