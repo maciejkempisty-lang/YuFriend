@@ -10,4 +10,4 @@ Każdy obiekt ma własny węzeł `YardStationView` i `Sprite2D`, co pozwala prze
 godot --path . --script res://tools/export_yard_sprites.gd
 ```
 
-Prostokąty kadrowania w jednostkach świata znajdują się w `scripts/model/yard_sprite_layout.gd`. Po odtworzeniu PNG należy uruchomić import zasobów Godota przed eksportem gry. Tło `assets/art/environments/yard-sunny-background-v1.png` zawiera tylko krajobraz; wszystkie interaktywne elementy są nad nim.
+Prostokąty kadrowania w jednostkach świata znajdują się w `scripts/model/yard_sprite_layout.gd`. Po odtworzeniu PNG należy uruchomić import zasobów Godota przed eksportem gry. Od wersji 65 obie [panoramy Japandi](../environments/README.md) pozostają pod stacjami. Deszcz, światło wieczorne i dekoracyjne świetliki nie przechwytują dotyku. Plik `yard-sunny-background-v1.png` pozostaje archiwalnym źródłem.

@@ -23,14 +23,16 @@ const SHORT_PLACES := {"outing":"Toaleta", "gate":"Dom", "garden":"Ogród", "dig
 const YARD_HIT_ORDER := ["outing", "sprinkler", "course", "fetch", "gate", "dig", "garden", "puddle", "shade", "bush_0", "bush_1", "bush_2"]
 # The initial bowl-to-ball span, including both silhouettes, fits in 480 world units.
 const HOME_FRAME_WIDTH := 480.0
-const DECORATION_TOP := 60.0
+const DECORATION_TOP := 15.0
 var animator := PetAnimator.new()
 var care_blanket := false
 var blanket := Polygon2D.new()
 var blanket_hem := Line2D.new()
 var blanket_texture: Texture2D
 var blanket_flipped := false
+var wall := ColorRect.new()
 var backdrop := RoomArtwork.new()
+var decorations := RoomArtwork.new()
 var fence_visitor := FenceVisitorView.new()
 var ambient_life := AmbientLifeView.new()
 var yard_water := YardWaterView.new()
@@ -139,7 +141,6 @@ func _ready() -> void:
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	clip_contents = true
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	var wall := ColorRect.new()
 	wall.color = Color("eae9d2")
 	wall.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(wall)
@@ -163,8 +164,11 @@ func _ready() -> void:
 		station.hide()
 		world.add_child(station)
 		yard_nodes[id] = station
-	wall_clock.position = Vector2(607, 81)
-	wall_clock.radius = 24
+	decorations.kind = "decor"
+	decorations.z_index = -4
+	world.add_child(decorations)
+	wall_clock.position = RoomArtwork.CLOCK_CENTER
+	wall_clock.radius = RoomArtwork.CLOCK_RADIUS
 	wall_clock.z_index = -4
 	world.add_child(wall_clock)
 	yard_water.z_index = -2
@@ -315,6 +319,12 @@ func _ready() -> void:
 	room_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	room_hint.add_theme_font_size_override("font_size", 12)
 	room_hint.add_theme_color_override("font_color", Color("365643"))
+	var paper := StyleBoxFlat.new()
+	paper.bg_color = Color("fff9ebf5")
+	paper.set_corner_radius_all(12)
+	paper.content_margin_left = 9
+	paper.content_margin_right = 9
+	room_hint.add_theme_stylebox_override("normal", paper)
 	room_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	add_child(room_hint)
 	return_button.text = "Do pieska"
@@ -596,12 +606,15 @@ func update_placement() -> void:
 	shadow.scale = Vector2.ONE * presentation_scale
 	var weather: String = YardWeather.LABELS[yard_weather.kind]
 	room_hint.text = "Dotknij miejsca, aby przybliżyć" if overview else "Przesuń pokój ↔"
-	room_hint.position = Vector2(overlay_left + 4, hud_bottom)
+	room_hint.position = Vector2(overlay_left, hud_bottom + 5)
 	if in_yard:
 		room_hint.text = weather + ("\nWybierz miejsce" if overview else " · przesuń ↔")
 		room_hint.position.x = overlay_left + 122
 	var right := overlay_right if overlay_right > 0 else size.x - 12
-	room_hint.size = Vector2(maxf(1, right - room_hint.position.x), 44)
+	room_hint.size = Vector2(minf(maxf(1, right - room_hint.position.x), room_hint.get_combined_minimum_size().x), 34)
+	if in_yard and overview:
+		room_hint.position.y = hud_bottom
+		room_hint.size.y = 44
 	overview_button.text = "Do pieska" if overview else ("Całe podwórko" if in_yard else "Cały pokój")
 	if overview_button.get_parent() == self:
 		overview_button.position = Vector2(overlay_left, hud_bottom)
@@ -1017,14 +1030,22 @@ func _sync_layers() -> void:
 		var lift := sin((1 - float(prop_bounces[id]) / 0.36) * PI) * 10
 		if id == "ball": lift += _ball_lift
 		node.position = ((origin - Vector2(0, lift)) / RoomLayout.PIXEL_SIZE).round() * RoomLayout.PIXEL_SIZE
+	# A badge is also a tap target. Keep it off the puppy during close-ups,
+	# walks and wake-up transitions so a stroke cannot activate a prop.
+	var dog_bounds := pet_screen_bounds().grow(4)
 	for id in prop_markers:
 		var marker: Control = prop_markers[id]
-		if id == "ball" and carrying_ball:
+		if (id == "ball" and carrying_ball) or (id == "bed" and animator.pose == "sleep"):
 			marker.hide()
 			continue
 		var bounds := ball_touch_rect() if id == "ball" else _screen_rect(station_bounds(id))
 		marker.position = Vector2(bounds.get_center().x - 12, bounds.position.y - 28)
-		marker.visible = (not in_yard or id == "ball") and not overview and marker.position.x >= 4 and marker.position.x + 24 <= size.x - 4 and marker.position.y >= hud_bottom + 44 and marker.position.y + 24 < (content_bottom if content_bottom > 0 else size.y)
+		var limit := content_bottom if content_bottom > 0 else size.y
+		var badge := Rect2(marker.position, Vector2(24, 24))
+		marker.visible = (not in_yard or id == "ball") and not overview and (
+			badge.position.x >= 4 and badge.end.x <= size.x - 4
+			and badge.position.y >= hud_bottom + 44 and badge.end.y < limit
+			and not badge.intersects(dog_bounds))
 	puppy.visible = not (in_yard and hide_phase in ["hiding", "guess"])
 	if not puppy.visible: return_button.hide()
 	hide_tail.visible = in_yard and hide_phase == "guess" and hide_spot >= 0
@@ -1052,13 +1073,43 @@ func _sync_layers() -> void:
 	sleep_label.visible = animator.current == "sleep"
 	sleep_label.position = Vector2(55, -100) * presentation_scale
 
+# The bath uses the same evening and night phases. Only a phase or scene
+# change repaints the two static panoramas. Clock hands stay independent.
+func set_night(value: bool) -> void:
+	if backdrop.night == value: return
+	backdrop.night = value
+	yard_weather.night = value
+	yard_weather.queue_redraw()
+	backdrop.queue_redraw()
+	_apply_lighting()
+
+func _apply_lighting() -> void:
+	var night := backdrop.night
+	wall.color = (Color("192146") if in_yard else Color("26203e")) if night else (Color("a7d8f6") if in_yard else Color("f6dcba"))
+	wall_clock.modulate = Color("a289a9") if night else Color.WHITE
+	decorations.modulate = Color("bfabc6") if night else Color.WHITE
+	for id in station_nodes:
+		var node: RoomArtwork = station_nodes[id]
+		node.night = night
+		node.modulate = {"bed": Color("8784ae"), "food": Color("e4bfb8"),
+			"toys": Color("e2bcac")}.get(id, Color.WHITE) if night else Color.WHITE
+		if id == "door" and node.portal_open: node.queue_redraw()
+	for id in yard_nodes:
+		var station: YardStationView = yard_nodes[id]
+		station.sprite.modulate = Color("9294c3") if night else Color.WHITE
+		if station.art != null: station.art.modulate = Color("bebedc") if night else Color.WHITE
+	animator.modulate = (Color("d4d7f0") if in_yard else Color("efdae3")) if night else Color.WHITE
+	ball_art.modulate = Color("c2d6f5") if night else Color.WHITE
+
 func set_yard(enabled: bool) -> void:
 	cancel_activity()
 	in_yard = enabled
 	if not enabled: fence_visitor.present("")
 	backdrop.kind = "yard" if enabled else "room"
+	_apply_lighting()
 	backdrop.queue_redraw()
 	wall_clock.visible = not enabled
+	decorations.visible = not enabled
 	for node in station_nodes.values(): node.visible = not enabled
 	pet_world = RoomLayout.START
 	target_world = pet_world

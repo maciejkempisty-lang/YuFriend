@@ -11,7 +11,7 @@ var _last_beat := -1
 var _last_dance_index := -1
 var _last_dance_clip := ""
 var model: TouchPlaySystem
-var yard_texture := preload("res://assets/art/environments/yard-sunny-background-v1.png")
+var night := false
 var puppy := PetAnimator.new()
 var prop_layer := Node2D.new()
 var _pointer := -1
@@ -53,6 +53,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if model == null: return
 	clip_contents = model.kind == "bubbles"
+	puppy.modulate = Color("d4d7f0") if night and model.kind in ["bubbles", "tag", "frisbee"] else Color.WHITE
 	puppy.visible = model.kind in ["tug", "cups", "cups2", "tag", "frisbee", "freestyle", "bubbles"]
 	puppy.scale = Vector2.ONE * minf(size.x / 640.0, 0.55)
 	var clip := "play_bow" if model.phase in ["warning", "demo_warning"] else ("shake" if model.phase == "dog_pull" else "idle")
@@ -147,7 +148,7 @@ func _draw() -> void:
 	elif model.kind in ["tag", "frisbee"]: _draw_yard_game()
 	elif model.kind == "freestyle": _draw_dance()
 	elif model.kind == "bubbles":
-		draw_texture_rect(yard_texture, Rect2(_bubble_origin(), BubblePlay.WORLD * _bubble_scale()), false)
+		_draw_yard_frame(Rect2(_bubble_origin(), BubblePlay.WORLD * _bubble_scale()))
 
 func _draw_rope() -> void:
 	var start := Vector2(puppy.position.x + size.x * 0.06, size.y * 0.49)
@@ -224,15 +225,25 @@ func draw_ellipse_shadow(base: Vector2) -> void:
 	draw_circle(Vector2.ZERO, size.x * 0.12, Color("c6cfb8"))
 	draw_set_transform(Vector2.ZERO)
 
+# Crop the backdrop only. The throw, catch and bubble coordinates stay in the
+# original playfield even in a tall dialog.
+func _draw_yard_frame(field: Rect2) -> void:
+	if not field.has_area(): return
+	var landscape := RoomArtwork.YARD_NIGHT if night else RoomArtwork.YARD_DAY
+	var source := landscape.get_size()
+	var factor := maxf(field.size.x / source.x, field.size.y / source.y)
+	var crop := field.size / factor
+	draw_texture_rect_region(landscape, field, Rect2((source - crop) * 0.5, crop))
+
 func _draw_yard_game() -> void:
 	var game := model as SkillPlaySystem
-	draw_texture_rect(yard_texture, Rect2(Vector2.ZERO, size), false)
+	_draw_yard_frame(Rect2(Vector2.ZERO, size))
 	var font := get_theme_default_font()
 	if game.kind == "tag":
 		var center := Vector2(game.tag_x * size.x, size.y * 0.78)
 		draw_arc(center, 30, PI, TAU, 24, Color("f6d877") if game.phase == "bow" else Color("e8eedb"), 4, true)
 		draw_circle(center + Vector2(25, -22), 8, Color("d78952"))
-		if game.phase == "bow": draw_string(font, Vector2(12, 28), "TERAZ!", HORIZONTAL_ALIGNMENT_CENTER, size.x - 24, 20, Color("244f3d"))
+		if game.phase == "bow": draw_string(font, Vector2(12, 28), "TERAZ!", HORIZONTAL_ALIGNMENT_CENTER, size.x - 24, 20, Color("fff5d8") if night else Color("244f3d"))
 	elif game.kind == "frisbee":
 		if game.phase == "flight":
 			var target := game.disk_position_at(game.catch_progress()) * size
@@ -302,7 +313,7 @@ func _draw_bubbles() -> void:
 			var direction := Vector2.from_angle(ray * TAU / 6)
 			prop_layer.draw_line(center + direction * radius_value, center + direction * (radius_value + 5), Color("f7e99c"), 2, true)
 	if model.phase == "result":
-		prop_layer.draw_string(get_theme_default_font(), Vector2(12, 30), "%d / 3 gwiazdki" % (model as SkillPlaySystem).stars, HORIZONTAL_ALIGNMENT_CENTER, size.x - 24, 20, Color("315d49"))
+		prop_layer.draw_string(get_theme_default_font(), Vector2(12, 30), "%d / 3 gwiazdki" % (model as SkillPlaySystem).stars, HORIZONTAL_ALIGNMENT_CENTER, size.x - 24, 20, Color("fff5d8") if night else Color("315d49"))
 
 func _bubble_circle(point: Vector2, radius_value: float, gold: bool) -> void:
 	prop_layer.draw_circle(point, radius_value, Color(1, 0.85, 0.35, 0.22) if gold else Color(0.65, 0.90, 1, 0.20))

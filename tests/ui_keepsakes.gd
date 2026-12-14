@@ -17,7 +17,7 @@ func wait_for_photo(box: Control) -> void:
 	# Decoding runs only in the foreground and takes one frame per nearby PNG.
 	for i in 12:
 		if not box.has_meta("preview"): return
-		app.app_foreground = true
+		if not app.app_foreground: app._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
 		await process_frame
 
 func active_window() -> AcceptDialog:
@@ -77,8 +77,8 @@ func run() -> void:
 	app._select_tab("journal")
 	await shot("album")
 	check(app.photos_list.get_child_count() == 1, "album renders captured photo")
-	var first_box: Node = app.photos_list.get_child(0)
-	for i in 4: await process_frame
+	var first_box: Control = app.photos_list.get_child(0)
+	await wait_for_photo(first_box)
 	check(first_box.find_children("*", "TextureRect", true, false)[0].texture != null, "visible photo is decoded")
 	app._select_tab("care")
 	app._toggle_yard(false)
@@ -117,9 +117,18 @@ func run() -> void:
 	game.flush()
 	var loaded: PetState = game.storage.load_pet().pet
 	check(loaded.photos.size() == 2 and loaded.decor.size() == KeepsakeSystem.DECOR.size() and loaded.skills.paw.mastery == 57, "reload keeps new extras and old partial mastery")
+	# Native dialogs can leave the window in the background. The album is
+	# expected to postpone decoding until the app regains focus.
+	app._notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
 	app._select_tab("journal")
-	for i in 6: await process_frame
-	var thumb := app.photos_list.get_child(0).find_children("*", "Button", true, false)[0] as Button
+	var outdoor_box: Control = app.photos_list.get_child(0)
+	for i in 6:
+		app.app_foreground = false
+		await process_frame
+	check(outdoor_box.has_meta("preview"), "background album defers photo decoding")
+	app._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+	await wait_for_photo(outdoor_box)
+	var thumb := outdoor_box.find_children("*", "Button", true, false)[0] as Button
 	check(thumb.accessibility_name.contains("Podwórko") and not thumb.disabled, "photo thumbnail has a descriptive name")
 	for action in app.photos_list.find_children("*", "Button", true, false):
 		check(not action.text.contains("Usuń"), "no destructive action in list")
@@ -162,7 +171,9 @@ func run() -> void:
 	var start := Time.get_ticks_usec()
 	app._select_tab("journal")
 	print("ALBUM 24, open tab before layout (microseconds) ", Time.get_ticks_usec()-start)
-	for i in 7: await process_frame
+	for i in 7:
+		if not app.app_foreground: app._notification(Node.NOTIFICATION_APPLICATION_FOCUS_IN)
+		await process_frame
 	var decoded := 0
 	for box in app.photos_list.get_children():
 		if not box.has_meta("preview"): decoded += 1

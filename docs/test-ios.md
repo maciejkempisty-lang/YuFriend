@@ -1,5 +1,23 @@
 # Test YuFriend na iPhonie
 
+## Wersje 65 i 66 · pokój i podwórko Japandi
+
+14 grudnia 2026 · [Widoki i zmiany w sterowaniu](interfejs-65.md). Przed aktualizacją na iPhonie 15 Pro Max połączone postępy Glorii były już w zapisie głównym v19. Wcześniejsza próba znajdowała się w osobnym katalogu bez znacznika aktywacji.
+
+**Testy na Macu.** Przeszło 49/49 zestawów logiki oraz 45/45 zestawów interfejsu. Sprawdzono oświetlenie, kadrowanie na telefonach i tablecie, zegar, strefy dotyku, zaproszenia Glorii, sen i pobudkę. Widżet przeszedł 6618 kontroli, w tym 1011 porównań z grą. Planer przypomnień przeszedł 3454 kontrole, a kontroler 32.
+
+**Testy eksportu iOS.** Pierwszy eksport ujawnił odwołanie do starego tła podwórka w widoku zabaw. Bańki, berek oraz frisbee korzystają teraz z nowych panoram. Poprawiono też ruch kamery po ukryciu powtórzonej prośby oraz szerokość panelu po powrocie z ogrodu. Na Macu uruchomiono bezpośrednio plik `YuFriend.pck` z podpisanej aplikacji. W wersji 65 przeszło 11 wybranych zestawów. W wersji 66 przeszło 12, w tym 149 kontroli scen Japandi i 26 kontroli rytmu dobowego.
+
+**Kontrola na urządzeniu.** Obie instalacje wykonano jako aktualizacje w miejscu. Zweryfikowano podpisy aplikacji i widżetu, identyfikatory, grupy aplikacji i zgodność pakietu z eksportem. Po uruchomieniu wersji 65 i dwóch autozapisach na ekranie nocnym nadal powtarzały się godzina pobudki i przycisk „Obudź”. Znacznik legowiska nachodził na psa. Wersja 66 usuwa te powtórzenia i ukrywa znaczniki przedmiotów zasłaniające Glorię.
+
+**Test Albumu.** Podczas pierwszego przebiegu paczki 66 okno Godota na Macu utraciło aktywność po zamknięciu okna dekoracji. Gra wstrzymała dekodowanie zdjęć, a test próbował otworzyć nieaktywną miniaturę. Po powrocie na pierwszy plan zdjęcie otworzyło się poprawnie. Test obejmuje teraz oba stany i czeka na wczytanie miniatury. Trzy osobne powtórzenia na tym samym pakiecie zakończyły się powodzeniem.
+
+**Wynik na iPhonie.** Urządzenie potwierdziło wersję 0.1.0 (66) o 22:08. Po otwarciu widoczny był ekran główny „Dziś”, poziom „Nierozłączni ♥3”, jedna godzina pobudki i jeden przycisk „Obudź”. Znacznik legowiska zniknął znad Glorii. Nie budzono Glorii do rozgrywki. Wersje dzienne, podwórko i zabawy sprawdzono na Macu.
+
+**Dane Glorii.** Przy obu aktualizacjach, przed pierwszym uruchomieniem, wszystkie 48 plików w `Documents` miało identyczne sumy SHA-256 jak w kopii bezpośrednio sprzed instalacji. W wersji 66 gra załadowała stan o 22:08:23. Dwa kolejne zapisy nastąpiły o 22:08:48 i 22:09:13. Poprzedni plik główny za każdym razem stawał się kopią `pet.json.bak`. Na izolowanych kopiach przed i po aktualizacji wykonano po 435 kontroli, w tym dwukrotne otwarcie zapisu w pakiecie 66.
+
+W porównaniu ze stanem sprzed wersji 65 zachowały się wszystkie 96 osiągnięć, 106 wpisów, zdjęcie, umiejętności, więź, rekordy, dekoracje i ogródek. W danych psa zmieniły się wyłącznie czas, bieżące potrzeby, emocje i odpoczynek. Pliki próby są identyczne i próba pozostaje wyłączona. Kopie, manifesty i zrzuty z fizycznego urządzenia znajdują się poza repozytorium.
+
 ## Build 64 · uproszczenie interfejsu i instalacja na iPhonie 15 Pro Max
 
 14 grudnia 2026 o 21:02 zainstalowano YuFriend 0.1.0 (64) na fizycznym iPhonie jako aktualizację wersji 62. Odczyt aplikacji z urządzenia potwierdził numer 64. Podpisy aplikacji i widżetu zweryfikowano przez `codesign`. Identyfikatory, zespół i grupa aplikacji odpowiadają wersji 62. Zawartość pakietu gry w podpisanej aplikacji jest identyczna z eksportem Godota.

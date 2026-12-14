@@ -27,8 +27,8 @@ const STATIONS := {
 	"food": {"label": "Miska", "action": "feed", "position": Vector2(485, 325), "stand": Vector2(431, 319), "bounds": Rect2(-28, -28, 56, 28), "clip": "eat_loop", "need": "fullness", "effects": {"fullness": 22}, "facing_left": false},
 	"ball": {"label": "Piłka", "action": "play", "position": Vector2(890, 317), "stand": Vector2(845, 327), "bounds": Rect2(-14, -14, 28, 28), "clip": "play_bow", "need": "play", "effects": {"play": 24, "contact": 8, "energy": -5, "hygiene": -3}, "facing_left": false},
 	"toys": {"label": "Kosz z zabawkami", "action": "toys", "position": Vector2(1090, 316), "stand": Vector2(1020, 308), "bounds": Rect2(-48, -72, 96, 72), "clip": "play_bow", "need": "play", "effects": {"play": 6, "contact": 2}, "facing_left": false},
-	"window": {"label": "Okno", "action": "window", "position": Vector2(740, 260), "stand": Vector2(738, 291), "bounds": Rect2(-78, -190, 156, 168), "clip": "head_tilt_stand", "need": "play", "effects": {"play": 3}, "facing_left": false},
-	"door": {"label": "Drzwi", "action": "door", "position": Vector2(1300, 260), "stand": Vector2(1230, 300), "bounds": Rect2(-60, -186, 120, 186), "clip": "bark_stand", "need": "contact", "effects": {"contact": 3}, "facing_left": false}
+	"window": {"label": "Okno", "action": "window", "position": Vector2(740, 260), "stand": Vector2(738, 291), "bounds": Rect2(-146, -260, 318, 222), "clip": "head_tilt_stand", "need": "play", "effects": {"play": 3}, "facing_left": false},
+	"door": {"label": "Drzwi", "action": "door", "position": Vector2(1300, 260), "stand": Vector2(1230, 300), "bounds": Rect2(-60, -246, 180, 246), "clip": "bark_stand", "need": "contact", "effects": {"contact": 3}, "facing_left": false}
 }
 
 static func station_id(action: String) -> String:

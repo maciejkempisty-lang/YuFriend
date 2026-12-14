@@ -134,6 +134,7 @@ var trial_note: Label
 var journal_signature: String = ""
 var header: PanelContainer
 var sheet: PanelContainer
+var _sheet_target := Vector2.ZERO
 var navigation: PanelContainer
 var bubble: PanelContainer
 var training_actions: HBoxContainer
@@ -187,7 +188,7 @@ func _ready() -> void:
 	add_child(yard_transition)
 	yard_transition.setup(self)
 	resized.connect(_fit_room)
-	sheet.minimum_size_changed.connect(func(): _fit_room.call_deferred())
+	sheet.minimum_size_changed.connect(_fit_sheet_contents, CONNECT_DEFERRED)
 	_fit_room()
 	add_child(session)
 	session.changed.connect(_refresh)
@@ -271,7 +272,9 @@ func _ready() -> void:
 	reminders_toggle.disabled = not reminders.supported
 	reminders_status.text = reminders.status_text()
 	_refresh()
-	if not reunion_pending or not session.save_ok or bypass_trial or invalid_trial: _show_feedback(session.last_message)
+	var known_hint := room.pan_hint_dismissed and session.last_message == GameSession.ROOM_HINT
+	if not session.save_ok or bypass_trial or invalid_trial or (not reunion_pending and not known_hint):
+		_show_feedback(session.last_message)
 	if trial_path.is_empty() and (save_path_override.is_empty() or enable_test_onboarding): _first_meeting_if_needed()
 	if not trial_path.is_empty():
 		today_button.text = "Próba"
@@ -723,10 +726,13 @@ func _refresh_companion(delta: float = 0.0) -> void:
 		companion_data = data
 		companion_label.text = data.text
 		companion_action.text = data.label
-		companion_action.visible = not str(data.action).is_empty()
 		companion_action.disabled = not data.enabled
 		companion_action.accessibility_name = "%s. %s" % [data.text, data.label]
 		companion_later.visible = data.kind == "invitation"
+	# Sleep already has a permanent wake button. Keep the card as a quiet
+	# message, with its own action only when the care row is unavailable.
+	var wake_button: bool = session.is_sleeping() and care_buttons.rest.is_visible_in_tree()
+	companion_action.visible = not str(data.action).is_empty() and not wake_button
 	# Renaming the dog also updates the bubble without restarting its quiet timer.
 	companion_title.text = "%s · %s" % [session.pet.pet_name, {"need": "potrzebuje", "care": "potrzebuje opieki", "invitation": "ma ochotę", "thought": "myśli", "memory": "wspomina", "activity": "teraz", "wake": "po pobudce"}[data.kind]]
 	_position_companion()
@@ -740,7 +746,7 @@ func _refresh_companion(delta: float = 0.0) -> void:
 	if reunion_link.visible != show_story:
 		reunion_link.visible = show_story
 		_fit_room.call_deferred()
-	care_status.visible = not yard_menu.visible and not show_story
+	_sync_care_caption()
 	var home_offer: bool = not session.in_yard and companion_card.visible and data.kind == "invitation"
 	var care_offer: bool = companion_card.visible and data.kind == "care" and not str(data.action).is_empty()
 	home_invite_actions.visible = (home_offer or care_offer) and companion_card.modulate.a == 0
@@ -752,6 +758,18 @@ func _refresh_companion(delta: float = 0.0) -> void:
 		home_invite_accept.disabled = not data.enabled
 	var yard_offer := str(session.invitation.get("kind", "")).begins_with("yard_") and yard_invite_accept.is_visible_in_tree()
 	session.invitation_presented = session.attention_available and (yard_offer or (home_offer and (companion_card.modulate.a > 0 or home_invite_actions.is_visible_in_tree())))
+
+# Keep the caption available when a close-up or a short screen hides the
+# speech card. One visible invitation is enough, even with different wording.
+func _sync_care_caption() -> void:
+	if care_status == null: return
+	var shown := companion_card.visible and companion_card.modulate.a > 0
+	var duplicate: bool = shown and (session.is_sleeping() or companion_data.get("kind") == "invitation"
+		or care_status.text == companion_label.text)
+	var idle := wellbeing_button.visible and care_status.text == wellbeing_button.text
+	var display: bool = not yard_menu.visible and not reunion_link.visible and (session.in_yard or (
+		not duplicate and not idle and not care_status.text.is_empty()))
+	care_status.visible = display
 
 func _companion_act() -> void:
 	if not companion_card.visible or companion_data.is_empty(): return
@@ -774,6 +792,7 @@ func _companion_act() -> void:
 
 func _build_care() -> VBoxContainer:
 	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
 	box.add_theme_constant_override("separation", 5)
 	var outdoors := HBoxContainer.new()
 	yard_toolbar = outdoors
@@ -1373,6 +1392,15 @@ func _place(control: Control, rect: Rect2) -> void:
 	control.position = rect.position
 	control.size = rect.size
 
+func _fit_sheet_contents() -> void:
+	# A long yard invitation can temporarily widen the container. Restore the
+	# home panel when its minimum shrinks, without reframing the camera every
+	# time a speech card moves to or from the compact controls.
+	if selected_tab == "care" and not session.in_yard:
+		sheet.size = _sheet_target
+	else:
+		_fit_room()
+
 func _fit_room() -> void:
 	if sheet == null: return
 	safe_rect = _safe_content_rect()
@@ -1385,6 +1413,7 @@ func _fit_room() -> void:
 	# Outdoors the panel holds instructions and context actions; it shrinks when
 	# an activity hides the care buttons instead of leaving an empty card.
 	var yard_height := 152.0 if session.timed_course.active() else (192.0 if care_actions.visible or yard_menu.visible else (160.0 if session.visitors.active() else 112.0))
+	# Keep the camera stable when a message moves between the card and the panel.
 	var panel_height := (yard_height if session.in_yard else 192.0) if selected_tab == "care" else 274.0
 	if selected_tab == "care" and reunion_link.visible: panel_height += 14
 	if selected_tab == "training" and not training_steps[0].get_parent().visible: panel_height -= 30
@@ -1396,7 +1425,8 @@ func _fit_room() -> void:
 		panel_height = nav_y - panel_top - 8 - warning_space
 	yard_toolbar.visible = selected_tab == "care" and not home_invite_actions.visible
 	visitor_toolbar.visible = selected_tab == "care" and session.visitors.active()
-	_place(sheet, Rect2(panel_x, panel_top, panel_width, panel_height))
+	_sheet_target = Vector2(panel_width, panel_height)
+	_place(sheet, Rect2(Vector2(panel_x, panel_top), _sheet_target))
 	_place(navigation, Rect2(safe_rect.end.x - rail + (rail - minf(rail - 24, 540)) / 2, nav_y, minf(rail - 24, 540), 60))
 	var scene_width := safe_rect.end.x - rail if layout_wide else size.x
 	_place(room, Rect2(0, 0, scene_width, size.y))
@@ -1807,6 +1837,8 @@ func _refresh() -> void:
 	if room.in_yard != session.in_yard: room.set_yard(session.in_yard)
 	if room.backdrop.decor != pet.decor:
 		room.backdrop.decor = pet.decor.duplicate()
+		room.decorations.decor = room.backdrop.decor
+		room.decorations.queue_redraw()
 		room.backdrop.queue_redraw()
 	album_reunion.visible = not pet.life.away_report.is_empty()
 	if selected_tab == "journal": _refresh_photos()
@@ -1920,7 +1952,8 @@ func _refresh() -> void:
 		room.yard_weather.kind = session.weather.kind(session)
 		room.yard_weather.queue_redraw()
 		room.update_placement()
-	room.yard_weather.night = DailyRhythm.phase(pet, session._local_now()) == "night"
+	room.set_night(DailyRhythm.quiet(pet, session._local_now()))
+	play_view.night = room.backdrop.night
 	room.yard_weather.animate = app_foreground and selected_tab == "care" and not _dialog_open()
 	var water_play := session.water.active() and session.in_yard
 	room.yard_water.kind = session.water.kind if water_play else ""
@@ -2046,6 +2079,7 @@ func _refresh() -> void:
 	var had_warning := footer_label.visible
 	retry_button.visible = session.writable and not session.save_ok
 	footer_label.visible = not session.writable or not session.save_ok
+	_sync_care_caption()
 	if had_warning != footer_label.visible: _fit_room()
 	if not session.writable: footer_label.text = "Nie udało się odczytać postępu. Zapis zachowano."
 	elif not session.save_ok: footer_label.text = "Błąd zapisu. Sprawdź wolne miejsce."
@@ -2169,7 +2203,7 @@ func _activity_status(voice_line: Dictionary = {}) -> String:
 		return "%s · jeszcze %d s" % [{"feed": "Zajada", "clean": "Czesanie", "play": "Bawi się", "happy": "Cieszy się z nagrody"}[session.activity], ceili(session.activity_left)]
 	if YardRoutines.has_mess(session): return "Na podwórku czeka kupa do posprzątania"
 	if YardRoutines.due(session) and not DailyRhythm.quiet(session.pet, session._local_now()): return "Chcę wyjść na potrzebę · wybierz Podwórko"
-	return session.feeling_label() + " · dotknij, by zadbać"
+	return session.feeling_label()
 
 func _show_feedback(text: String) -> void:
 	if session.is_sleeping() and text == DailyRhythm.sleep_label(session.pet, session._local_now()):
@@ -2254,7 +2288,8 @@ func _position_companion() -> void:
 	companion_card.size = Vector2(header.size.x, 0)
 	var pet_bounds := room.pet_screen_bounds()
 	if companion_card.visible:
-		_place_pet_overlay(companion_card, Vector2(header.position.x, room.hud_bottom + 52),
+		var clear_top := room.hud_bottom + (52 if session.in_yard or room.room_hint.visible or room.return_button.visible else 8)
+		_place_pet_overlay(companion_card, Vector2(header.position.x, clear_top),
 			[pet_bounds.grow(20), room.bowl_rect().grow(4), room.ball_touch_rect().grow(4)])
 	var below := companion_card.position.y >= pet_bounds.end.y
 	companion_tail.position = Vector2(clampf(pet_bounds.get_center().x - companion_card.position.x, 20, companion_card.size.x - 38), 0 if below else companion_card.size.y)
@@ -2334,7 +2369,9 @@ func _position_feedback() -> void:
 			companion_card.modulate.a = 0
 			obstacles.resize(fixed_obstacles)
 			_place_pet_overlay(bubble, preferred, obstacles)
-			if urgent and not session.in_yard: care_status.text = companion_data.text
+			if urgent and not session.in_yard:
+				care_status.text = companion_data.text
+				_sync_care_caption()
 	bubble.modulate.a *= minf(1, bubble_left * 3)
 	gain_label.reset_size()
 	if bubble.visible and bubble.modulate.a > 0: obstacles.append(bubble.get_rect().grow(8))

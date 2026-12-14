@@ -1,4 +1,12 @@
-# Tło pokoju pixel art
+# Panorama pokoju i podwórka
+
+## Japandi · wersja 65
+
+Pliki w [japandi/](japandi/) to niezmienione kopie z tego samego lokalnego projektu graficznego co [łazienka](../bath/README.md). Oryginały znajdują się w `exports/koncepcje-pokoju-58/japandi-piksele/`. W `bg/` są cztery ilustracje po 1774 × 887 pikseli, w `sprite/` znajdują się legowisko, miski, kosz z zabawkami, gitara i dywan.
+
+[RoomArtwork](../../../scripts/ui/room_artwork.gd) dopasowuje podłogę i linię płotu do pasa ruchu psa. [RoomView](../../../scripts/ui/room_view.gd) steruje kadrem, światłem i warstwami, a [RoomLayout](../../../scripts/model/room_layout.gd) określa pola dotyku. Osobne warstwy zachowują ruch wskazówek zegara, otwieranie drzwi, animację piłki i dekoracje wybrane w Albumie. Pola okna i drzwi odpowiadają nowym ilustracjom. Zmiana tła nie przesuwa psa ani punktów dojścia. [Widoki dzienne i wieczorne](../../../docs/interfejs-65.md).
+
+## Archiwum · wcześniejszy pokój pixel art
 
 `puppy-room-pixel-v1.png` — nieprzezroczysty obraz RGB, 1254 × 1254 px, wygenerowany we wbudowanym ImageGen i dodany do gry 14 listopada 2026. [Dokładny prompt](puppy-room-pixel-v1-prompt.txt) jest zachowany obok obrazu. Obraz przedstawia sam pokój: ścianę, okno, roślinę, obrazek z łapą i podłogę. Pies, dywan oraz przedmioty opieki nie są w niego wtopione.
 

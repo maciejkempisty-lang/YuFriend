@@ -5,15 +5,15 @@ Grywalny prototyp opieki nad szczeniakiem golden retrievera w Godocie. Dom, podw
 Pokój wypełnia wysokość ekranu. W widoku 390 × 844 na scenę nad panelem opieki przypada około 70% wysokości. Pięć przycisków pokazuje czynność i pierścień potrzeby. Aby zobaczyć także procenty, dotknij imienia psa i włącz **Pokaż liczby**. U góry znajdziesz również poziom więzi i ustawienia. Nawigacja **Dom / Trening / Album** pozostaje przy dolnej krawędzi bezpiecznego obszaru. W szerokim oknie sterowanie jest z boku.
 
 <p>
-  <img src="docs/images/ui64/dom.png" width="260" alt="YuFriend — pokój i opieka nad pieskiem">
-  <img src="docs/images/ui64/siad.png" width="260" alt="YuFriend — przygotowanie do ćwiczenia Siad">
+  <img src="docs/images/ui65/room-430-day.png" width="260" alt="YuFriend — pokój i opieka nad pieskiem">
+  <img src="docs/images/ui65/yard-430-night.png" width="260" alt="YuFriend — wieczorne podwórko">
 </p>
 
 Zrzuty z wersji komputerowej, wykonane na syntetycznym zapisie testowym.
 
 ## Stan na 14 grudnia 2026
 
-**YuFriend 0.1.0 (64) · zapis v19.** [Uproszczenia interfejsu](docs/interfejs-64.md) obejmują profil, potrzeby, pielęgnację, trening, wybór zabaw, Album, próbę opieki i ustawienia. Wydanie zawiera również [łazienkę Japandi, czytelniejszą mapę i szersze panoramy](docs/audyt-interfejsu-63.md) oraz [pakiety 59–61](docs/wdrozenie-59-61.md).
+**YuFriend 0.1.0 (66) · zapis v19.** [Pokój i podwórko Japandi](docs/interfejs-65.md) mają wspólne z łazienką światło dzienne i wieczorne. Zaproszenie Glorii i godzinę pobudki widać tylko raz. Przyciski pozostają dostępne również przy dużym zbliżeniu. [Uproszczenia interfejsu](docs/interfejs-64.md) obejmują profil, potrzeby, pielęgnację, trening, wybór zabaw, Album, próbę opieki i ustawienia. Wydanie zawiera również [łazienkę Japandi, czytelniejszą mapę i szersze panoramy](docs/audyt-interfejsu-63.md) oraz [pakiety 59–61](docs/wdrozenie-59-61.md).
 
 Jeżeli na przycisku w nagłówku widnieje **Próba**, grasz na osobnym zapisie. Wybór **Wróć do swojego psa** otwiera stan główny. Zapis próby pozostaje dostępny z ustawień. Postępy obu wersji są niezależne.
 

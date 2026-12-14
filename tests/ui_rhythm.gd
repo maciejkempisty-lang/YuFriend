@@ -44,7 +44,14 @@ func _run() -> void:
 	advance(4)
 	check(app.session.night_sleep and app.room.animator.current == "sleep", "inactivity eventually reaches the sleep animation")
 	check(app.room.pet_world.distance_to(RoomLayout.STATIONS.bed.stand) < 1, "bedtime walk places dog inside bed")
-	check(app.care_buttons.rest.caption == "Obudź" and app.companion_data.action == "rest", "both UI routes offer waking")
+	check(app.care_buttons.rest.is_visible_in_tree() and app.care_buttons.rest.caption == "Obudź" and app.companion_data.action == "rest", "wake control and action remain available")
+	check(app.companion_card.modulate.a > 0 and not app.care_status.visible, "scheduled wake time appears once")
+	check(not app.companion_action.is_visible_in_tree() and not app.room.prop_markers.bed.visible, "one wake button and no marker over the sleeping puppy")
+	app.room.content_bottom = app.room.hud_bottom + 16
+	app._refresh_companion()
+	check(app.companion_card.modulate.a == 0 and app.care_status.is_visible_in_tree() and app.care_status.text.contains("pobudka"), "wake time moves to care panel if the card is clipped")
+	app._fit_room()
+	advance(0.1)
 	await capture("rhythm-night-390.png")
 	app.room.care_requested.emit("pet")
 	advance(4)
@@ -112,6 +119,8 @@ func _run() -> void:
 	app._fit_room()
 	advance(0.1)
 	await capture("rhythm-wake-needs-320.png")
+	for badge: Control in app.room.prop_markers.values():
+		check(not badge.visible or not badge.get_rect().intersects(app.room.pet_screen_bounds()), "no prop badge covers the puppy after waking")
 	check(app.care_status.text.begins_with("Już nie śpię!") and app.safe_rect.encloses(app.care_status.get_global_rect()), "small-screen care panel shows wake needs when bubble has no room")
 	root.size = Vector2i(390, 844)
 	root.content_scale_size = root.size

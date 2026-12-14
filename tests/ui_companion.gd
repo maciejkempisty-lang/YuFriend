@@ -117,6 +117,7 @@ func _run() -> void:
 	await capture("companion-invitation-390.png")
 	check(app.companion_data.kind == "invitation" and app.companion_later.visible, "invitation returns when the need is satisfied")
 	check(app.care_status.text == "Gloria ma ochotę na piłkę. Rzucisz?", "care panel names the current dog and the actual invitation")
+	check(app.companion_card.modulate.a > 0 and not app.care_status.is_visible_in_tree(), "a visible invitation has no second caption")
 	game.pet.pet_name = "Fado"
 	app._refresh_companion()
 	check(app.care_status.text.begins_with("Fado "), "the caption follows renaming during an active invitation")
@@ -139,7 +140,7 @@ func _run() -> void:
 	app.room.content_bottom = app.room.hud_bottom + 16
 	await settle()
 	check(app.home_invite_actions.is_visible_in_tree() and app.companion_card.modulate.a == 0 and game.invitation_presented, "a clipped bubble moves its two responses into the care panel")
-	check(app.care_status.text == InitiativeSystem.invitation_text(game.pet, offer), "compact caption matches the invitation with visible response buttons")
+	check(app.care_status.is_visible_in_tree() and app.care_status.text == InitiativeSystem.invitation_text(game.pet, offer), "compact caption matches the invitation with visible response buttons")
 	check(app.safe_rect.encloses(app.home_invite_accept.get_global_rect()) and not app.navigation.get_global_rect().intersects(app.home_invite_accept.get_global_rect()) and app.care_actions.visible, "small phone keeps the invitation tappable alongside ordinary care")
 	await capture("companion-return-320.png")
 	app._show_profile()
