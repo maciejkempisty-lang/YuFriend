@@ -12,7 +12,11 @@ Z pakietu podpisanej aplikacji na Macu przeszło także 371 kontroli na syntetyc
 
 Na odizolowanej kopii danych pobranych z telefonu po instalacji wykonano z tego samego pakietu 31 kontroli. Obejmują odczyt obu zapisów i obu plików zapasowych, serce w nagłówku, aktywną próbę, trening, profil, podgląd zdjęcia, symulację błędu zapisu i bezpieczny powrót po ponowieniu. W próbie otwarcia starszego zapisu na Macu zachowano oryginał v18, opanowanie dziewięciu sztuczek, więź, zdjęcia i osiągnięcia. Sprawdzono osobno, że aktualizacja formy treningowej wynika wyłącznie ze zmiany dnia. Na telefonie przy instalacji nie przełączano zapisów. [Opis interfejsu i zrzuty na danych testowych](interfejs-64.md).
 
-Pierwszą próbę uruchomienia wersji 64 na telefonie po instalacji zablokował ekran blokady iOS.
+**Uruchomienie i automatyczny zapis na iPhonie.** Po odblokowaniu urządzenia 14 grudnia o 21:20 otwarto wersję 64. Bezpośrednio przed uruchomieniem 47 z 47 plików nadal miało identyczne sumy SHA-256 jak przed instalacją. Dwa zrzuty z telefonu pokazują aktywną próbę, nazwę Gloria, poziom „Nierozłączni ♥3”, prośbę o przytulenie po pobudce i późniejszy odpoczynek przy miskach. Ten sam proces działał po ponad minucie.
+
+Zapis aktywnej próby z 21:21:24 nastąpił 24,98 s po poprzednim. Poprzedni plik trafił bez zmian do `.bak`. W tym cyklu zmieniły się tylko czas, potrzeby i stan emocjonalny. W porównaniu ze stanem sprzed instalacji zachowały się oba zestawy dziewięciu umiejętności i ich forma, więź, trwałe osiągnięcia i wspomnienia, pliki zdjęć, rekordy, ustawienia, dekoracje i ogródek. Główny zapis i jego kopia są identyczne bajt po bajcie. Przy otwarciu próby nowa relacja „Kiedy Cię nie było” zastąpiła najstarszy z dziesięciu bieżących wpisów zgodnie z regułą Albumu. Odczyt stanu przypomnień wskazywał 23 oczekujące pozycje.
+
+Po automatycznym zapisie na Macu ponownie przeszło 31 kontroli na odizolowanej kopii pobranej z urządzenia. Na telefonie sprawdzono uruchomienie, zachowanie psa na ekranie oraz zapis. Nie rozgrywano rund ani nie przełączano zapisów. Kopie, zrzuty i wyniki pozostają lokalnie w `exports/ios-64/`.
 
 ## Build 63 · łazienka i panoramy · weryfikacja lokalna
 
