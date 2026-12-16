@@ -91,6 +91,8 @@ func describe(game: GameSession, visible_delta: float = 0.0) -> Dictionary:
 	# buttons ahead of generic thoughts about the very same need.
 	if not game.invitation.is_empty():
 		var kind: String = game.invitation.kind
+		if kind == "friend":
+			return _line("invitation", InitiativeSystem.invitation_text(pet, kind), "invite:friend", "Odwiedź", game)
 		var words: Array = YardInvitations.WORDS[kind] if YardInvitations.WORDS.has(kind) else INVITATIONS[kind]
 		var text: String = words[0]
 		if game.invitation.get("follow_up", false):

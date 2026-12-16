@@ -238,6 +238,7 @@ func _ready() -> void:
 	session.home_drink_started.connect(func(): room.animator.facing_left = true)
 	session.hide_revealed.connect(room.reveal_hide)
 	session.initiative_requested.connect(room.present_invitation)
+	session.social_visit_requested.connect(func(who: String): open_activity("visit_" + who))
 	session.ball_aim_requested.connect(_aim_ball)
 	session.touch_game_opened.connect(_show_touch_game)
 	session.touch_game_closed.connect(func(): play_dialog.hide())
@@ -1384,10 +1385,11 @@ func open_activity(kind: String) -> void:
 		session.say(reason)
 		return
 	_select_tab("care")
-	if kind in ActivityAccess.OUTSIDE and not session.in_yard:
+	if (kind in ActivityAccess.OUTSIDE or kind.begins_with("visit_")) and not session.in_yard:
 		yard_transition.start(true, kind)
 		return
-	if kind == "club": club.open()
+	if kind.begins_with("visit_"): club.open(false,kind.trim_prefix("visit_"))
+	elif kind == "club": club.open()
 	elif kind == "garden": _show_garden()
 	elif kind == "treasure": _show_yard_games()
 	elif kind in ["agility", "agility_long"]: session.timed_course.start(session, kind == "agility_long")
@@ -1844,7 +1846,7 @@ func _show_profile() -> void:
 	profile_traits.text = "Ulubiona nagroda: " + (REWARD_LABELS[session.pet.favorite_reward] if session.pet.milestones.has("favorite_reward") else "odkryjecie ją podczas ćwiczeń")
 	profile_life.text = "Samopoczucie: %s\nCharakter dnia: %s\n%s\n\nMałe dziwactwa\n%s" % [session.feeling_label(), LifeSystem.mood_label(session.pet), session.pet.life.mood_reason, "\n".join(PackedStringArray(LifeSystem.quirk_lines(session.pet)))]
 	profile_traits.text += "\nUlubione głaski: " + (WellbeingSystem.favorite_label(session.pet) if session.pet.milestones.has("cuddle_favorite") else "odkryjecie podczas przytulania")
-	profile_social.text = "Wasz rytm\n" + DailyRhythm.schedule_label(session.pet) + "\n" + InitiativeSystem.profile_text(session.pet)
+	profile_social.text = Neighbors.Growth.profile(session.pet) + "\n\nWasz rytm\n" + DailyRhythm.schedule_label(session.pet) + "\n" + InitiativeSystem.profile_text(session.pet)
 	var favorite_place := SharedActivities.favorite_place(session.pet)
 	if not favorite_place.is_empty(): profile_social.text += "\nUlubione miejsce · " + SharedActivities.PLACE_NAMES[favorite_place]
 	var habits := PersonalitySystem.habit_labels(session.pet)
@@ -2050,7 +2052,9 @@ func _refresh() -> void:
 	if session.outdoor_commands.phase == "praise": care_status.text = "Udało się! Pochwal, aby zaliczyć trening."
 	elif session.outdoor_commands.phase == "perform": care_status.text = "Wraca z piłką…" if command == "come" else "Zostań… spokojnie czekamy."
 	var visiting := session.visitors.active() and session.in_yard
+	room.fence_visitor.at_fence = true
 	room.fence_visitor.present(session.visitors.kind if visiting else "")
+	if visiting: room.fence_visitor.posture = session.visitors.posture()
 	visitor_toolbar.visible = visiting and selected_tab == "care"
 	visitor_soothe_button.visible = visiting
 	visitor_recall_button.visible = visiting
@@ -2208,6 +2212,13 @@ func _refresh() -> void:
 		today_button.reparent(today_parent)
 		if today_parent == today_home: today_home.move_child(today_button, 0)
 	var visitor_lines: PackedStringArray = []
+	var moments: Array = Neighbors.Growth.data(pet).get("album", [])
+	if not moments.is_empty():
+		visitor_lines.append("Album przyjaźni")
+		for m in moments:
+			var title: String = Neighbors.Growth.STORIES[m.guest] if m.activity == "story" and m.guest in Neighbors.Growth.STORIES else Neighbors.title(m.activity)
+			visitor_lines.append(Neighbors.Growth.memory(m, Neighbors.NAMES[m.guest], title))
+		visitor_lines.append("Przy płocie")
 	for guest in YardVisitors.KINDS + Neighbors.NEW:
 		visitor_lines.append("%s\n%s" % [Neighbors.NAMES[guest], Neighbors.describe(pet, guest)])
 	visitor_album_status.text = "\n\n".join(visitor_lines)

@@ -8,6 +8,7 @@ const SECOND_GESTURE_AT := 12.0
 # Leave the delivered ball on the rug, clear of the food and water bowls.
 const TOY_DELIVERY := Vector2(760, 322)
 const FOLLOW_UP := {
+	"friend": ["Kto czeka przy płocie?", "head_tilt_stand"],
 	"ball": ["Może jeden rzut?", "play_bow"],
 	"tug": ["Złap za koniec liny!", "tail_wag_stand"],
 	"cups": ["Gdzie schowasz smakołyk?", "sniff"],
@@ -65,6 +66,9 @@ static func choose(pet: PetState, roll: float = -1.0, quiet_hours: bool = false,
 	return "cuddle"
 
 static func invitation_text(pet: PetState, kind: String) -> String:
+	if kind == "friend":
+		var neighbors := preload("res://scripts/systems/neighborhood.gd")
+		return "Pójdziemy na podwórko? Może czeka tam %s." % neighbors.NAMES.get(neighbors.favorite(pet),"przyjaciel")
 	return {
 		"ball": "%s ma ochotę na piłkę. Rzucisz?",
 		"tug": "%s zaprasza do zabawek. Może przeciąganie liny?",

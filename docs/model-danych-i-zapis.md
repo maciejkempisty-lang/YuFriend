@@ -4,15 +4,20 @@
 
 ## Format danych
 
-Stan jednego psa w buildzie 75 to JSON z polami `schema_version` równym 19 oraz `pet` zawierającym dane psa. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
+Stan jednego psa w buildzie 78 to JSON z polami `schema_version` równym 19 oraz `pet` zawierającym dane psa. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
 
 Źródłem formatu jest [PetState.to_dict() i from_dict()](../scripts/model/pet_state.gd). Wersję i obsługę plików określa [SaveSystem](../scripts/systems/save_system.gd).
 
 ### Bieżące rozszerzenia v19
 
+- [Wersja 78](wdrozenie-76-78.md) zachowuje wersję schematu. Opcjonalne pole `social.growth` powstaje po aktywności psa. Otwarcie profilu czy listy znajomych nie zmienia danych. Początkowe wartości sześciu cech wynikają z dotychczasowego temperamentu. `traits` ma limit 95 na cechę, a `day` i `gains` ograniczają dzienny wzrost każdej cechy do 3. `habits` mieści do 12 różnych zwyczajów.
+- `bonds` przechowuje dla ośmiu znajomych wartości `trust`, `affinity` i `team` w zakresie 0–100, dzień i liczbę interakcji uwzględnianych w tym dniu, ostatnią aktywność i, jeśli dotyczy, ukończone rozdziały (0–3) lub kolor kwiatu. Cofnięcie daty nie daje dodatkowego wzrostu. Przerwa nie obniża cech ani przyjaźni.
+- `social.growth.album` mieści osiem ostatnich wspólnych zdarzeń. Zawiera identyfikatory postaci, aktywności i zdarzenia oraz dzień. Gra pomija identyczne wpisy występujące bezpośrednio po sobie. To osobna lista od osiągnięć i dziesięciu ostatnich relacji. Zdjęcia korzystają z istniejącego zapisu `photos` i katalogu PNG. Pochwała zatwierdza rozdział, zapis przyjaźni i rozwój cech w tej samej transakcji. Po błędzie zapisu gra przywraca poprzedni stan.
+
+
 - [Wersja 75](wdrozenie-73-75.md) dodaje opcjonalny słownik `social.neighborhood` tylko po spotkaniu, udziale w rotacji gości lub zakończeniu aktywności. Sam odczyt starego zapisu nie tworzy słownika. Liczniki są walidowane przed odczytem i ponownym zapisem.
 - `friends` przechowuje ostatni dzień, liczbę różnych dni do pięciu, liczbę wspólnych aktywności i ostatnią aktywność dla maksymalnie ośmiu gości. Dotychczasowe wpisy o przyjaźniach nadal się liczą. `turn`, `next` i `last` sterują dodatkowymi wizytami. Stare pole `yard_routines.visitor_next` nadal mieści się w przedziale 0–2.
-- `records` zawiera liczbę rund, rekord do 5 i poziom od 1 do 3 dla każdej z sześciu gier. `academy` zapisuje etapy do 4 dla ośmiu nowych i dziewięciu wcześniejszych komend. Dziewięć podstawowych umiejętności zachowuje swoje procenty i formę. Etap rundy i pozycje palców pozostają w pamięci sesji. Pochwała rozlicza wynik najwyżej raz, z kontrolą tożsamości psa i ścieżki zapisu.
+- `records` zawiera liczbę rund, rekord do 5 i poziom od 1 do 3 dla każdej z dwunastu gier w wersji 78. W trybie bez punktów rekordy pozostają bez zmian. `academy` zapisuje etapy do 4 dla ośmiu nowych i dziewięciu wcześniejszych komend. Dziewięć podstawowych umiejętności zachowuje swoje procenty i formę. Etap rundy i pozycje palców pozostają w pamięci sesji. Pochwała rozlicza wynik najwyżej raz, z kontrolą tożsamości psa i ścieżki zapisu.
 
 - [Wersja 72](wdrozenie-70-72.md) zachowuje schemat v19. W pliku `pet.json.games.cfg` wyniki wariantów trafiają do sekcji `passes`, `tag_alt`, `bubbles_alt` i `agility_long`. Czasy przejazdów bez błędów mają osobne sekcje `agility_clean` i `agility_long_clean`. Podania i aport liczą się wspólnie w historii preferencji piłki. W `pet.json.tug.cfg` pole `playful` przechowuje rekord psotnej liny obok dotychczasowego `best`.
 - Po wybraniu „Zapamiętaj pokaz” sekcja `duet` w `pet.json.games.cfg` przechowuje trzy albo cztery komendy w `moves` i identyfikator psa w `owner`. Gra sprawdza właściciela, długość układu i znajomość każdego ruchu przed użyciem. Brak tej sekcji oznacza, że nie ma jeszcze zapamiętanego pokazu.

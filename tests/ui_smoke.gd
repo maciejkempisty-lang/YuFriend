@@ -685,14 +685,14 @@ func _test_music() -> void:
 
 func _test_effects() -> void:
 	var loaded_count := 0
-	var valid_recordings: bool = app.effects.recordings.size() == 12
+	var valid_recordings: bool = app.effects.recordings.size() == 18
 	for id in SoundEffects.GROUPS:
 		var variants: Array = app.effects.recordings.get(id, [])
 		valid_recordings = valid_recordings and variants.size() == maxi(1, SoundEffects.GROUPS[id][1])
 		for recording in variants:
 			loaded_count += 1
 			valid_recordings = valid_recordings and recording is AudioStreamWAV and recording.mix_rate == 48000 and not recording.stereo and recording.loop_mode == AudioStreamWAV.LOOP_DISABLED and recording.get_length() > 0 and recording.get_length() <= 3
-	check(valid_recordings and loaded_count == 23, "all 23 production effects load in 12 groups as short mono 48 kHz one-shots")
+	check(valid_recordings and loaded_count == 31, "all 31 production effects load in 18 groups as short mono 48 kHz one-shots")
 	check(app.effects.recordings["step"].all(func(recording): return recording.get_length() <= 0.17), "footstep one-shots end before the next walking contact")
 	var heard: Array[String] = []
 	var game := GameSession.new()

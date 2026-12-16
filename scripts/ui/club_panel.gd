@@ -1,6 +1,8 @@
 extends Control
 
 const N := preload("res://scripts/systems/neighborhood.gd")
+const Growth := preload("res://scripts/systems/social_growth.gd")
+const Pair := preload("res://scripts/systems/duo_adventure.gd")
 const Round := preload("res://scripts/systems/team_round.gd")
 const Field := preload("res://scripts/ui/club_field.gd")
 const GUESTS := {"sit": "post", "paw": "post", "stay": "figa", "come": "cat", "bow": "figa", "bark": "gardener", "spin": "figa", "lie": "luna", "roll": "bruno"}
@@ -41,9 +43,18 @@ var path := ""
 var buttons := {}
 var last_safe := Rect2()
 var original_focus: Control
+var casual := false
+var shot_taken := false
+var shot_notice := ""
+var melody := AudioStreamPlayer.new()
+var last_beat := -1
+var notes := {}
+var dancing := false
 
 func setup(parent: GameUI) -> void:
 	app = parent
+	add_child(melody)
+	melody.volume_db = -12.0
 	run = app.session.club
 	hide()
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -102,8 +113,8 @@ func _fit() -> void:
 	var h := minf(724, safe.size.y - 16)
 	var play := page == "round"
 	var reserve := 380
-	if play and game != "mirror":
-		reserve = 342 if game in ["lesson", "seek", "trail", "race"] else 298
+	if play and game not in ["mirror","roam"]:
+		reserve = 356 if game in ["lesson","seek","trail","race","story"] or grid.get_child_count() > grid.columns or game in Growth.EXTRAS else 298
 	var view_h := minf(w * 0.68, clampf(h - reserve, 128, 300 if play else 212))
 	if play: h = minf(h, view_h + reserve + 22)
 	field.custom_minimum_size.y = view_h
@@ -147,6 +158,7 @@ func close() -> void:
 	if not visible: return
 	field.reset_input()
 	run.abort(app.session)
+	_stop_music()
 	field.guest.present("")
 	hide()
 	page = ""
@@ -200,39 +212,94 @@ func _menu() -> void:
 			hint.text = "Wybierz przyjaciela lub zaproś go do wspólnej gry."
 			_add("games", "Wspólne gry", true)
 			_add("academy", "Akademia")
+			_add("stories","Historie")
+			_add("yard","Swobodna zabawa")
 			for key in N.ALL:
 				_add(key, N.NAMES[key] + "\n" + N.LEVELS[N.level(pet, key)])
 		"friend":
 			title.text = N.NAMES[who]
 			subtitle.text = N.describe(pet, who)
+			var rel := Growth.relation(pet, who)
 			hint.text = N.BIO[who]
+			if not rel.is_empty():
+				var last: String = rel.get("last", "")
+				if last in N.games(): hint.text = "Pamięta ostatnią zabawę · " + N.title(last)
+				if who == "gardener" and rel.has("flower"): hint.text = "Ostatnio rozkwitł " + ["żółty tulipan.", "różowy kwiat.", "niebieski len."][int(rel.flower)]
+			if who in N.DOGS:
+				var chosen := Growth.preference(pet, who)
+				_add("offer", "Zaproszenie\n" + N.title(chosen), true)
+				if chosen != "roam": _add("roam", "Swobodna zabawa")
+			if who in Growth.STORIES:
+				var part := Growth.chapter(pet, who)
+				_add("story", "Historia\n" + ("Ukończona" if part >= 3 else "Rozdział %d" % (part+1))).disabled = part >= 3
+			_add("bond", "Nasza przyjaźń")
 			_add("meet", {"figa": "Przywitaj się", "luna": "Odpocznijcie", "bruno": "Znajdź skarb", "post": "Odbierz paczkę", "gardener": "Posadź kwiat", "cat": "Poczekaj obok", "bird": "Powtórz rytm", "butterfly": "Śledź motyla"}[who], true)
 			var key: String = N.SCENARIOS[who]
 			if key in N.COMMANDS or TrainingSystem.unlock_reason(pet, key).is_empty():
 				_add("scenario", "Ćwicz · " + str(N.COMMANDS.get(key, TrainingSystem.LABELS.get(key, ""))))
 			if who in N.DOGS:
 				for k in N.LIKES[who]: _add(k, N.GAMES[k])
+				for k in Growth.EXTRAS: _add(k, N.title(k))
 			if N.level(pet, who) >= 4: _add("ritual", N.RITUALS[who])
+		"bond":
+			title.text = N.NAMES[who]
+			subtitle.text = N.LEVELS[N.level(pet, who)]
+			hint.text = Growth.summary(pet, who, N.level(pet, who))
+			grid.columns = 1
+			for m in Growth.data(pet).get("album", []):
+				if m.guest != who: continue
+				var note := app._label(Growth.memory(m, N.NAMES[who], N.title(m.activity)), 14)
+				note.size_flags_horizontal = SIZE_EXPAND_FILL
+				note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+				grid.add_child(note)
+			if not grid.get_child_count(): _add("meet","Spędźmy chwilę razem",true)
+		"stories":
+			title.text = "Historie"
+			field.preview = "post"
+			subtitle.text = "Z podwórka"
+			hint.text = "Każdy rozdział kończy się pochwałą. Wróć, kiedy zechcesz."
+			grid.columns = 1
+			for k in Growth.STORIES:
+				var part := Growth.chapter(pet, k)
+				_add("story_"+k, Growth.STORIES[k] + (" · ✓" if part >= 3 else " · %d/3" % [part+1])).disabled = part >= 3
+		"chapter":
+			var part := Growth.chapter(pet,who)
+			title.text = Growth.STORIES[who]
+			grid.columns = 1
+			if part < 3:
+				subtitle.text = "%d/3 · %s" % [part+1, Pair.CHAPTERS[who][part][0]]
+				hint.text = Pair.CHAPTERS[who][part][1]
+				_add("start","Zaczynamy",true)
+			else:
+				subtitle.text = "Historia ukończona"
+				hint.text = "Wspomnienie jest już w Albumie."
+		"yard":
+			title.text = "Swobodna zabawa"
+			field.preview = "luna"
+			subtitle.text = "Bez punktów i limitu czasu"
+			hint.text = "Zaproś pieska. Możesz dołączyć w każdej chwili."
+			for dog in N.DOGS: _add("free_"+dog,N.NAMES[dog])
 		"games":
 			title.text = "Wspólne gry"
 			field.preview = "bruno"
 			subtitle.text = "Dwa pieski, jedna drużyna"
 			hint.text = "Wybierz zabawę. Potem zdecydujesz, kogo zaprosić."
-			for key in N.GAMES:
+			for key in Growth.EXTRAS.keys() + N.GAMES.keys():
 				var rec := N.record(pet, key)
-				_add(key, N.GAMES[key] + ("\nRekord %d/5" % rec.best if rec.plays > 0 else ""))
+				_add(key, N.title(key) + ("\nRekord %d/5" % rec.best if rec.plays > 0 else ""))
 		"partner":
-			title.text = N.GAMES[game]
+			title.text = N.title(game)
 			subtitle.text = "Z kim zagramy?"
-			hint.text = INTRO[game]
+			hint.text = INTRO.get(game,Pair.INTRO.get(game,""))
 			field.preview = "figa"
 			for dog in N.DOGS: _add(dog, N.NAMES[dog] + "\n" + {"figa": "Szybka", "bruno": "Dobry nos", "luna": "Spokojna"}[dog])
 		"ready":
-			title.text = N.GAMES[game]
+			title.text = N.title(game)
 			subtitle.text = pet.pet_name + " i " + N.NAMES[who] + " · poziom %d" % N.record(pet, game).level
-			hint.text = INTRO[game]
+			hint.text = INTRO.get(game,Pair.INTRO.get(game,""))
 			grid.columns = 1
 			_add("start", "Zaczynamy", true)
+			_add("casual", "Bez punktów" if not casual else "Bez punktów ✓ · włącz ocenę")
 			if game in ["relay", "mirror", "seek"]:
 				_add("turn", "Zamień role" if not swapped else "Przywróć role")
 				if swapped: hint.text = {"mirror": "Ty wybierasz sztuczki, a drugi pies je powtarza.", "seek": "Najpierw chowasz swojego pieska.", "relay": "Zmieniamy kolejność przy piłce."}[game]
@@ -277,14 +344,18 @@ func _back() -> void:
 				close()
 				return
 			page = "hub"
-		"friend", "games": page = "hub"
+		"friend", "games", "stories", "yard": page = "hub"
+		"chapter": page = return_page
+		"bond": page = "friend"
 		"partner": page = "games"
 		"ready": page = return_page
 		"round":
 			field.reset_input()
 			run.abort(app.session)
-			page = return_page if not game in N.GAMES else "ready"
+			page = return_page if not game in N.games() else "ready"
 			if page == "academy" or page == "advanced": who = ""
+			if game == "story" and Growth.chapter(app.session.pet, who) < 3: page = "chapter"
+			_stop_music()
 			app._refresh()
 	if page == "hub": who = ""
 	_menu()
@@ -292,6 +363,25 @@ func _back() -> void:
 func _pick(key: String, stamp: int) -> void:
 	if stamp != revision or not visible: return
 	if page == "round":
+		if key == "photo":
+			_photo()
+			return
+		if key == "next":
+			run.abort(app.session)
+			page = "chapter"
+			_menu()
+			return
+		if key == "suggest":
+			game = run.replay_suggestion
+			swapped = false
+			casual = false
+			run.abort(app.session)
+			return_page = "friend"
+			if game == "roam": _start()
+			else:
+				page = "ready"
+				_menu()
+			return
 		if key == "praise":
 			run.praise(app.session)
 		elif key in ["again", "swap"]:
@@ -301,7 +391,27 @@ func _pick(key: String, stamp: int) -> void:
 		else: run.choose(key)
 		_sync()
 		return
-	if key in ["games", "advanced", "academy"]:
+	if key == "offer":
+		key = Growth.preference(app.session.pet, who)
+	if key == "story" or key.begins_with("story_"):
+		return_page = page
+		if key != "story": who = key.trim_prefix("story_")
+		game = "story"
+		calm = true
+		command = ""
+		swapped = false
+		page = "chapter"
+	elif key == "roam" or key.begins_with("free_"):
+		return_page = page
+		if key != "roam": who = key.trim_prefix("free_")
+		game = "roam"
+		swapped = false
+		command = ""
+		calm = true
+		_start()
+		return
+	elif key == "casual": casual = not casual
+	elif key in ["games", "advanced", "academy", "yard", "stories", "bond"]:
 		page = key
 		if key == "games": who = ""
 	elif key in N.ALL:
@@ -311,7 +421,8 @@ func _pick(key: String, stamp: int) -> void:
 			return_page = "partner"
 			page = "ready"
 		else: page = "friend"
-	elif key in N.GAMES:
+	elif key in N.games():
+		casual = false
 		game = key
 		swapped = false
 		command = ""
@@ -344,10 +455,13 @@ func _start() -> void:
 		if run.phase == "result": run.result = blocked
 		hint.text = blocked
 		return
-	if not run.start(s, game, who, calm, command, swapped):
+	if not run.start(s, game, who, calm, command, swapped, 0, casual):
 		hint.text = "Dokończmy poprzednią czynność."
 		return
 	page = "round"
+	shot_taken = false
+	shot_notice = ""
+	last_beat = -1
 	field.reset_input()
 	field.last_clip = ""
 	current = ""
@@ -356,10 +470,17 @@ func _start() -> void:
 
 func _sync() -> void:
 	var state := "%s/%s/%d/%d/%d/%s" % [run.phase, run.motion, run.turn, run.index, run.shown, run.lesson.key]
+	if run.phase == "adventure":
+		var a := run.pair
+		state += "/%s/%d/%d/%d/%s" % [a.action,a.slot,a.taps,int(a.effect > 0),str(a.calm)]
+		if game == "dance": _music(a.beat)
+		if game == "roam": state += str(a.free_elapsed >= 2.0)
+	else: _stop_music()
+	state += "/" + str(run.offer_help())
 	if run.cue_event != heard:
 		heard = run.cue_event
-		app.effects.play_effect("brush")
-	hint.text = run.hint()
+		app.effects.play_effect(run.cue_sound)
+	hint.text = run.hint() if shot_notice.is_empty() else shot_notice
 	if state == current: return
 	current = state
 	_clear()
@@ -373,6 +494,10 @@ func _sync() -> void:
 	back.text = "Wróć"
 	var choices: Array = []
 	match run.phase:
+		"adventure":
+			choices = run.pair.choices().duplicate(true)
+			if game == "story": subtitle.text += " · %d/3" % (run.pair.chapter + 1)
+			if not run.pair.calm and not choices.is_empty(): choices.append(["slow","Zwolnij"])
 		"greet": choices = [["bow", "Ukłon"], ["sit", "Spokojny siad"]]
 		"free", "rush": choices = [["stay", "Zostań"], ["go", "Biegnij"]]
 		"bring": choices = [["come", "Przyjdź"]]
@@ -398,13 +523,21 @@ func _sync() -> void:
 		"song": choices = [["beat", "Stuknij"]]
 		"praise": choices = [["praise", "Pochwal"]]
 		"result":
-			choices = [["again", "Jeszcze raz"]]
+			if game != "story" or not run.saved: choices = [["again", "Jeszcze raz"]]
+			elif Growth.chapter(app.session.pet,who) < 3: choices = [["next","Dalej"]]
 			if game in ["mirror", "relay", "seek"]: choices.append(["swap", "Zamień role"])
+			if run.saved and app.session.in_yard: choices.append(["photo","Zrób zdjęcie"])
+			if not run.replay_suggestion.is_empty() and run.replay_suggestion != game:
+				choices.append(["suggest", "Propozycja\n" + N.title(run.replay_suggestion)])
+	if run.offer_help(): choices.append(["rescue","Pomóż"])
 	if run.phase in ["race", "pull", "relax", "scent", "search"] and not run.calm:
 		choices.append(["help", "Zwolnij"])
-	grid.columns = 1 if choices.size() < 2 else (3 if choices.size() == 3 or (choices.size() == 6 and app.safe_rect.size.x >= 370) else 2)
+	# Keep long game titles intact on compact result cards.
+	var three_across := choices.size() == 3 and (run.phase != "result" or app.safe_rect.size.x >= 390)
+	grid.columns = 1 if choices.size() < 2 else (3 if three_across or (choices.size() == 6 and app.safe_rect.size.x >= 370) else 2)
 	for pair in choices:
-		_add(pair[0], pair[1], choices.size() == 1 or pair[0] == "again")
+		var ctl := _add(pair[0], pair[1], choices.size() == 1 or pair[0] == "again")
+		if pair[0] == "finish": ctl.disabled = run.pair.free_elapsed < 2.0
 	_fit()
 
 func _process(_delta: float) -> void:
@@ -419,3 +552,57 @@ func _process(_delta: float) -> void:
 			close()
 			return
 		_sync()
+
+func _photo() -> void:
+	var s := app.session
+	if shot_taken or app.taking_photo or run.phase != "result" or not run.saved: return
+	if s.pet.photos.size() >= KeepsakeSystem.MAX_PHOTOS:
+		shot_notice = "Album jest pełny. Wszystkie zdjęcia pozostały na miejscu."
+		return
+	app.taking_photo = true
+	var stamp := revision
+	await RenderingServer.frame_post_draw
+	app.taking_photo = false
+	if not visible or revision != stamp or not app.app_foreground or not s.active or s.suspended or not field.is_visible_in_tree(): return
+	if s.pet.pet_id != owner_id or s.storage.path != path or run.phase != "result" or not run.saved: return
+	var image := get_viewport().get_texture().get_image()
+	var box := Rect2i(field.get_global_transform_with_canvas() * Rect2(Vector2.ZERO,field.size))
+	box = box.intersection(Rect2i(Vector2i.ZERO,image.get_size()))
+	if not box.has_area(): return
+	var caption := "%s i %s · %s" % [s.pet.pet_name, N.NAMES[who], run.caption()]
+	shot_taken = KeepsakeSystem.save_photo(s,image.get_region(box),caption)
+	shot_notice = "Zdjęcie jest już w Albumie." if shot_taken else "Nie udało się zapisać zdjęcia."
+	if shot_taken and buttons.has("photo"): buttons.photo.disabled = true
+
+# A short plucked note on each beat. The visual pulse and audio use the same clock.
+func _music(beat: int) -> void:
+	if not app.music.enabled or not app.app_foreground or app.music.backgrounded:
+		_stop_music()
+		return
+	if not dancing:
+		app.music.stream_paused = true
+		dancing = true
+	if beat < 0 or beat == last_beat: return
+	last_beat = beat
+	var note: int = [0,4,7,9,7,4,2,7][beat % 8]
+	if not notes.has(note):
+		var wav := AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.mix_rate = 22050
+		var bytes := PackedByteArray()
+		bytes.resize(17640)
+		for i in 8820:
+			var t := float(i) / wav.mix_rate
+			var w := t * TAU * 329.63 * pow(2.0, note / 12.0)
+			var envelope := minf(1.0, t * 160) * exp(-8*t) * minf(1,(0.4-t)*50)
+			bytes.encode_s16(i*2,roundi(19000*envelope*(sin(w)+0.25*sin(2*w)+0.14*sin(w/2))))
+		wav.data = bytes
+		notes[note] = wav
+	melody.stream = notes[note]
+	melody.play()
+
+func _stop_music() -> void:
+	if not dancing: return
+	dancing = false
+	melody.stop()
+	app.music.stream_paused = not app.music.enabled or app.music.backgrounded

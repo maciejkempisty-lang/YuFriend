@@ -55,6 +55,22 @@ func _run() -> void:
 	app.session.sound_requested.connect(_hear)
 	app.room.sound_requested.connect(_hear)
 	check(app.effects.recordings.bark.size() == 3, "all three production bark recordings load")
+	for id in ["disc","earth","door","parcel","bird_call","chirp"]:
+		var bank: Array = app.effects.recordings[id]
+		check(bank.size()==(2 if id in ["disc","earth"] else 1),"production variants "+id)
+		for clip in bank:
+			await _reset()
+			app.effects.recordings[id] = [clip]
+			check(app.effects.play_effect(id) and _effect_is_playing(id),"production sound "+id)
+			check(not app.effects.play_effect(id),"cooldown "+id)
+			app.effects.set_backgrounded(true)
+			check(not _effect_is_playing(id) and not app.effects.play_effect(id),"suspend "+id)
+			app.effects.set_backgrounded(false)
+			app.effects._last_played.clear()
+			app.effects.set_enabled(false)
+			check(not app.effects.play_effect(id),"muted "+id)
+			app.effects.set_enabled(true)
+		app.effects.recordings[id] = bank
 	var barks: Array = app.effects.recordings.bark
 	for index in barks.size():
 		await _reset()

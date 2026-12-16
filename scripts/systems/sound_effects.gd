@@ -16,6 +16,12 @@ const GROUPS := {
 	"ball_roll": ["ball_roll", 1, -20.0, 0.5],
 	"success": ["training_success", 0, -18.0, 0.5],
 	"ui": ["ui_tap", 0, -24.0, 0.08],
+	"disc": ["disc_cast", 2, -17.0, 0.65],
+	"earth": ["soft_dig", 2, -11.0, 0.55],
+	"parcel": ["parcel_paper", 0, -7.0, 0.75],
+	"door": ["door_tap", 0, -13.0, 0.75],
+	"chirp": ["sparrow_note", 0, -24.0, 0.30],
+	"bird_call": ["sparrow_call", 0, -24.0, 3.0],
 }
 const MAX_VOICES := 4
 var enabled := true

@@ -15,6 +15,15 @@ var kind := ""
 var phase := ""
 var reaction := ""
 var familiar := false
+var invitation := ""
+var offered := false
+
+func posture() -> String:
+	if phase == "together": return "joy"
+	if kind == "luna": return "lie"
+	if kind == "bruno": return "sniff"
+	if kind == "figa": return "bow" if not offered else "joy"
+	return "stand"
 var remaining := 0.0
 var response_left := 0.0
 var wait_left := FIRST_WAIT
@@ -32,6 +41,20 @@ static func reaction_for(traits: Dictionary, guest: String, familiarity: int = 0
 	var stimulus: float = {"bird": 0.8, "butterfly": 0.55, "cat": 1.0}.get(guest, 0.8)
 	if float(traits.sensitivity) * stimulus - float(traits.sociability) * 0.2 - comfort * 0.11 > 0.52:
 		return "wary" if comfort > 0 else "shy"
+	# Young, excitable dogs can bark. Patience and recognition open up quieter greetings.
+	if comfort > 0 or (traits.patience >= 0.5 and (guest in Neighbors.NEW or traits.sociability >= 0.6)):
+		match guest:
+			"figa": return "bow" if comfort > 0 else "bark"
+			"bruno": return "sniff" if comfort > 0 else "curious"
+			"luna": return "lie" if comfort >= 2 else "calm"
+			"gardener": return "sniff" if comfort >= 1 else "curious"
+			"post": return "paw" if familiarity >= 4 else "sit"
+			"cat":
+				if traits.curiosity >= 0.5: return "lie" if comfort >= 3 else "wary"
+			"bird":
+				if traits.curiosity >= 0.5: return "listen" if comfort < 2 else "sit"
+			"butterfly":
+				if traits.curiosity >= 0.5: return "bow" if comfort >= 3 else "curious"
 	if float(traits.curiosity) * 0.7 + float(traits.sociability) * 0.3 - float(traits.patience) * 0.25 > 0.55 + comfort * 0.04: return "bark"
 	return "curious" if float(traits.curiosity) >= 0.5 else "calm"
 
@@ -53,6 +76,19 @@ func start(s: GameSession, guest: String, scheduled := false) -> bool:
 	phase = "watch"
 	familiar = was_known
 	reaction = reaction_for(s.pet.traits, guest, Neighbors.level(s.pet, guest))
+	var v := Neighbors.Growth.values(s.pet)
+	var friendship := Neighbors.Growth.relation(s.pet, guest)
+	if reaction == "shy" and v.brave >= 50: reaction = "wary"
+	if reaction == "bark" and (s.pet.life.mood in ["calm", "sleepy"] or s.pet.fatigue >= 45): reaction = "calm"
+	if reaction == "wary" and int(friendship.get("trust", 0)) >= 25: reaction = "sniff"
+	if guest in Neighbors.DOGS and reaction not in ["shy","wary"] and (s.pet.fatigue >= 60 or s.pet.needs.energy < 40): reaction = "lie"
+	offered = false
+	invitation = ""
+	if guest in Neighbors.DOGS and reaction not in ["shy", "wary"]:
+		var suggested := Neighbors.Growth.preference(s.pet, guest)
+		if suggested == "roam": invitation = "Odpoczniemy razem?"
+		elif suggested == friendship.get("last", ""): invitation = "Rewanż? " + Neighbors.title(suggested)
+		else: invitation = "Zaproszenie · " + Neighbors.title(suggested)
 	remaining = 30
 	s.activity = "visitor"
 	s.activity_left = 0
@@ -62,7 +98,8 @@ func start(s: GameSession, guest: String, scheduled := false) -> bool:
 		s.destination_requested.emit(SAFE_SPOT if reaction == "shy" else Vector2(980, 310))
 		s.clip_requested.emit("walk")
 	else:
-		s.clip_requested.emit("bark_stand" if reaction == "bark" else ("head_tilt_stand" if reaction == "wary" else "tail_wag_stand"))
+		s.clip_requested.emit({"bark":"bark_stand", "wary":"head_tilt_stand", "listen":"head_tilt_stand", "sniff":"sniff", "bow":"play_bow", "paw":"give_paw", "lie":"lie_down", "sit":"sit_down"}.get(reaction, "tail_wag_stand"))
+	if guest == "bird" and s.attention_available: s.sound_requested.emit("bird_call")
 	s.say(hint())
 	s.visitor_appeared.emit()
 	s.changed.emit()
@@ -74,9 +111,10 @@ func hint() -> String:
 	if phase == "soothe": return "Spokojnie, jestem przy Tobie…"
 	if phase == "greet": return "Spokojne powitanie. Dajemy sobie czas na poznanie."
 	if phase == "together": return "Chwila razem przy płocie. Tak rośnie przyjaźń."
+	if offered and not invitation.is_empty(): return Neighbors.NAMES[kind] + " · " + invitation
 	if kind in Neighbors.NEW and reaction not in ["shy", "wary"]:
 		return Neighbors.NAMES[kind] + (" · Znowu razem! " if familiar else " · ") + str({"figa": "Zaprasza do piłki.", "bruno": "Złapał trop!", "luna": "Czeka w cieniu.", "post": "Paczka dla nas!", "gardener": "Przyniosła nasiona."}[kind])
-	var text: String = {"wary": "Zna ten zapach, obserwuje ostrożnie", "shy": "Cofa się niepewnie", "bark": "Szczeka z emocji", "curious": "Podchodzi zaciekawiona", "calm": "Spokojnie obserwuje"}[reaction]
+	var text: String = {"bow":"Zaprasza ukłonem", "lie":"Kładzie się obok", "sit":"Siada spokojnie", "sniff":"Poznaje zapach", "listen":"Nasłuchuje", "paw":"Podaje łapę", "wary": "Zna ten zapach, obserwuje ostrożnie", "shy": "Cofa się niepewnie", "bark": "Szczeka z emocji", "curious": "Podchodzi zaciekawiona", "calm": "Spokojnie obserwuje"}[reaction]
 	return "%s · %s%s" % [Neighbors.NAMES[kind], "Znowu razem! " if familiar else "", text]
 
 func respond(s: GameSession, choice: String) -> bool:
@@ -112,6 +150,10 @@ func advance(s: GameSession, delta: float) -> void:
 			finish(s, "Gość rusza dalej. Czas odpocząć.")
 			return
 		remaining -= delta
+		if not offered and not invitation.is_empty() and phase == "watch" and remaining <= 24 and s.attention_available:
+			offered = true
+			s.say(hint())
+			s.changed.emit()
 		if phase in ["soothe", "greet", "together"]:
 			response_left -= delta
 			if response_left <= 0:

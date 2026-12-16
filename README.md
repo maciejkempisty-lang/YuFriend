@@ -13,7 +13,9 @@ Zrzuty z wersji komputerowej, wykonane na syntetycznym zapisie testowym.
 
 ## Stan na 16 grudnia 2026
 
-**YuFriend 0.1.0 (75) · zapis v19.** [Pakiety 73–75](docs/wdrozenie-73-75.md) dodają pięcioro nowych gości, sześć gier z drugim psem i Akademię. Otwórz **Pobaw się → Znajomi** lub **Trening → Akademia**. W Akademii czeka osiem nowych komend i dziewięć sytuacji do przećwiczenia ze znanymi sztuczkami.
+**YuFriend 0.1.0 (78) · zapis v19.** [Pakiety 76–78](docs/wdrozenie-76-78.md) rozwijają charakter psa i znajomości. Dotknij imienia, żeby poznać nowe cechy i zwyczaje. W **Pobaw się → Znajomi** znajdziesz pięć historii, dwanaście gier w parze i swobodną zabawę z Figą, Brunem lub Luną.
+
+[Pakiety 73–75](docs/wdrozenie-73-75.md) dodają pięcioro nowych gości, sześć gier z drugim psem i Akademię. Otwórz **Pobaw się → Znajomi** lub **Trening → Akademia**. W Akademii czeka osiem nowych komend i dziewięć sytuacji do przećwiczenia ze znanymi sztuczkami.
 
 [Pakiety 70–72](docs/wdrozenie-70-72.md) dodają pięć wariantów zabaw, powtórki rzutu frisbee i pokazy złożone z trzech lub czterech sztuczek. Wybierz **Pobaw się → Wszystkie zabawy → Nowe warianty** lub **Trening → Pokaz**.
 
@@ -106,7 +108,7 @@ Gotowa obsługa `AnimatedSprite2D` obejmuje 22 nazwy klipów, przejścia między
 
 ## Dźwięk
 
-Muzyka z dostarczonego `video2.mp4` gra cicho w pętli. Pakiet 22 efektów ElevenLabs obejmuje szczeknięcia, kroki, jedzenie, głaskanie z piskiem radości, czesanie, piłkę i trening. 19 nagrań jest używanych teraz; trzy odbicia czekają na odpowiednią animację. Muzykę i efekty wyciszysz osobno w Ustawieniach pod zębatką. Odtwarzanie jest lokalne, bez API. [Źródła, przygotowanie i zakres weryfikacji audio](assets/audio/sfx/README.md).
+Muzyka z dostarczonego `video2.mp4` gra cicho w pętli. Gra wczytuje 31 krótkich nagrań w 18 grupach. Wersja 78 dodaje osiem próbek ElevenLabs do frisbee, kopania, doręczania przesyłek i spotkań z ptakiem. Muzykę i efekty wyciszysz osobno w Ustawieniach pod zębatką. Odtwarzanie jest lokalne, bez API. [Źródła, przygotowanie i zakres weryfikacji audio](assets/audio/sfx/README.md).
 
 ## Szeroki pokój
 

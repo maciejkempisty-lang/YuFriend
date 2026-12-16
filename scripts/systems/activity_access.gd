@@ -28,6 +28,7 @@ static func requirement(pet: PetState, key: String) -> String:
 
 static func reason(s: GameSession, task: String) -> String:
 	task = task.trim_prefix("play/")
+	if task.begins_with("visit_"): task = "club"
 	if task == "album" or task == "together": return ""
 	if not s.writable: return "Najpierw trzeba odzyskać poprawny zapis."
 	if task == "wake": return "" if s.is_sleeping() else "Piesek już nie śpi."

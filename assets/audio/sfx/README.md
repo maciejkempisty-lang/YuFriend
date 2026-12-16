@@ -1,5 +1,24 @@
 # Efekty dźwiękowe YuFriend
 
+## Wersja 78 · 16 grudnia 2026
+
+Gra wczytuje 31 plików WAV w 18 grupach. Do 22 nagrań z pierwszego zestawu i późniejszego pomruku przy głaskaniu doszło osiem próbek z ElevenLabs Sound Effects v3. Wszystkie grają lokalnie.
+
+| Pliki | Zdarzenie | Głośność | Odstęp |
+| --- | --- | --- | --- |
+| `disc_cast_01–02.wav` | Wykonany rzut dyskiem, także z pomocą | −17 dB | 650 ms |
+| `soft_dig_01–02.wav` | Ruch palca lub stuknięcie podczas kopania | −11 dB | 550 ms |
+| `parcel_paper.wav` | Wskazanie paczki, otwarcie lub odebranie przesyłki | −7 dB | 750 ms |
+| `door_tap.wav` | Dostarczenie paczki pod właściwe drzwi | −13 dB | 750 ms |
+| `sparrow_call.wav` | Przylot ptaka do płotu przy aktywnym widoku | −24 dB | 3 s |
+| `sparrow_note.wav` | Odpowiedź na stuknięcie w zabawie rytmicznej | −24 dB | 300 ms |
+
+Każdy z czterech opisów miał długość generacji jednej sekundy, wpływ 100%, wyłączoną pętlę i wyłączone automatyczne rozszerzanie polecenia. Z każdego zestawu pobrano dwie wersje WAV 48 kHz. Po odsłuchu pierwszą wersję paczki wykorzystano do stukania w drzwi, drugą do szelestu papieru. Pojedynczy świergot służy do wystukiwania rytmu, podwójny do powitania. Przy rzucie dyskiem i kopaniu gra zmienia wariant przy kolejnych odtworzeniach.
+
+[Metadane generacji](generation.json) zawierają opisy i kolejność wariantów. [Metadane obróbki](processing.json) zawierają pomiary i sumy kontrolne. Niezmienione oryginały w `source/` są wykluczone z eksportu iOS. Wersje do gry mają od 0,45 do 0,974 s, jeden kanał, 48 kHz i wygaszone końce. Anulowany rzut pozostaje cichy. Testy obejmują opóźnienie powtórek, przełącznik efektów, zawieszenie oraz import. Ostateczny balans z muzyką na głośniku iPhone’a wymaga odsłuchu.
+
+## Pierwszy zestaw · 15 listopada 2026
+
 Pakiet zawiera 22 nagrania wygenerowane 15 listopada 2026 w ElevenLabs Sound Effects v3, na zalogowanym koncie użytkownika z planem Starter. To syntetyczne efekty, nie nagrania prawdziwego psa. Pierwotny zestaw liczył 20 nagrań; panel konta po jego wygenerowaniu pokazał 90 wykorzystanych kredytów z 40 000. Późniejsze poprawki i dwa piski radości opisano poniżej; nie zmieniano planu ani nie kupowano dodatkowych kredytów.
 
 | Pliki | Zastosowanie |

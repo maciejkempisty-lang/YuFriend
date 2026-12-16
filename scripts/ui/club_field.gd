@@ -1,6 +1,7 @@
 extends Control
 
 const N := preload("res://scripts/systems/neighborhood.gd")
+const DuoArt := preload("res://scripts/ui/duo_art.gd")
 const Round := preload("res://scripts/systems/team_round.gd")
 const Lesson := preload("res://scripts/systems/academy_lesson.gd")
 const GOLD := Color("ffe398")
@@ -80,6 +81,7 @@ func _process(delta: float) -> void:
 	var f := Vector2(0.77, 0.78)
 	var clip := "tail_wag_stand"
 	var pose := "stand"
+	var face_right := false
 	ball = Vector2.INF
 	height_unit = minf(size.x * 0.23, size.y * 0.46)
 	pup.visible = true
@@ -96,6 +98,15 @@ func _process(delta: float) -> void:
 		var m := run.motion
 		var u := clampf(run.fraction(), 0, 1)
 		var arc := sin(u * PI)
+		if step == "adventure":
+			var layout := DuoArt.actors(run.pair)
+			g = layout.g
+			f = layout.f
+			pup.facing_left = layout.left
+			face_right = layout.right
+			height_unit *= layout.scale
+			clip = layout.clip
+			pose = layout.pose
 		if run.game == "relay":
 			ball = Vector2(0.5, 0.72)
 			if step in ["greet", "pass"]: pose = "bow"
@@ -197,9 +208,29 @@ func _process(delta: float) -> void:
 			if m == "wait": f.x -= 0.18 * u
 			if m == "fetch": g.x += arc * 0.26
 			if other == "bird": f.y -= 0.045 * absf(sin(pulse * 5))
+		if run.offer_help():
+			pose = "sit"
+			clip = "head_tilt_stand"
 		if step in ["praise", "result"]:
 			clip = "tail_wag_stand"
 			pose = "joy"
+			if run.game == "roam":
+				var pose_at_finish := DuoArt.actors(run.pair)
+				clip = pose_at_finish.clip
+				pose = pose_at_finish.pose
+				g = pose_at_finish.g
+				f = pose_at_finish.f
+				pup.facing_left = pose_at_finish.left
+				face_right = pose_at_finish.right
+				height_unit *= pose_at_finish.scale
+			elif run.game == "dance":
+				pose = run.primary
+				clip = Lesson.CLIPS.get(run.primary, "tail_wag_stand")
+			elif run.game == "story" and run.pair.action == "lie":
+				clip = "lie_down"
+				pose = "lie"
+				g.x = 0.36
+				f.x = 0.64
 			if run.ritual:
 				clip = {"luna": "lie_down", "cat": "lie_down", "post": "give_paw", "figa": "play_bow", "bruno": "sniff"}.get(other, "spin")
 				if other == "luna": pose = "lie"
@@ -212,7 +243,7 @@ func _process(delta: float) -> void:
 	guest.posture = pose
 	var factor := height_unit / (42 if other in N.NEW else 48)
 	guest.scale = Vector2.ONE * factor
-	if playing and ((run.game == "race" and run.phase in ["race", "movie"]) or (pose == "spin" and run.time < run.mirror_period() * 0.5)): guest.scale.x *= -1
+	if face_right or playing and ((run.game == "race" and run.phase in ["race", "movie"]) or (pose == "spin" and run.time < run.mirror_period() * 0.5)): guest.scale.x *= -1
 	pup.position = g * size
 	pup.scale = Vector2.ONE * (height_unit / maxf(1, pup.skin.display_height)) * 1.12
 	if clip != last_clip or (clip in ["give_paw", "play_bow"] and pup.current != clip and pup.pending.is_empty()):
@@ -282,6 +313,7 @@ func _stamp(at: Vector2, i: int) -> void:
 
 func _props() -> void:
 	if run == null or not visible: return
+	if run.phase == "adventure": DuoArt.props(self, run.pair)
 	if run.phase == "pass":
 		_ring(Round.GOAL * size, 21 + 2 * sin(pulse * 4))
 	if ball.is_finite(): _ball(ball * size)
@@ -318,7 +350,7 @@ func _props() -> void:
 				var active: bool = i == run.sequence[run.turn] and run.clue_visible()
 				_stamp(at, 0 if active else 1 + (i % 2))
 			else:
-				for j in 5: front.draw_circle(at + Vector2.from_angle(j * TAU / 5) * 7, 6, Color("fff2cc") if run.phase == "flower" else Color("529058"))
+				for j in 5: front.draw_circle(at + Vector2.from_angle(j * TAU / 5) * 7, 6, [Color("fff2cc"), Color("f4a8ba"), Color("a6cfff")][i] if run.phase == "flower" else Color("529058"))
 				front.draw_circle(at, 6, Color("ffd068") if run.phase == "flower" or i == run.clue else GREEN)
 	if run.guest == "gardener" and run.phase in ["water", "movie", "praise", "result"] and run.game in ["meet", "ritual"]:
 		var seedling := Vector2(0.5, 0.8) * size
@@ -326,15 +358,25 @@ func _props() -> void:
 		front.draw_circle(seedling - Vector2(7, 12), 6, Color("629a48"))
 		front.draw_circle(seedling + Vector2(7, -17), 6, Color("558a47"))
 		if run.phase in ["praise", "result"]:
-			for j in 5: front.draw_circle(seedling - Vector2(0, 27) + Vector2.from_angle(j * TAU / 5) * 7, 6, Color("fff2cc"))
+			for j in 5: front.draw_circle(seedling - Vector2(0, 27) + Vector2.from_angle(j * TAU / 5) * 7, 6, [Color("ffe277"), Color("efa0b0"),Color("94b6ed")][run.flower])
 			front.draw_circle(seedling - Vector2(0, 27), 6, Color("e99147"))
 		if run.motion == "water":
 			for j in 3: front.draw_circle(seedling + Vector2(j * 8 - 8, -60 + fmod(pulse * 65 + j * 17, 40)), 3, Color("83daee"))
+	if run.phase in ["praise","result"]:
+		DuoArt.souvenir(self,run.pair)
 	if run.phase == "song":
 		for i in range(run.clue + 1):
 			var at := Vector2(size.x / 2 + (i - run.clue * 0.5) * 25, 0.24 * size.y)
-			front.draw_circle(at, 5, GREEN)
-			front.draw_line(at + Vector2(4, 0), at + Vector2(4, -16), GREEN, 3)
+			var ink := Color("ea8331") if i < run.turn else GREEN
+			front.draw_circle(at, 6 if i == run.turn else 5, ink)
+			front.draw_line(at + Vector2(4, 0), at + Vector2(4, -16), ink, 3)
+	if run.guest == "bird" and run.game in ["meet","ritual"] and run.phase in ["praise","result"]:
+		var tip := Vector2(0.48, 0.79) * size
+		for j in 9:
+			var width := 1.0 + 5.0 * sin(j * PI / 9)
+			var point := tip + Vector2(2, -2) * (j + 2)
+			front.draw_line(point - Vector2(width, width * 0.5), point + Vector2(width * 0.5, width), Color("8ac5e2"), 3)
+		front.draw_line(tip, tip + Vector2(21, -21), Color("315874"), 1.5)
 	if run.phase == "lesson": _lesson_marks()
 	if run.phase == "result" and not run.result.begins_with("Błąd"):
 		for x in [0.25, 0.75]:

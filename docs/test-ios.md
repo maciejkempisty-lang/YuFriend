@@ -1,5 +1,19 @@
 # Test YuFriend na iPhonie
 
+## Wersja 78 · charakter, historie i swobodna zabawa
+
+16 grudnia 2026 · [Pakiety 76–78](wdrozenie-76-78.md) · YuFriend 0.1.0 (78) · zapis v19
+
+**Na Macu** przeszły 53/53 zestawy logiki i 50/50 zestawów interfejsu. Cztery dotychczasowe testy wywołują celowe błędy odczytu i zapisu. Widżet przeszedł 6625 sprawdzeń i 1011 porównań z Godotem, planer przypomnień 3454, a kontroler 32. Po poszerzeniu przycisku na ekranie wyniku w widoku 320 px powtórzono pełną serię logiki i testy interfejsu w podpisanym pakiecie.
+
+**W podpisanej aplikacji** sprawdzono identyfikatory, podpisy gry i widżetu, grupę danych oraz zgodność z poprzednią instalacją. Plik `YuFriend.pck` uruchomiony na Macu przeszedł 15/15 zestawów logiki oraz 12/12 zestawów interfejsu. Nowe zestawy obejmują 586 sprawdzeń logiki i 490 interfejsu w rozmiarach 320 × 640 i 390 × 844. Sprawdzono m.in. 15 rozdziałów, reakcje znajomych, rozwój charakteru, nowe gry w parze, pomoc, przerwanie gestu, anulowanie, brak podwójnego zapisu, cofnięcie zmian po błędzie, przejście od drzwi do wybranego psa i fotografowanie sceny. Gra wczytała wszystkie 31 nagrań. Test audio przeszedł 71 kontroli. Testy automatyczne nie oceniają balansu dźwięku na głośniku telefonu.
+
+**Na osobnej kopii zapisu** przeszło 439 kontroli dotyczących odczytu, zapisu, wznowienia, zasobów i nieaktywnej próby. Druga kopia posłużyła do rozegrania piłki z Figą, slalomu, pierwszego rozdziału przygody Figi i spontanicznego odpoczynku z Luną. Zapis główny i zapasowy przeszły 435 kontroli, w tym odczyt nowych cech, rozdziału i wspomnienia. Wyniki symulacji pozostały na Macu.
+
+**Na iPhonie** zainstalowano aktualizację z wersji 75 do 78 bez odinstalowania aplikacji. Bezpośrednio przed instalacją poprzednia wersja wykonała jeszcze autozapis. Zachowano obie kopie danych, w tym tę sprzed wymiany najstarszej z dziesięciu relacji o nieobecności. Po aktualizacji, przed uruchomieniem, wszystkie 49 plików w `Documents` miało identyczne sumy SHA-256 jak w najnowszej kopii. Na ekranie startowym widoczne były imię, poziom więzi z sercem, nastrój i wspomnienie podawania łapki. Scenariusze minigier i gesty sprawdzano na Macu. Podczas gry na telefonie zaobserwowano również trwającą rundę przeciągania liny.
+
+**Kontrola autozapisu na telefonie.** Potwierdzono dwa cykle autozapisu po 25,012 s i 24,996 s od poprzednich zmian. Pomiędzy tymi zapisami trwała rozgrywka. Weryfikacja obejmowała tożsamość psa, wcześniejsze osiągnięcia i wpisy, zdjęcie, umiejętności, przyrosty liczników, postęp treningu, stan rośliny i nieaktywną próbę. W obu przypadkach kopia `pet.json.bak` odpowiadała bajt w bajt poprzedniemu plikowi `pet.json`. Podczas gry przybył wpis o Fidze, a w zapisie pojawiły się cechy charakteru i zaufanie do nowej znajomej. Wszystkie wcześniejsze wpisy Albumu były nadal obecne. Po treningu kopia zapisu przeszła 443 kontrole w podpisanym pakiecie na Macu. Kopie danych i zdjęcia z iPhone’a są poza repozytorium.
+
 ## Wersja 75 · znajomi, wspólne gry i Akademia
 
 16 grudnia 2026 · [Pakiety 73–75](wdrozenie-73-75.md) · YuFriend 0.1.0 (75) · zapis v19

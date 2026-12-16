@@ -2,6 +2,7 @@ extends RefCounted
 
 # Old sightings and friend milestones remain authoritative. New fields appear
 # only after the first meeting, completed activity or lesson that needs them.
+const Growth := preload("res://scripts/systems/social_growth.gd")
 const DOGS := ["figa", "bruno", "luna"]
 const NEW := ["figa", "bruno", "luna", "post", "gardener"]
 const ALL := ["figa", "bruno", "luna", "post", "gardener", "cat", "bird", "butterfly"]
@@ -27,6 +28,12 @@ const MENTORS := {"heel": "luna", "leave": "cat", "fetch": "post", "drop": "figa
 const SCENARIOS := {"figa": "stay", "bruno": "find", "luna": "bed", "post": "sit", "gardener": "find", "cat": "leave", "bird": "stay", "butterfly": "come"}
 const RITUALS := {"figa": "Dwa ukłony na powitanie", "bruno": "Wspólne węszenie", "luna": "Drzemka na trawie", "post": "Piątka na powitanie", "gardener": "Nasza sadzonka", "cat": "Odpoczynek obok kota", "bird": "Nasza melodia", "butterfly": "Taniec wśród kwiatów"}
 
+static func games() -> Dictionary:
+	return GAMES.merged(Growth.EXTRAS)
+
+static func title(key: String) -> String:
+	return GAMES.get(key, Growth.EXTRAS.get(key, {"roam": "Swobodna zabawa", "ritual": "Nasz rytuał", "story": "Przygoda", "lesson": "Akademia"}.get(key, "Spotkanie")))
+
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
 	for k in data:
@@ -42,14 +49,14 @@ static func valid(data: Variant) -> bool:
 		for k in ["day", "days", "rounds"]:
 			if not PetState.valid_number(f.get(k)) or f[k] != floor(f[k]) or f[k] < 0: return false
 		if f.day > 10000000 or f.days > 5 or f.rounds > PetState.MAX_EVENT_COUNT or not f.get("last") is String: return false
-		if f.last not in ["", "meet", "lesson", "ritual"] and not GAMES.has(f.last): return false
+		if f.last not in ["", "meet", "lesson", "ritual", "story", "roam"] and not games().has(f.last): return false
 	for key in data.get("academy", {}):
 		var step: Variant = data.academy[key]
 		if not COMMANDS.has(key) and key not in PetState.TRICK_KEYS: return false
 		if not PetState.valid_count(step) or step > 4: return false
 	for game in data.get("records", {}):
 		var rec: Variant = data.records[game]
-		if not GAMES.has(game) or not rec is Dictionary: return false
+		if not games().has(game) or not rec is Dictionary: return false
 		for k in ["best", "plays", "level"]:
 			if not PetState.valid_count(rec.get(k)): return false
 		if rec.best > 5 or rec.level > 3 or rec.level < 1: return false
@@ -82,8 +89,9 @@ static func favorite(pet: PetState) -> String:
 	var result := ""
 	for guest in DOGS:
 		var count := int(friend(pet, guest).get("rounds", 0))
-		if count > best:
-			best = count
+		var score := Growth.rank(pet, guest, level(pet, guest), count)
+		if score > best:
+			best = score
 			result = guest
 	return result
 
@@ -92,7 +100,7 @@ static func describe(pet: PetState, guest: String) -> String:
 	var text: String = LEVELS[value]
 	if guest in YardVisitors.KINDS and value < 3: text = VisitorMemory.describe(pet, guest)
 	var last: String = friend(pet, guest).get("last", "")
-	if GAMES.has(last): text += " · " + GAMES[last]
+	if games().has(last): text += " · " + title(last)
 	if guest == favorite(pet): text += " · ulubiony kompan"
 	return text
 
@@ -143,6 +151,8 @@ static func meet(pet: PetState, guest: String, local_time: float, activity: Stri
 	if not d.has("friends"): d.friends = {}
 	d.friends[guest] = {"day": maxi(latest, day), "days": days, "rounds": rounds, "last": activity if activity != "meet" else f.get("last", "")}
 	pet.social.neighborhood = d
+	var liked: bool = activity in LIKES.get(guest, []) or activity == {"figa": "baton", "bruno": "dig", "luna": "dance"}.get(guest, "-")
+	Growth.bond(pet, guest, day, activity, liked, activity != "meet")
 	pet.remember("visitor_%s_met" % guest, NAMES[guest], "Pierwsze spotkanie na podwórku.")
 	if guest in YardVisitors.KINDS and day > latest and days <= 3:
 		pet.remember("visitor_%s_calm_%d" % [guest, day], NAMES[guest] + " · spokojne spotkanie", "Spędziliśmy spokojną chwilę przy płocie.")

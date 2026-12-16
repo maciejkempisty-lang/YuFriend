@@ -59,6 +59,11 @@ signal hide_revealed(spot: int)
 var hide_game := YardHide.new()
 var fetch := YardFetch.new()
 var visitors := YardVisitors.new()
+const Growth := preload("res://scripts/systems/social_growth.gd")
+const Social := preload("res://scripts/systems/neighborhood.gd")
+signal social_visit_requested(guest: String)
+var last_habit := ""
+var just_woke := false
 var club := preload("res://scripts/systems/team_round.gd").new()
 signal home_drink_started
 var home_drink := HomeDrink.new()
@@ -398,6 +403,21 @@ func _spontaneous(roll: float = -1.0) -> void:
 		if float(pet.needs[need[0]]) < 30 and float(cooldowns.get(need[1], 0)) <= 0:
 			cooldowns[need[1]] = 60.0
 			_approach(need[1], false)
+			return
+	if attention_available and not DailyRhythm.quiet(pet, _local_now()) and not sleep_warning and care_before_company().is_empty() and not InitiativeSystem.resting_after_offer(pet) and not SharedActivities.quiet(pet) and cooldowns.get("own_habit", 0) <= 0:
+		if just_woke or (randf() if roll < 0 else roll) < 0.32:
+			var best := Social.favorite(pet)
+			last_habit = Growth.habit_choice(pet, best, randi(), last_habit, just_woke)
+			just_woke = false
+			_cancel_motion()
+			_sequence_id = "own_" + last_habit
+			_sequence = Growth.home_sequence(pet, last_habit, best, ball_position.call())
+			cooldowns["own_habit"] = 65.0
+			if last_habit == "lookout" and not best.is_empty():
+				say("Kto czeka przy płocie? Może " + Social.NAMES[best] + "?")
+			elif last_habit == "rest": say("Poleżymy razem przez chwilę?")
+			else: say(pet.pet_name + " · " + Growth.QUIRKS[last_habit])
+			_advance_behavior()
 			return
 	var options := BehaviorSystem.weights(pet, _local_now(), _recent_behaviors, _last_behavior_place)
 	var feeling := WellbeingSystem.state(wellbeing.score())
@@ -1010,7 +1030,11 @@ func offer_initiative(kind: String = "", now: float = -1.0) -> bool:
 	if kind.is_empty():
 		var wants_contact := float(pet.needs.contact) < CompanionVoice.NEED_LIMIT
 		var would_play := float(pet.needs.play) < CompanionVoice.NEED_LIMIT or (wellbeing.misses_company() and not wants_contact)
-		kind = InitiativeSystem.choose(pet, -1, quiet_hours, would_play, now)
+		var friend := Social.favorite(pet)
+		var may_visit: bool = not friend.is_empty() and not wants_contact and not quiet_hours and not DailyRhythm.should_sleep(pet,_local_now()) and pet.fatigue < 55 and pet.needs.energy >= 40
+		kind = "friend" if may_visit and randf() < 0.30 else InitiativeSystem.choose(pet, -1, quiet_hours, would_play, now)
+	elif kind == "friend":
+		if quiet_hours or Social.favorite(pet).is_empty() or pet.fatigue >= 55 or pet.needs.energy < 40: return false
 	elif float(InitiativeSystem.weights(pet, quiet_hours, now).get(kind, 0)) <= 0:
 		return false
 	var previous_offer: float = pet.social.last_offer_at
@@ -1024,7 +1048,11 @@ func offer_initiative(kind: String = "", now: float = -1.0) -> bool:
 	activity_left = 0
 	pose = "sit" if kind == "cuddle" else "stand"
 	invitation = {"kind": kind, "remaining": InitiativeSystem.RESPONSE_SECONDS}
-	if kind == "cuddle":
+	if kind == "friend":
+		invitation.guest = Social.favorite(pet)
+		destination_requested.emit(RoomLayout.STATIONS.door.stand)
+		clip_requested.emit("walk")
+	elif kind == "cuddle":
 		approach_for_contact()
 	else:
 		_approach("bored" if kind == "ball" else "toys", false)
@@ -1054,7 +1082,7 @@ func _finish_invitation(response: String) -> void:
 		# Skipping an outdoor invitation never changes interest, needs or bond.
 		if response == "accepted" and kind in ["yard_ball", "yard_hide"]:
 			InitiativeSystem.record(pet, "ball" if kind == "yard_ball" else "cups", response, Time.get_unix_time_from_system())
-	else:
+	elif kind != "friend":
 		InitiativeSystem.record(pet, kind, response, Time.get_unix_time_from_system())
 	if not flush():
 		pet = PetState.from_dict(before)
@@ -1086,6 +1114,15 @@ func accept_invitation() -> bool:
 	if suspended or invitation.is_empty(): return false
 	var kind: String = invitation.kind
 	if kind.begins_with("yard_"): return YardInvitations.accept(self)
+	if kind == "friend":
+		var who: String = invitation.guest
+		var issue := ActivityAccess.reason(self,"club")
+		if not issue.is_empty():
+			say(issue)
+			return false
+		_finish_invitation("accepted")
+		social_visit_requested.emit(who)
+		return true
 	if kind == "cuddle": return start_cuddle()
 	if kind == "ball":
 		if not play_readiness().is_empty():
@@ -1340,6 +1377,7 @@ func _announce_wake(force: bool = false) -> void:
 	var slot := DailyRhythm.wake_slot(pet, _local_now())
 	if not force and slot <= float(pet.rhythm.wake_notice_at): return
 	pet.rhythm.wake_notice_at = maxf(float(pet.rhythm.wake_notice_at), slot)
+	just_woke = true
 	wake_report_left = 60
 	say(CompanionVoice.wake_report(self).text)
 
@@ -1430,6 +1468,10 @@ func _start_behavior(id: String) -> void:
 
 func _advance_behavior() -> void:
 	if _sequence.is_empty():
+		if _sequence_id.begins_with("own_") and writable and not suspended:
+			var id := _sequence_id.trim_prefix("own_")
+			Growth.notice(pet, id)
+			Growth.grow(pet, PersonalitySystem.day_of(_local_now()), ["independent"] if id != "gift" else ["empathy"])
 		var event: String = {"window": "window", "door": "door", "toys": "play"}.get(_sequence_id, "")
 		_sequence_id = ""
 		activity = "idle"

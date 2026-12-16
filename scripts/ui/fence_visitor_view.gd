@@ -4,6 +4,7 @@ extends Node2D
 var kind := ""
 var elapsed := 0.0
 var posture := "stand"
+var at_fence := false
 
 func present(guest: String) -> void:
 	if guest == kind: return
@@ -30,6 +31,12 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, 0, Vector2(-1.6, 1.6))
 		preload("res://scripts/ui/neighbor_art.gd").paint(self, kind, posture, elapsed)
 		draw_set_transform(Vector2.ZERO)
+		if at_fence and kind == "figa":
+			block(-13, -5, 5, 5, "ae522c")
+			block(-12, -5, 3, 4, "ffb35a")
+		if at_fence and kind == "bruno":
+			block(-14, -2, 8, 2, "88482a")
+			block(-11, -3, 2, 2, "a3633e")
 	elif kind == "bird":
 		var hop := -2.0 if sin(elapsed * 2) > 0.92 else 0.0
 		block(-3, -8 + hop, 7, 6, "527caa")

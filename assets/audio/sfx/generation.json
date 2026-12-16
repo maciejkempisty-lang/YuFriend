@@ -204,5 +204,50 @@
     "credits_displayed_after": 39832,
     "generation_quote_credits": 12,
     "notes": "One generation. All four originals preserved under source/happy-petting-2026-11-15. Chosen variants 1 and 3 avoid the strongest dog-bark match (variant 4); Apple SoundAnalysis is only a heuristic and cannot assess joy versus distress. No listening-quality claim; review final tone and balance on device. Existing sharing setting unchanged."
+  },
+  "yard_2026_12_16": {
+    "provider": "ElevenLabs Sound Effects v3",
+    "interface": "ElevenCreative Sound Effects",
+    "duration_seconds": 1.0,
+    "prompt_influence": 1.0,
+    "prompt_enhancement_enabled": false,
+    "loop": false,
+    "download_format": "WAV 48kHz",
+    "credits_used_observed": 52,
+    "quote_per_request": 12,
+    "downloaded_variants": [
+      1,
+      2
+    ],
+    "generations": [
+      {
+        "prompt": "A single short airy whoosh of a small spinning plastic flying disc gliding very fast past the listener, soft and smooth, rising then falling in pitch. One clean natural swish with a soft tail. Dry isolated foley, silence before and after. No wind bed, voices, impact or music.",
+        "outputs": [
+          "disc_cast_01.wav",
+          "disc_cast_02.wav"
+        ]
+      },
+      {
+        "prompt": "Two quick light scrapes of small paws scooping loose dry soil, soft granular earth scattering on grass. Crisp but gentle, close, short, natural foley isolated in silence. No voice, animal vocalizations, barking, music or ambience.",
+        "outputs": [
+          "soft_dig_01.wav",
+          "soft_dig_02.wav"
+        ]
+      },
+      {
+        "prompt": "A small kraft paper parcel softly settling into a pair of hands, one short crinkle of wrapping paper and a gentle muted cardboard tap. Dry, natural close-up foley isolated in silence. No voices, music or background sounds.",
+        "outputs": [
+          "door_tap.wav",
+          "parcel_paper.wav"
+        ]
+      },
+      {
+        "prompt": "One friendly house sparrow makes two short delicate chirps in quick succession, clear, sweet and quiet with natural pitch variation, close recording, isolated on silence. No flock, no other birds, wind, music, human voice or background ambience.",
+        "outputs": [
+          "sparrow_note.wav",
+          "sparrow_call.wav"
+        ]
+      }
+    ]
   }
 }
