@@ -68,6 +68,9 @@ var trick_buttons: Dictionary = {}
 var gesture_dialog: AcceptDialog
 var duet := preload("res://scripts/ui/duet_stage.gd").new()
 var duet_button: Button
+const Neighbors := preload("res://scripts/systems/neighborhood.gd")
+var club := preload("res://scripts/ui/club_panel.gd").new()
+var academy_button: Button
 var tab_buttons: Dictionary = {}
 var panels: Dictionary = {}
 var name_label: Button
@@ -196,6 +199,8 @@ func _ready() -> void:
 	yard_transition.setup(self)
 	add_child(duet)
 	duet.setup(self)
+	add_child(club)
+	club.setup(self)
 	resized.connect(_fit_room)
 	sheet.minimum_size_changed.connect(_fit_sheet_contents, CONNECT_DEFERRED)
 	_fit_room()
@@ -913,11 +918,19 @@ func _build_training() -> VBoxContainer:
 	duet_button = _button("Pokaz", func(): duet.open_show())
 	duet_button.add_theme_font_size_override("font_size", 13)
 	choices.add_child(duet_button)
+	academy_button = _button("Akademia", func(): club.open(true))
+	academy_button.add_theme_font_size_override("font_size", 13)
+	choices.add_child(academy_button)
 	sit_help_button = _button("Jak?", _show_sit_tutorial)
 	sit_help_button.accessibility_name = "Jak ćwiczyć siad?"
 	sit_help_button.add_theme_font_size_override("font_size", 12)
 	choices.add_child(sit_help_button)
 	choices.add_child(_icon_button("keyboard", "Wpisz komendę", _show_command))
+	for ctl in [list, duet_button, academy_button, sit_help_button]:
+		for key in ["normal", "hover", "pressed", "disabled"]:
+			var theme_box := (ctl as Button).get_theme_stylebox(key)
+			theme_box.content_margin_left = 3
+			theme_box.content_margin_right = 3
 	var progress_row := HBoxContainer.new()
 	box.add_child(progress_row)
 	mastery_label = _label("", 12, MUTED)
@@ -1316,6 +1329,7 @@ func _build_play_dialogs() -> void:
 		if not play_dialog.visible: session.cancel_touch_game())
 
 func _dialog_open() -> bool:
+	if club.visible and club.is_inside_tree(): return true
 	if is_instance_valid(settings_dialog) and settings_dialog.visible: return true
 	if is_instance_valid(trial_dialog) and trial_dialog.visible: return true
 	for dialog in get_children():
@@ -1323,7 +1337,7 @@ func _dialog_open() -> bool:
 	return false
 
 func _update_attention() -> void:
-	if is_instance_valid(modal_shade): modal_shade.visible = _dialog_open()
+	if is_instance_valid(modal_shade): modal_shade.visible = _dialog_open() and not club.visible
 	session.set_training_view(selected_tab == "training")
 	session.emotional_foreground = app_foreground
 	session.attention_available = app_foreground and selected_tab == "care" and not _dialog_open() and not room.overview and not yard_menu.visible
@@ -1373,7 +1387,8 @@ func open_activity(kind: String) -> void:
 	if kind in ActivityAccess.OUTSIDE and not session.in_yard:
 		yard_transition.start(true, kind)
 		return
-	if kind == "garden": _show_garden()
+	if kind == "club": club.open()
+	elif kind == "garden": _show_garden()
 	elif kind == "treasure": _show_yard_games()
 	elif kind in ["agility", "agility_long"]: session.timed_course.start(session, kind == "agility_long")
 	elif kind == "ball": _aim_ball()
@@ -1482,6 +1497,7 @@ func _show_touch_game(kind: String) -> void:
 	_position_dialog(play_dialog, Vector2i(360, 582 if kind == "freestyle" else 506))
 
 func _select_tab(key: String) -> void:
+	if club.visible and club.is_inside_tree(): club.close()
 	if key != "training" and duet.visible and duet.is_inside_tree(): duet.close()
 	yard_menu.close()
 	if key != "care" and session.in_yard:
@@ -1578,7 +1594,7 @@ func _fit_room() -> void:
 	if first_meeting != null and first_meeting.visible: _position_dialog(first_meeting, Vector2i(340, 290))
 	if settings_dialog != null and settings_dialog.visible: _fit_settings()
 	if is_instance_valid(trial_dialog) and trial_dialog.visible: _fit_care_trial()
-	if is_instance_valid(visitor_dialog) and visitor_dialog.visible: _position_dialog(visitor_dialog, Vector2i(320, 330))
+	if is_instance_valid(visitor_dialog) and visitor_dialog.visible: _position_dialog(visitor_dialog, Vector2i(340, 418))
 	if is_instance_valid(bath_dialog) and bath_dialog.visible: OutdoorPanels.fit_bath(self)
 
 func _safe_content_rect() -> Rect2:
@@ -1871,6 +1887,10 @@ func _hide_settings() -> void:
 	settings_dialog.hide()
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if club.visible and event.is_action_pressed("ui_cancel"):
+		club.close()
+		get_viewport().set_input_as_handled()
+		return
 	if duet.visible and event.is_action_pressed("ui_cancel"):
 		duet.close()
 		get_viewport().set_input_as_handled()
@@ -2135,6 +2155,7 @@ func _refresh() -> void:
 		trick_buttons[key].add_theme_color_override("font_disabled_color", INK if key == selected_trick else Color("9b9e8c"))
 	sit_help_button.visible = selected_trick == "sit"
 	sit_help_button.disabled = session.training.phase != "idle"
+	academy_button.disabled = session.training.phase != "idle" or session.suspended or not session.writable
 	duet_button.disabled = session.training.phase != "idle" or session.suspended or not session.writable
 	var preparing_sit := selected_trick == "sit" and sit_tutorial_seen and not guided_button.disabled and session.training.phase == "idle"
 	marker_gentle.visible = preparing_sit
@@ -2187,8 +2208,8 @@ func _refresh() -> void:
 		today_button.reparent(today_parent)
 		if today_parent == today_home: today_home.move_child(today_button, 0)
 	var visitor_lines: PackedStringArray = []
-	for guest in YardVisitors.KINDS:
-		visitor_lines.append("%s\n%s" % [YardVisitors.LABELS[guest], VisitorMemory.describe(pet, guest)])
+	for guest in YardVisitors.KINDS + Neighbors.NEW:
+		visitor_lines.append("%s\n%s" % [Neighbors.NAMES[guest], Neighbors.describe(pet, guest)])
 	visitor_album_status.text = "\n\n".join(visitor_lines)
 	var signature := JSON.stringify(pet.journal)
 	if journal_signature != signature:
@@ -2245,6 +2266,7 @@ func _notification(what: int) -> void:
 		haptics.backgrounded = true
 		if is_instance_valid(bath_dialog): bath_dialog.hide()
 		if is_instance_valid(gesture_dialog): gesture_dialog.hide()
+		club.close()
 		duet.close()
 		session.suspend_session()
 		play_menu.hide()
@@ -2261,6 +2283,7 @@ func _notification(what: int) -> void:
 			session.say("Próba przerwana. Opanowanie pozostaje bez zmian.")
 		if is_instance_valid(bath_dialog): bath_dialog.hide()
 		if is_instance_valid(gesture_dialog): gesture_dialog.hide()
+		club.close()
 		duet.close()
 		session.cancel_cuddle()
 		app_foreground = false
@@ -2901,16 +2924,16 @@ func _show_visitor_interactions() -> void:
 	var guest := visitor_dialog_kind
 	visitor_dialog = AcceptDialog.new()
 	var dialog := visitor_dialog
-	dialog.title = YardVisitors.LABELS[guest]
+	dialog.title = Neighbors.NAMES[guest]
 	dialog.ok_button_text = "Wróć"
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 12)
 	dialog.add_child(box)
-	var status := _label(VisitorMemory.describe(session.pet, guest), 16, INK, true)
+	var status := _label(Neighbors.describe(session.pet, guest), 16, INK, true)
 	status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	status.custom_minimum_size.x = 240
 	box.add_child(status)
-	var explanation := _label("Przyjaźń rośnie po spokojnych spotkaniach w trzech różnych dniach. Przerwa jej nie osłabia.", 14, MUTED)
+	var explanation := _label("Trzy spokojne dni to przyjaźń. Po pięciu dniach i wspólnej zabawie czeka własny rytuał.", 14, MUTED)
 	explanation.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	explanation.custom_minimum_size.x = 240
 	box.add_child(explanation)
@@ -2919,12 +2942,17 @@ func _show_visitor_interactions() -> void:
 		var button := _button(entry[1], func():
 			dialog.hide()
 			if session.visitors.kind == guest: session.visitors.respond(session, choice))
-		button.disabled = choice == "together" and VisitorMemory.level(session.pet, guest) < 1
+		button.disabled = choice == "together" and Neighbors.level(session.pet, guest) < 1
 		box.add_child(button)
+	var together := _button("Spotkanie i zabawy", func():
+		if not dialog.visible or not session.visitors.active() or session.visitors.kind != guest: return
+		dialog.hide()
+		club.open(false, guest), true)
+	box.add_child(together)
 	add_child(dialog)
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		dialog.get_ok_button().add_theme_stylebox_override(state, _style(Color("efeeda"), 12, 14))
-	_position_dialog(dialog, Vector2i(320, 330))
+	_position_dialog(dialog, Vector2i(340, 418))
 	dialog.popup()
 
 func _stop_course() -> void:

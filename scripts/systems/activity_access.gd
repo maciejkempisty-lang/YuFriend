@@ -2,7 +2,7 @@ class_name ActivityAccess
 extends RefCounted
 
 # Pure preflight shared by the room, Today, the games menu and doorway arrival.
-const OUTSIDE := ["garden", "treasure", "tag", "frisbee", "bubbles", "agility", "agility_long", "tag_alt", "bubbles_alt"]
+const OUTSIDE := ["club", "garden", "treasure", "tag", "frisbee", "bubbles", "agility", "agility_long", "tag_alt", "bubbles_alt"]
 
 static func doorway(s: GameSession, outside: bool) -> String:
 	if not s.writable: return "Najpierw trzeba odzyskać poprawny zapis."
@@ -34,6 +34,9 @@ static func reason(s: GameSession, task: String) -> String:
 	if s.is_sleeping(): return "Jeszcze śpię. Wróć po pobudce."
 	if task == "rest": return ""
 	if task == "trick": return s.training.readiness(s.pet, "sit")
+	if task == "club":
+		var issue := preload("res://scripts/systems/team_round.gd").blocked(s)
+		if not issue.is_empty(): return issue
 	if task in OUTSIDE:
 		if not s.in_yard:
 			var door := doorway(s, true)

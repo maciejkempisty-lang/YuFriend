@@ -59,6 +59,7 @@ signal hide_revealed(spot: int)
 var hide_game := YardHide.new()
 var fetch := YardFetch.new()
 var visitors := YardVisitors.new()
+var club := preload("res://scripts/systems/team_round.gd").new()
 signal home_drink_started
 var home_drink := HomeDrink.new()
 var yard_rest := YardRest.new()
@@ -196,6 +197,7 @@ func _process(delta: float) -> void:
 	timed_course.advance(self, delta)
 	weather.advance(self, delta)
 	water.advance(self, delta)
+	club.advance(self, delta)
 	visitors.advance(self, delta)
 	_tick_travel(delta)
 	if in_yard: _tick_yard(delta)
@@ -451,7 +453,7 @@ func busy(include_visitors: bool = true) -> bool:
 	# Player readiness passes false so visitors yield; autonomy still waits.
 	# A floor walk or an autonomous invitation can always yield to the player.
 	# A care approach, care animation and a training trial must finish or be cancelled.
-	return home_drink.active() or cuddle.phase != "idle" or portal_active or yard_rest.active() or course.active() or timed_course.active() or water.active() or (include_visitors and visitors.active()) or outdoor_commands.running() or activity in ["dig_walk", "digging", "outing_walk", "outing_pause", "outing_praise"] or hide_game.active() or in_bath or activity == "sniff_walk" or play.running() or training.phase != "idle" or (not _inviting() and ((activity_left > 0 and activity != "pet") or activity == "approach"))
+	return club.active() or home_drink.active() or cuddle.phase != "idle" or portal_active or yard_rest.active() or course.active() or timed_course.active() or water.active() or (include_visitors and visitors.active()) or outdoor_commands.running() or activity in ["dig_walk", "digging", "outing_walk", "outing_pause", "outing_praise"] or hide_game.active() or in_bath or activity == "sniff_walk" or play.running() or training.phase != "idle" or (not _inviting() and ((activity_left > 0 and activity != "pet") or activity == "approach"))
 
 func can_pet() -> bool:
 	return writable and not suspended and not is_sleeping() and not cuddle.running() and not play.running() and training.phase == "idle" and (activity in ["idle", "pet", "habit", "need", "walk", "visitor"] or _inviting())
@@ -468,6 +470,7 @@ func _cancel_motion() -> void:
 		invitation.clear()
 		_initiative_wait = InitiativeSystem.VISIT_DELAY
 	water.cancel()
+	club.abort(self)
 	visitors.cancel()
 	outdoor_commands.cancel()
 	sniff_spot = -1

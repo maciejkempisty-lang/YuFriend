@@ -20,6 +20,7 @@ var hint: Label
 var buttons := {}
 var more: Button
 var extras: Button
+var friends: Button
 var page := ""
 var return_page := ""
 var suggestions: Array[String] = []
@@ -51,7 +52,12 @@ func setup(owner_app: GameUI) -> void:
 	more = app._button("Wszystkie zabawy", _navigate)
 	extras = app._button("Nowe warianty", func(): _render("extras"))
 	choices.add_child(extras)
-	choices.add_child(more)
+	var links := HBoxContainer.new()
+	choices.add_child(links)
+	friends = app._button("Znajomi", app._choose_play.bind("club"), true)
+	for link in [friends, more]:
+		link.add_theme_font_size_override("font_size", 13)
+		links.add_child(link)
 
 func _group(kind: String) -> String:
 	if kind in VARIANTS: return "cups_menu"
@@ -136,6 +142,7 @@ func _render(next: String) -> void:
 	grid.columns = 1
 	var height := 450
 	extras.visible = page == "all"
+	friends.visible = page == "suggestions"
 	match page:
 		"suggestions":
 			hint.text = "Na teraz"

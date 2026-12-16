@@ -1,6 +1,8 @@
 class_name YardVisitors
 extends RefCounted
 
+const Neighbors := preload("res://scripts/systems/neighborhood.gd")
+
 # Runtime encounters are temporary; VisitorMemory stores bounded album milestones.
 const SESSION_LIMIT := 3
 const FIRST_WAIT := 15.0
@@ -36,12 +38,13 @@ static func reaction_for(traits: Dictionary, guest: String, familiarity: int = 0
 func available(s: GameSession) -> bool:
 	return s.activity == "idle" and s.in_yard and s.writable and not s.suspended and not s.is_sleeping() and not s.busy() and not s.training_view_active and s.outdoor_commands.phase.is_empty() and float(s.pet.needs.energy) >= 35 and DailyRhythm.phase(s.pet, s._local_now()) != "night"
 
-func start(s: GameSession, guest: String) -> bool:
-	if guest not in KINDS or visits >= SESSION_LIMIT or not available(s): return false
+func start(s: GameSession, guest: String, scheduled := false) -> bool:
+	if guest not in Neighbors.ALL or visits >= SESSION_LIMIT or not available(s): return false
 	# Save the rotation together with the meeting, so restarting never starves
 	# the third guest. Failed storage must not consume a visit or its turn.
 	var was_known := VisitorMemory.known(s.pet, guest)
-	if not VisitorMemory.record(s, guest, false, (KINDS.find(guest) + 1) % KINDS.size()): return false
+	var next := (KINDS.find(guest) + 1) % KINDS.size() if guest in KINDS else -1
+	if not VisitorMemory.record(s, guest, false, next, scheduled): return false
 	s._cancel_motion()
 	s.invitation.clear()
 	s._follow_target = Vector2.INF
@@ -49,7 +52,7 @@ func start(s: GameSession, guest: String) -> bool:
 	kind = guest
 	phase = "watch"
 	familiar = was_known
-	reaction = reaction_for(s.pet.traits, guest, VisitorMemory.level(s.pet, guest))
+	reaction = reaction_for(s.pet.traits, guest, Neighbors.level(s.pet, guest))
 	remaining = 30
 	s.activity = "visitor"
 	s.activity_left = 0
@@ -71,12 +74,14 @@ func hint() -> String:
 	if phase == "soothe": return "Spokojnie, jestem przy Tobie…"
 	if phase == "greet": return "Spokojne powitanie. Dajemy sobie czas na poznanie."
 	if phase == "together": return "Chwila razem przy płocie. Tak rośnie przyjaźń."
+	if kind in Neighbors.NEW and reaction not in ["shy", "wary"]:
+		return Neighbors.NAMES[kind] + (" · Znowu razem! " if familiar else " · ") + str({"figa": "Zaprasza do piłki.", "bruno": "Złapał trop!", "luna": "Czeka w cieniu.", "post": "Paczka dla nas!", "gardener": "Przyniosła nasiona."}[kind])
 	var text: String = {"wary": "Zna ten zapach, obserwuje ostrożnie", "shy": "Cofa się niepewnie", "bark": "Szczeka z emocji", "curious": "Podchodzi zaciekawiona", "calm": "Spokojnie obserwuje"}[reaction]
-	return "%s · %s%s" % [LABELS[kind], "Znowu razem! " if familiar else "", text]
+	return "%s · %s%s" % [Neighbors.NAMES[kind], "Znowu razem! " if familiar else "", text]
 
 func respond(s: GameSession, choice: String) -> bool:
 	if not active() or phase in ["soothe", "recall", "greet", "together"] or choice not in ["soothe", "recall", "greet", "together"] or s.suspended or not s.writable: return false
-	if choice == "together" and VisitorMemory.level(s.pet, kind) < 1:
+	if choice == "together" and Neighbors.level(s.pet, kind) < 1:
 		s.say("Najpierw spokojnie się przywitajmy. Wspólna chwila przyjdzie później.")
 		return false
 	# Cancel only presentation movement: the encounter remains alive until arrival.
@@ -120,7 +125,9 @@ func advance(s: GameSession, delta: float) -> void:
 	if s.activity not in ["idle", "walk"]: return
 	wait_left = maxf(0, wait_left - delta)
 	if wait_left == 0 and available(s):
-		start(s, KINDS[int(s.pet.yard_routines.get("visitor_next", 0))])
+		var guest := Neighbors.next_guest(s.pet, KINDS[int(s.pet.yard_routines.get("visitor_next", 0))])
+		if not CareEpisode.kind(s.pet).is_empty(): return
+		start(s, guest, true)
 
 func cancel() -> void:
 	if not active(): return

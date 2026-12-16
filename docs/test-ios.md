@@ -1,5 +1,19 @@
 # Test YuFriend na iPhonie
 
+## Wersja 75 · znajomi, wspólne gry i Akademia
+
+16 grudnia 2026 · [Pakiety 73–75](wdrozenie-73-75.md) · YuFriend 0.1.0 (75) · zapis v19
+
+**Na Macu** przeszły 52/52 zestawy logiki i 49/49 zestawów interfejsu. Cztery dotychczasowe zestawy celowo wywołują błędy odczytu i zapisu. Widżet przeszedł 6625 sprawdzeń, w tym 1011 porównań z Godotem. Planer przypomnień przeszedł 3454 kontrole, a kontroler 32.
+
+**Po eksporcie** podpisy gry i widżetu zweryfikowano wraz z zespołem, grupą danych, numerem wydania i identyfikatorami obu aplikacji. Bezpośrednio z pliku gry w podpisanej aplikacji na Macu przeszło 13 zestawów logiki i 10 zestawów interfejsu. Nowe zestawy obejmują 540 sprawdzeń logiki i 304 sprawdzenia interfejsu w rozmiarach 320 × 640 i 390 × 844. Sprawdzono m.in. wejście z domu na podwórko, spotkania z ośmioma gośćmi, zamianę ról, przerwanie gry, odmowę zapisu i dwukrotną pochwałę.
+
+**Na osobnych kopiach danych** odczyt, autozapis, wznowienie sesji i zgodność z nieaktywną próbą przeszły 439 kontroli przed aktualizacją i ponownie po instalacji. W drugim teście rozegrano piłkę z Figą i slalom na kopii dotychczasowego zapisu. Po ponownym odczycie sprawdzono stan główny i zapasowy, zapis nowej przyjaźni, rekordu i etapu nauki, zachowanie dawnych osiągnięć oraz pozostałych umiejętności. Wszystkie 424 kontrole przeszły. Na iPhone’a nie przenoszono wyników testowych.
+
+**Na iPhonie 15 Pro Max** zaktualizowano istniejącą aplikację z wersji 72 do 75. Sumy SHA-256 wszystkich 49 plików w katalogu Documents były identyczne przed instalacją oraz po niej, przed uruchomieniem. Na ekranie startowym widoczne były imię psa, serce i poziom więzi, spokojny sen oraz godzina pobudki. Piesek pozostał uśpiony. Gesty i rozgrywkę testowano na Macu.
+
+**Po uruchomieniu** potwierdzono dwa kolejne autozapisy w odstępach 24,99 i 24,98 sekundy. Każdorazowo kopia zapasowa odpowiadała bajt w bajt poprzedniemu zapisowi głównemu. Zachowane zostały tożsamość psa, więź, wszystkie osiągnięcia wraz z wpisami, stopnie opanowania i forma sztuczek, rekordy, zdjęcia oraz dane rośliny. Nowa relacja o nieobecności zastąpiła najstarszą z dziesięciu ostatnich relacji. Archiwalna próba pozostała nieaktywna i niezmieniona. Po drugim autozapisie wykonano oddzielną kopię poza repozytorium i ponownie przeszło 439 kontroli na Macu.
+
 ## Wersja 72 · zabawy i wspólny pokaz
 
 16 grudnia 2026 · [Pakiety 70–72](wdrozenie-70-72.md) · YuFriend 0.1.0 (72) · zapis v19

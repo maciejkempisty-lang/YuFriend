@@ -3,6 +3,7 @@ extends Node2D
 
 var kind := ""
 var elapsed := 0.0
+var posture := "stand"
 
 func present(guest: String) -> void:
 	if guest == kind: return
@@ -25,7 +26,11 @@ func block(x: float, y: float, w: float, h: float, color: String) -> void:
 
 func _draw() -> void:
 	var beat := sin(elapsed * 5)
-	if kind == "bird":
+	if kind in preload("res://scripts/systems/neighborhood.gd").NEW:
+		draw_set_transform(Vector2.ZERO, 0, Vector2(-1.6, 1.6))
+		preload("res://scripts/ui/neighbor_art.gd").paint(self, kind, posture, elapsed)
+		draw_set_transform(Vector2.ZERO)
+	elif kind == "bird":
 		var hop := -2.0 if sin(elapsed * 2) > 0.92 else 0.0
 		block(-3, -8 + hop, 7, 6, "527caa")
 		block(2, -11 + hop, 5, 5, "6699bd")

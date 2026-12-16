@@ -1,6 +1,6 @@
 # YuFriend
 
-Grywalny prototyp opieki nad szczeniakiem golden retrievera w Godocie. Dom, podwórko, kąpiel, temperament kształtowany przez wspólne rytuały i dziewięć sztuczek. Działa lokalnie, bez konta, internetu i klucza API.
+Grywalny prototyp opieki nad szczeniakiem golden retrievera w Godocie. Dom, podwórko, kąpiel, temperament kształtowany przez wspólne rytuały i siedemnaście komend w treningu i Akademii. Działa lokalnie, bez konta, internetu i klucza API.
 
 Pokój wypełnia wysokość ekranu. W widoku 390 × 844 na scenę nad panelem opieki przypada około 70% wysokości. Pięć przycisków pokazuje czynność i pierścień potrzeby. Aby zobaczyć także procenty, dotknij imienia psa i włącz **Pokaż liczby**. U góry znajdziesz również poziom więzi i ustawienia. Nawigacja **Dom / Trening / Album** pozostaje przy dolnej krawędzi bezpiecznego obszaru. W szerokim oknie sterowanie jest z boku.
 
@@ -13,7 +13,9 @@ Zrzuty z wersji komputerowej, wykonane na syntetycznym zapisie testowym.
 
 ## Stan na 16 grudnia 2026
 
-**YuFriend 0.1.0 (72) · zapis v19.** [Pakiety 70–72](docs/wdrozenie-70-72.md) dodają pięć wariantów zabaw, powtórki rzutu frisbee i pokazy złożone z trzech lub czterech sztuczek. Wybierz **Pobaw się → Wszystkie zabawy → Nowe warianty** lub **Trening → Pokaz**.
+**YuFriend 0.1.0 (75) · zapis v19.** [Pakiety 73–75](docs/wdrozenie-73-75.md) dodają pięcioro nowych gości, sześć gier z drugim psem i Akademię. Otwórz **Pobaw się → Znajomi** lub **Trening → Akademia**. W Akademii czeka osiem nowych komend i dziewięć sytuacji do przećwiczenia ze znanymi sztuczkami.
+
+[Pakiety 70–72](docs/wdrozenie-70-72.md) dodają pięć wariantów zabaw, powtórki rzutu frisbee i pokazy złożone z trzech lub czterech sztuczek. Wybierz **Pobaw się → Wszystkie zabawy → Nowe warianty** lub **Trening → Pokaz**.
 
 [Pakiety 67–69](docs/wdrozenie-67-69.md) rozdzielają tęsknotę i smutek, wyrównują regenerację po drzemce i porządkują podpowiedzi opieki. Gloria pamięta różne zabawy, potrafi sama przynieść ulubioną zabawkę i czasem porusza łapkami przez sen.
 
