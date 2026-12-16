@@ -103,6 +103,7 @@ const PREGAME_TIMEOUT := 35.0
 var play := SkillPlaySystem.new()
 # Injectable local clock; inactivity uses elapsed foreground time, not wall time.
 var local_clock: Callable = PersonalitySystem.local_now
+var _trick_wait := 10.0
 var training_view_active := false
 var _reward_from_training := false
 var night_sleep := false
@@ -261,6 +262,16 @@ func _process(delta: float) -> void:
 			else:
 				activity = "idle"
 				clip_requested.emit(PetAnimator.BASE.get(pose, "idle"))
+	if was_idle and training_view_active and emotional_foreground and activity == "idle" and not busy() \
+			and writable and not is_sleeping() and not in_yard and not DailyRhythm.quiet(pet, _local_now()) \
+			and care_before_company().is_empty() and CareEpisode.kind(pet).is_empty() and pet.fatigue < 50:
+		_trick_wait -= delta
+		if _trick_wait <= 0:
+			_trick_wait = 48
+			var trick := Growth.Style.best_trick(pet)
+			if not trick.is_empty():
+				clip_requested.emit(Growth.Style.SHOW[trick])
+				say(pet.pet_name + " sama pokazuje „" + TrainingSystem.LABELS[trick] + "”!")
 	if was_idle and not training_view_active and training.phase == "idle" and activity == "idle" and not is_sleeping() and play.kind.is_empty() and invitation.is_empty():
 		_brain_left -= delta
 		if _brain_left <= 0:
@@ -376,6 +387,10 @@ func reunion_greeting(away: float) -> Dictionary:
 		return {"text": "Tęskniłam za Tobą. Pogłaszczesz mnie %s?" % WellbeingSystem.favorite_label(pet), "clip": "sit_down"}
 	if not pet.resting and wellbeing.settling_left > 0:
 		return {"text": "O, jesteś! Już mi lepiej. Chodź bliżej.", "clip": "tail_wag_stand"}
+	var style := Growth.Style.dominant(pet)
+	if not style.is_empty() and not pet.resting and not wellbeing.misses_company() and away >= 600 and away < 3*86400 \
+			and not DailyRhythm.quiet(pet, _local_now()) and pet.fatigue < 50 and pet.needs.energy >= 40:
+		return Growth.Style.greeting(style)
 	return LifeSystem.greeting(pet, away, wellbeing.label() if wellbeing.misses_company() else "")
 
 # Samodzielna decyzja psa: odpoczynek, zachowanie wynikające z nawyku albo spacer.
@@ -415,6 +430,7 @@ func _spontaneous(roll: float = -1.0) -> void:
 			cooldowns["own_habit"] = 65.0
 			if last_habit == "lookout" and not best.is_empty():
 				say("Kto czeka przy płocie? Może " + Social.NAMES[best] + "?")
+			elif last_habit == "gift": say("Przyniosłam zabawkę. Pobawimy się?")
 			elif last_habit == "rest": say("Poleżymy razem przez chwilę?")
 			else: say(pet.pet_name + " · " + Growth.QUIRKS[last_habit])
 			_advance_behavior()
@@ -1349,6 +1365,7 @@ func walk_speed() -> float:
 func set_training_view(value: bool) -> void:
 	if training_view_active == value: return
 	training_view_active = value
+	_trick_wait = 10.0
 	if not value:
 		if training.marker_mode: training.cancel()
 		return

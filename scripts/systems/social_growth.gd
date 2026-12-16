@@ -1,6 +1,12 @@
 extends RefCounted
 
 # A separate, lazy extension of social. Existing traits, habits and the seed stay intact.
+const Style := preload("res://scripts/systems/character_style.gd")
+const Friends := preload("res://scripts/systems/friend_memories.gd")
+const GROUP := {
+	"triangle":"Piłka w trójkącie", "scouts":"Wielkie podchody", "course":"Drużynowe agility",
+	"blanket":"Przeprowadzka zabawek", "band":"Psia orkiestra", "picnic":"Wielki piknik"
+}
 const LABELS := {
 	"brave": "Odwaga", "independent": "Samodzielność", "empathy": "Empatia",
 	"playful": "Psotliwość", "persistent": "Wytrwałość", "confident": "Pewność siebie"
@@ -14,7 +20,7 @@ const EXTRAS := {
 	"chase": "Wielka gonitwa", "dance": "Psi taniec", "mail": "Pomocnicy listonosza"
 }
 const QUIRKS := {
-	"hide": "Chowa piłkę przy koszu", "gift": "Przynosi linę w prezencie",
+	"hide": "Chowa piłkę przy koszu", "gift": "Przynosi zabawkę w prezencie",
 	"stretch": "Przeciąga się po pobudce", "lookout": "Wypatruje przyjaciół",
 	"bedside": "Zabiera zabawkę do snu", "copy": "Naśladuje przyjaciela",
 	"trick": "Popisuje się sztuczką", "roll": "Tarza się na dywanie",
@@ -24,7 +30,7 @@ const QUIRKS := {
 const DOGS := ["figa", "bruno", "luna"]
 const GUESTS := ["figa", "bruno", "luna", "cat", "bird", "butterfly", "post", "gardener"]
 const FIELDS := ["trust", "affinity", "team"]
-const MOMENTS := ["meet", "lesson", "ritual", "story", "roam", "relay", "mirror", "trail", "seek", "race", "rope"]
+const MOMENTS := ["outing", "plant", "pack", "meet", "lesson", "ritual", "story", "roam", "relay", "mirror", "trail", "seek", "race", "rope"]
 const STYLE := {"figa": "play_bow", "bruno": "sniff", "luna": "lie_down"}
 const LIMIT := 8
 
@@ -61,7 +67,7 @@ static func valid(d: Variant) -> bool:
 		if guest not in GUESTS or not b is Dictionary: return false
 		for k in b:
 			if k == "last":
-				if b[k] not in MOMENTS and b[k] not in EXTRAS: return false
+				if b[k] not in MOMENTS and b[k] not in EXTRAS and b[k] not in GROUP: return false
 			elif k == "flower":
 				if guest != "gardener" or not PetState.valid_count(b[k]) or b[k] > 2: return false
 			else:
@@ -76,7 +82,7 @@ static func valid(d: Variant) -> bool:
 	if not d.get("album", []) is Array or d.get("album", []).size() > LIMIT: return false
 	for m in d.get("album", []):
 		if not m is Dictionary or m.size() != 4 or m.get("guest") not in GUESTS: return false
-		if m.get("activity") not in MOMENTS and m.get("activity") not in EXTRAS: return false
+		if m.get("activity") not in MOMENTS and m.get("activity") not in EXTRAS and m.get("activity") not in GROUP: return false
 		if not PetState.valid_count(m.get("day")) or m.get("event") not in ["turn", "help", "retry", "rest", "first", "together", "chapter", "end"]: return false
 	return true
 
@@ -177,11 +183,30 @@ static func record(p: PetState, who: String, local: float, activity: String, eve
 	if event == "retry" or activity in ["baton", "lesson", "rope"]: traits.append("persistent")
 	if led or activity in ["baton", "dance", "disc", "story"]: traits.append("confident")
 	grow(p, day, traits)
+	Friends.keep(p, who, event)
+	if activity not in GROUP and activity not in ["pack","outing"]:
+		var preference := ""
+		if event in ["help","turn"]: preference = "care"
+		elif event == "rest": preference = "close"
+		elif led: preference = "lead"
+		elif activity in ["dig","trail","mail","plant"]: preference = "explore"
+		elif activity in ["seek","chase","rope","roam"]: preference = "joke"
+		elif activity in ["baton","lesson","race","disc"]: preference = "sport"
+		elif activity in ["dance","mirror","relay"]: preference = "lead"
+		Style.note(p,preference,who,day)
 
 static func profile(p: PetState) -> String:
 	var v := values(p)
 	var intro := "%s %s i %s." % [p.pet_name, "chętnie nawiązuje kontakt" if p.traits.sociability > 0.6 else "lubi spokojne powitania", "wszędzie zagląda" if p.traits.curiosity > 0.6 else "uważnie obserwuje otoczenie"]
 	var lines: Array[String] = ["Jaka jest " + p.pet_name + "?", intro]
+	lines.append_array(Style.profile(p))
+	var favorite_place := SharedActivities.favorite_place(p)
+	if not favorite_place.is_empty(): lines.append("Chętnie wraca w to samo miejsce · " + SharedActivities.PLACE_NAMES[favorite_place])
+	for who in DOGS:
+		var gesture := Friends.gesture(p,who)
+		if gesture == "help": lines.append("Pomogła wrócić do zabawy. Pamięta o tym " + str({"figa":"Figa","bruno":"Bruno","luna":"Luna"}[who]) + ".")
+		elif who == "figa" and gesture == "turn": lines.append("Podczas zabawy piłką dała Fidze pierwszeństwo.")
+		elif who == "luna" and gesture == "rest": lines.append("Z Luną odpoczywała w trawie.")
 	var moments: Array = data(p).get("album", [])
 	if not moments.is_empty():
 		var last: Dictionary = moments[0]
@@ -207,9 +232,10 @@ static func memory(m: Dictionary, name: String, title: String) -> String:
 static func preference(p: PetState, who: String) -> String:
 	var last: String = relation(p, who).get("last", "")
 	if p.fatigue >= 50 or p.needs.energy < 40 or p.life.mood == "sleepy": return "roam"
-	if last in ["dig", "trail", "disc", "chase", "rope", "dance", "baton", "mail", "roam", "mirror", "seek", "race", "relay"]: return last
-	if p.life.mood == "curious": return "dig"
-	return {"figa": "relay", "bruno": "dig", "luna": "roam"}.get(who, "meet")
+	var rounds := int(p.social.get("neighborhood",{}).get("friends",{}).get(who,{}).get("rounds",0))
+	var offer := Friends.offer(p,who)
+	if not offer.is_empty() and offer != last: return offer
+	return Style.choose_game(p, who, last, rounds)
 
 static func habit_choice(p: PetState, best: String, roll: int, last: String, waking: bool) -> String:
 	if waking: return "stretch"
@@ -221,6 +247,10 @@ static func habit_choice(p: PetState, best: String, roll: int, last: String, wak
 	if v.empathy >= 50: options.append("gift")
 	if p.skills.sit.mastery >= 75 or p.skills.spin.mastery >= 75: options.append("trick")
 	if not best.is_empty(): options.append_array(["lookout", "copy"])
+	for key in Style.favorites(p):
+		var habit: String = Style.STYLES[key][2]
+		if habit == "trick" and Style.best_trick(p).is_empty(): habit = "gift"
+		for i in 4: options.append(habit)
 	if not last.is_empty():
 		while options.has(last): options.erase(last)
 	return options[posmod(roll, options.size())]
@@ -238,12 +268,14 @@ static func home_sequence(p: PetState, id: String, best: String, ball: Vector2) 
 		"stretch": chosen = ["stretch", "shake", "tail_wag_stand"]
 		"lookout": chosen = [RoomLayout.STATIONS.window.stand, "head_tilt_stand", RoomLayout.STATIONS.door.stand, "tail_wag_stand"]
 		"copy": chosen = [start, "head_tilt_stand", STYLE.get(best, "play_bow"), "tail_wag_stand"]
-		"trick": chosen = [start, "spin" if p.skills.spin.mastery >= 75 else "sit_down", "tail_wag_stand"]
+		"trick": chosen = [start, Style.SHOW.get(Style.best_trick(p),"sit_down"), "tail_wag_stand"]
 		"roll": chosen = [Vector2(640, 320), "roll", "shake"]
 		"trail": chosen = [toys, "sniff", start, "sniff", "play_bow"]
 		"tap": chosen = [start, "give_paw", "tail_wag_sit"]
 		"peek": chosen = [food + Vector2(-32, 0), "sniff", food + Vector2(30, 0), "head_tilt_stand"]
 		"rest": chosen = [start, "lie_down", "idle_lie"]
+	if id == "gift" and SharedActivities.favorite_toy(p) == "ball" and Style.dominant(p) in ["lead","joke","sport"]:
+		chosen = [ball, "@ball", start, "head_tilt_stand", "@", "play_bow"]
 	var out := []
 	for step in chosen:
 		if step is Vector2: out.append({"point": RoomLayout.clamp_walk(step)})

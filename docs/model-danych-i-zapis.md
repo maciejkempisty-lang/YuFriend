@@ -4,11 +4,16 @@
 
 ## Format danych
 
-Stan jednego psa w buildzie 78 to JSON z polami `schema_version` równym 19 oraz `pet` zawierającym dane psa. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
+Stan jednego psa w buildzie 81 to JSON z polami `schema_version` równym 19 oraz `pet` zawierającym dane psa. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
 
 Źródłem formatu jest [PetState.to_dict() i from_dict()](../scripts/model/pet_state.gd). Wersję i obsługę plików określa [SaveSystem](../scripts/systems/save_system.gd).
 
 ### Bieżące rozszerzenia v19
+
+- [Wersja 81](wdrozenie-79-81.md) dodaje opcjonalne pola w `social`. Zapis v19 bez tych pól wczytuje się bez inicjalizowania sztucznych spotkań. Zapis po rozegraniu nowych gier wymaga wersji obsługującej ich identyfikatory.
+- `style` mieści 24 ostatnie doświadczenia. Wpis zawiera styl, dzień i identyfikator znajomego lub pusty tekst dla aktywności bez gościa. W trójkę jedno doświadczenie ma też pole `other`. Do pamięci trafiają najwyżej dwa identyczne wpisy dziennie. Uwzględniane są dwa najsilniejsze style z co najmniej dwóch dni i z wynikiem od trzech. Wybór zajęcia z konkretnym psem liczy podwójnie wspólne doświadczenia. Upływ czasu nie usuwa wpisów.
+- `friends_memory` mieści ostatnie wybory w pięciu historiach (`paths`), gesty trzech psów (`gestures`) i osobną grządkę z ogrodniczką (`garden`). Uprawa ma gatunek, dzień i etap od 0 do 2. Każde z dziesięciu zakończeń może raz trafić do osiągnięć. Pamięć wyborów pozostaje po zmianie ośmiu ostatnich wpisów w Albumie przyjaźni.
+- Sześć gier grupowych korzysta z istniejącego `neighborhood.records`, a komenda `together` z `neighborhood.academy`. Zapis obu relacji, wyniku i pamiątek powstaje w jednej transakcji przy pochwale. Runda bez punktów i swobodna zabawa pozostawiają rekordy oraz postępy ćwiczeń bez zmian.
 
 - [Wersja 78](wdrozenie-76-78.md) zachowuje wersję schematu. Opcjonalne pole `social.growth` powstaje po aktywności psa. Otwarcie profilu czy listy znajomych nie zmienia danych. Początkowe wartości sześciu cech wynikają z dotychczasowego temperamentu. `traits` ma limit 95 na cechę, a `day` i `gains` ograniczają dzienny wzrost każdej cechy do 3. `habits` mieści do 12 różnych zwyczajów.
 - `bonds` przechowuje dla ośmiu znajomych wartości `trust`, `affinity` i `team` w zakresie 0–100, dzień i liczbę interakcji uwzględnianych w tym dniu, ostatnią aktywność i, jeśli dotyczy, ukończone rozdziały (0–3) lub kolor kwiatu. Cofnięcie daty nie daje dodatkowego wzrostu. Przerwa nie obniża cech ani przyjaźni.

@@ -1,6 +1,7 @@
 class_name SharedActivities
 extends RefCounted
 
+const Style := preload("res://scripts/systems/character_style.gd")
 const KEYS := ["ball", "tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles", "cuddle", "training", "yard_course", "timed_course"]
 const LABELS := {"ball": "piłka", "tug": "przeciąganie liny", "cups": "szukanie smakołyka", "tag": "berek", "cups2": "kubki", "frisbee": "frisbee", "freestyle": "taniec", "bubbles": "bańki", "cuddle": "przytulanie", "training": "trening", "yard_course": "tor przeszkód", "timed_course": "tor na czas"}
 const GAMES := ["ball", "tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles", "timed_course"]
@@ -76,7 +77,7 @@ static func favorite_place(pet: PetState, before: float = INF) -> String:
 			most = counts[place]
 	return best
 
-static func record(pet: PetState, kind: String, now: float = -1) -> void:
+static func record(pet: PetState, kind: String, now: float = -1, observe_style := true) -> void:
 	if kind not in KEYS: return
 	if now < 0: now = Time.get_unix_time_from_system()
 	if not is_finite(now): return
@@ -87,6 +88,7 @@ static func record(pet: PetState, kind: String, now: float = -1) -> void:
 	if counted.is_empty() and not memory.recent.is_empty():
 		counted[memory.recent[0]] = memory.last_counted_at
 	if now - float(counted.get(kind, -LEARN_INTERVAL)) >= LEARN_INTERVAL:
+		if observe_style: Style.note(pet, Style.TO_STYLE[kind], "", PersonalitySystem.day_of(now))
 		counted[kind] = now
 		memory.counted_at = counted
 		memory.counts[kind] = mini(PetState.MAX_EVENT_COUNT, int(memory.counts.get(kind, 0)) + 1)

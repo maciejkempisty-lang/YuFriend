@@ -2,8 +2,11 @@ extends Control
 
 const N := preload("res://scripts/systems/neighborhood.gd")
 const Growth := preload("res://scripts/systems/social_growth.gd")
+const Friends := preload("res://scripts/systems/friend_memories.gd")
 const Pair := preload("res://scripts/systems/duo_adventure.gd")
 const Round := preload("res://scripts/systems/team_round.gd")
+const Trio := preload("res://scripts/systems/pack_round.gd")
+const TEAMS := [["figa","bruno"],["figa","luna"],["bruno","luna"]]
 const Field := preload("res://scripts/ui/club_field.gd")
 const GUESTS := {"sit": "post", "paw": "post", "stay": "figa", "come": "cat", "bow": "figa", "bark": "gardener", "spin": "figa", "lie": "luna", "roll": "bruno"}
 const INTRO := {
@@ -28,6 +31,8 @@ var leave: Button
 var tempo: Button
 var back: Button
 var page := ""
+var second := ""
+var team_page := ""
 var who := ""
 var game := ""
 var command := ""
@@ -115,6 +120,7 @@ func _fit() -> void:
 	var reserve := 380
 	if play and game not in ["mirror","roam"]:
 		reserve = 356 if game in ["lesson","seek","trail","race","story"] or grid.get_child_count() > grid.columns or game in Growth.EXTRAS else 298
+	if play and game in Trio.INTRO: reserve = 388 if game == "pack" or grid.get_child_count() > 4 else 355
 	var view_h := minf(w * 0.68, clampf(h - reserve, 128, 300 if play else 212))
 	if play: h = minf(h, view_h + reserve + 22)
 	field.custom_minimum_size.y = view_h
@@ -144,6 +150,7 @@ func open(academy := false, friend_id := "") -> void:
 	heard = run.cue_event
 	directory = academy
 	who = friend_id
+	second = ""
 	field.outside = s.in_yard
 	page = "academy" if academy else ("friend" if friend_id in N.ALL else "hub")
 	if page == "hub": who = ""
@@ -160,6 +167,7 @@ func close() -> void:
 	run.abort(app.session)
 	_stop_music()
 	field.guest.present("")
+	field.buddy.present("")
 	hide()
 	page = ""
 	app._update_attention()
@@ -198,10 +206,17 @@ func _add(key: String, text: String, primary := false) -> Button:
 	buttons[key] = b
 	return b
 
+func _note(text: String) -> void:
+	var note := app._label(text,14)
+	note.size_flags_horizontal = SIZE_EXPAND_FILL
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	grid.add_child(note)
+
 func _menu() -> void:
 	_clear()
 	var pet := app.session.pet
 	field.preview = who
+	field.companion = ""
 	match page:
 		"hub":
 			title.text = "Znajomi"
@@ -210,11 +225,14 @@ func _menu() -> void:
 			field.preview = best if not best.is_empty() else "figa"
 			subtitle.text = "Przy płocie"
 			hint.text = "Wybierz przyjaciela lub zaproś go do wspólnej gry."
-			_add("games", "Wspólne gry", true)
-			_add("academy", "Akademia")
+			_add("trios","W trójkę",true)
+			_add("games", "Wspólne gry")
 			_add("stories","Historie")
 			_add("yard","Swobodna zabawa")
+			_add("academy", "Akademia")
+			_add("gardener","Ogrodniczka\nNasz ogródek")
 			for key in N.ALL:
+				if key == "gardener": continue
 				_add(key, N.NAMES[key] + "\n" + N.LEVELS[N.level(pet, key)])
 		"friend":
 			title.text = N.NAMES[who]
@@ -225,6 +243,9 @@ func _menu() -> void:
 				var last: String = rel.get("last", "")
 				if last in N.games(): hint.text = "Pamięta ostatnią zabawę · " + N.title(last)
 				if who == "gardener" and rel.has("flower"): hint.text = "Ostatnio rozkwitł " + ["żółty tulipan.", "różowy kwiat.", "niebieski len."][int(rel.flower)]
+			var reply := Friends.reply(pet,who)
+			if not reply.is_empty(): hint.text = reply
+			if who == "gardener": _add("garden","Nasz ogródek",true)
 			if who in N.DOGS:
 				var chosen := Growth.preference(pet, who)
 				_add("offer", "Zaproszenie\n" + N.title(chosen), true)
@@ -232,8 +253,9 @@ func _menu() -> void:
 			if who in Growth.STORIES:
 				var part := Growth.chapter(pet, who)
 				_add("story", "Historia\n" + ("Ukończona" if part >= 3 else "Rozdział %d" % (part+1))).disabled = part >= 3
+			if who in Friends.TALES: _add("outing_"+who,Friends.TALES[who].title)
 			_add("bond", "Nasza przyjaźń")
-			_add("meet", {"figa": "Przywitaj się", "luna": "Odpocznijcie", "bruno": "Znajdź skarb", "post": "Odbierz paczkę", "gardener": "Posadź kwiat", "cat": "Poczekaj obok", "bird": "Powtórz rytm", "butterfly": "Śledź motyla"}[who], true)
+			_add("meet", {"figa": "Przywitaj się", "luna": "Odpocznijcie", "bruno": "Znajdź skarb", "post": ("Pomóż w dostawie" if Friends.path(pet,who)>=0 else "Odbierz paczkę"), "gardener": "Posadź kwiat", "cat": ("Oddaj kłębek" if Friends.path(pet,who)==0 else "Poczekaj obok"), "bird": "Powtórz rytm", "butterfly": "Śledź motyla"}[who], true)
 			var key: String = N.SCENARIOS[who]
 			if key in N.COMMANDS or TrainingSystem.unlock_reason(pet, key).is_empty():
 				_add("scenario", "Ćwicz · " + str(N.COMMANDS.get(key, TrainingSystem.LABELS.get(key, ""))))
@@ -246,22 +268,34 @@ func _menu() -> void:
 			subtitle.text = N.LEVELS[N.level(pet, who)]
 			hint.text = Growth.summary(pet, who, N.level(pet, who))
 			grid.columns = 1
+			var reply := Friends.reply(pet,who)
+			if not reply.is_empty(): _note(reply)
+			if Friends.path(pet,who) >= 0: _note(Friends.TALES[who].paths[Friends.path(pet,who)][2])
+			if who == "gardener": _note(Friends.garden_text(pet))
 			for m in Growth.data(pet).get("album", []):
 				if m.guest != who: continue
-				var note := app._label(Growth.memory(m, N.NAMES[who], N.title(m.activity)), 14)
-				note.size_flags_horizontal = SIZE_EXPAND_FILL
-				note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-				grid.add_child(note)
+				_note(Growth.memory(m, N.NAMES[who], N.title(m.activity)))
 			if not grid.get_child_count(): _add("meet","Spędźmy chwilę razem",true)
 		"stories":
 			title.text = "Historie"
 			field.preview = "post"
 			subtitle.text = "Z podwórka"
-			hint.text = "Każdy rozdział kończy się pochwałą. Wróć, kiedy zechcesz."
+			hint.text = "Pierwsze pięć przygód ma po dwa zakończenia. Wybierz drogę i pochwal pieska."
 			grid.columns = 1
+			for k in Friends.TALES:
+				_add("outing_"+k,Friends.TALES[k].title + (" · ↻" if Friends.path(pet,k) >= 0 else ""))
+			_note("Historie w trzech rozdziałach")
 			for k in Growth.STORIES:
 				var part := Growth.chapter(pet, k)
 				_add("story_"+k, Growth.STORIES[k] + (" · ✓" if part >= 3 else " · %d/3" % [part+1])).disabled = part >= 3
+		"garden":
+			title.text = "Nasz ogródek"
+			subtitle.text = Friends.garden_text(pet)
+			hint.text = "Podlewaj ten sam kwiat w różne dni. Możesz też zacząć nową sadzonkę."
+			grid.columns = 1
+			for i in 3:
+				var current_plant: bool = Friends.garden(pet).get("seed",-1) == i
+				_add("seed_"+str(i),Friends.FLOWERS[i] + (" · podlej" if current_plant else " · posadź"),current_plant)
 		"chapter":
 			var part := Growth.chapter(pet,who)
 			title.text = Growth.STORIES[who]
@@ -278,7 +312,28 @@ func _menu() -> void:
 			field.preview = "luna"
 			subtitle.text = "Bez punktów i limitu czasu"
 			hint.text = "Zaproś pieska. Możesz dołączyć w każdej chwili."
+			_add("pack","W trójkę",true)
 			for dog in N.DOGS: _add("free_"+dog,N.NAMES[dog])
+		"trios":
+			title.text = "W trójkę"
+			subtitle.text = "Zaproś dwoje przyjaciół"
+			hint.text = "Wybierz grę lub daj pieskom pobawić się po swojemu."
+			field.preview = "figa"
+			field.companion = "bruno"
+			_add("pack","Swobodna zabawa",true)
+			for key in Growth.GROUP:
+				var rec := N.record(pet,key)
+				_add(key,N.title(key)+("\nRekord %d/5" % rec.best if rec.plays > 0 else ""))
+		"team":
+			title.text = N.title(game)
+			subtitle.text = "Kto do nas dołączy?"
+			hint.text = Trio.INTRO[game]
+			grid.columns = 1
+			field.preview = "figa"
+			field.companion = "luna"
+			for i in TEAMS.size():
+				var duo: Array = TEAMS[i]
+				_add("team_"+str(i),N.NAMES[duo[0]]+" i "+N.NAMES[duo[1]])
 		"games":
 			title.text = "Wspólne gry"
 			field.preview = "bruno"
@@ -297,6 +352,10 @@ func _menu() -> void:
 			title.text = N.title(game)
 			subtitle.text = pet.pet_name + " i " + N.NAMES[who] + " · poziom %d" % N.record(pet, game).level
 			hint.text = INTRO.get(game,Pair.INTRO.get(game,""))
+			if game in Growth.GROUP:
+				field.companion = second
+				subtitle.text = _names() + " · poziom %d" % N.record(pet,game).level
+				hint.text = Trio.INTRO[game]
 			grid.columns = 1
 			_add("start", "Zaczynamy", true)
 			_add("casual", "Bez punktów" if not casual else "Bez punktów ✓ · włącz ocenę")
@@ -323,6 +382,9 @@ func _menu() -> void:
 			if directory: back.text = "Do treningu"
 	_fit()
 
+func _names() -> String:
+	return "%s, %s i %s" % [app.session.pet.pet_name,N.NAMES[who],N.NAMES[second]]
+
 func _tempo_label() -> void:
 	tempo.text = "Spokojnie ↻" if calm else "Wyzwanie ↻"
 	tempo.accessibility_name = "Zmień tempo. Teraz " + tempo.text
@@ -344,15 +406,16 @@ func _back() -> void:
 				close()
 				return
 			page = "hub"
-		"friend", "games", "stories", "yard": page = "hub"
+		"friend", "games", "stories", "yard","trios": page = "hub"
+		"team": page = team_page
 		"chapter": page = return_page
-		"bond": page = "friend"
+		"bond","garden": page = "friend"
 		"partner": page = "games"
 		"ready": page = return_page
 		"round":
 			field.reset_input()
 			run.abort(app.session)
-			page = return_page if not game in N.games() else "ready"
+			page = "ready" if game in N.games() or game in Growth.GROUP else return_page
 			if page == "academy" or page == "advanced": who = ""
 			if game == "story" and Growth.chapter(app.session.pet, who) < 3: page = "chapter"
 			_stop_music()
@@ -391,9 +454,43 @@ func _pick(key: String, stamp: int) -> void:
 		else: run.choose(key)
 		_sync()
 		return
+	if key == "trios":
+		page = "trios"
+		_menu()
+		return
+	if key in Trio.INTRO:
+		team_page = page
+		game = key
+		swapped = false
+		casual = false
+		calm = true
+		command = ""
+		page = "team"
+		_menu()
+		return
+	if key.begins_with("team_"):
+		var duo: Array = TEAMS[int(key.trim_prefix("team_"))]
+		who = duo[0]
+		second = duo[1]
+		return_page = "team"
+		if game == "pack": _start()
+		else:
+			page = "ready"
+			_menu()
+		return
 	if key == "offer":
 		key = Growth.preference(app.session.pet, who)
-	if key == "story" or key.begins_with("story_"):
+	if key.begins_with("outing_") or key.begins_with("seed_"):
+		return_page = page
+		game = "plant" if key.begins_with("seed_") else "outing"
+		command = key.trim_prefix("seed_") if game == "plant" else ""
+		if game == "outing": who = key.trim_prefix("outing_")
+		swapped = false
+		calm = true
+		_start()
+		return
+	if key == "garden": page = "garden"
+	elif key == "story" or key.begins_with("story_"):
 		return_page = page
 		if key != "story": who = key.trim_prefix("story_")
 		game = "story"
@@ -455,7 +552,7 @@ func _start() -> void:
 		if run.phase == "result": run.result = blocked
 		hint.text = blocked
 		return
-	if not run.start(s, game, who, calm, command, swapped, 0, casual):
+	if not run.start(s, game, who, calm, command, swapped, 0, casual, second if game in Trio.INTRO else ""):
 		hint.text = "Dokończmy poprzednią czynność."
 		return
 	page = "round"
@@ -475,8 +572,15 @@ func _sync() -> void:
 		state += "/%s/%d/%d/%d/%s" % [a.action,a.slot,a.taps,int(a.effect > 0),str(a.calm)]
 		if game == "dance": _music(a.beat)
 		if game == "roam": state += str(a.free_elapsed >= 2.0)
+	elif run.phase == "group":
+		var t := run.trio
+		state += "/%s/%d/%d/%d/%s/%s" % [str(t.action in ["observe","stay"]) if t.free_mode else t.action,t.index,t.show,int(t.effect>0),str(t.free_mode and t.elapsed>=2.0),str(t.calm)]
+		if game == "band":
+			if t.show >= 0: _music(t.index*10+t.show,t.rhythm[t.show])
+			elif t.echo > 0: _music(100+t.index*10+t.echo,t.rhythm[t.echo-1])
+			else: last_beat = -1
 	else: _stop_music()
-	state += "/" + str(run.offer_help())
+	state += "/" + str(run.offer_help()) + "/" + str(run.request_hint)
 	if run.cue_event != heard:
 		heard = run.cue_event
 		app.effects.play_effect(run.cue_sound)
@@ -486,6 +590,7 @@ func _sync() -> void:
 	_clear()
 	title.text = run.caption()
 	subtitle.text = app.session.pet.pet_name + " i " + str(N.NAMES[who])
+	if game in Trio.INTRO: subtitle.text = _names()
 	if run.game == "lesson":
 		var value := run.lesson.stage
 		subtitle.text = "Akademia · " + N.STAGES[mini(3, value)]
@@ -494,6 +599,9 @@ func _sync() -> void:
 	back.text = "Wróć"
 	var choices: Array = []
 	match run.phase:
+		"group":
+			choices = run.trio.choices()
+			if not run.trio.calm and not choices.is_empty(): choices.append(["slow","Zwolnij"])
 		"adventure":
 			choices = run.pair.choices().duplicate(true)
 			if game == "story": subtitle.text += " · %d/3" % (run.pair.chapter + 1)
@@ -518,6 +626,7 @@ func _sync() -> void:
 		"accept": choices = [["take", "Odbierz paczkę"]]
 		"rest": choices = [["lie", "Połóż się obok"]]
 		"bow": choices = [["bow", "Ukłon"]]
+		"yarn_back": choices = [["yarn","Oddaj kłębek"]]
 		"cat": choices = [["wait", "Poczekaj spokojnie"]]
 		"water": choices = [["water", "Podlej sadzonkę"]]
 		"song": choices = [["beat", "Stuknij"]]
@@ -529,15 +638,16 @@ func _sync() -> void:
 			if run.saved and app.session.in_yard: choices.append(["photo","Zrób zdjęcie"])
 			if not run.replay_suggestion.is_empty() and run.replay_suggestion != game:
 				choices.append(["suggest", "Propozycja\n" + N.title(run.replay_suggestion)])
+	if run.request_hint: choices.append(["guide","Pokaż ruch"])
 	if run.offer_help(): choices.append(["rescue","Pomóż"])
-	if run.phase in ["race", "pull", "relax", "scent", "search"] and not run.calm:
+	if run.phase in ["race", "pull", "relax", "scent", "search"] and not run.calm and not run.request_hint:
 		choices.append(["help", "Zwolnij"])
 	# Keep long game titles intact on compact result cards.
 	var three_across := choices.size() == 3 and (run.phase != "result" or app.safe_rect.size.x >= 390)
-	grid.columns = 1 if choices.size() < 2 else (3 if three_across or (choices.size() == 6 and app.safe_rect.size.x >= 370) else 2)
+	grid.columns = 1 if choices.size() < 2 else (3 if three_across or (choices.size() == 6 and app.safe_rect.size.x >= 370) or (game == "pack" and choices.size() > 4) else 2)
 	for pair in choices:
 		var ctl := _add(pair[0], pair[1], choices.size() == 1 or pair[0] == "again")
-		if pair[0] == "finish": ctl.disabled = run.pair.free_elapsed < 2.0
+		if pair[0] == "finish": ctl.disabled = (run.trio.elapsed if game == "pack" else run.pair.free_elapsed) < 2.0
 	_fit()
 
 func _process(_delta: float) -> void:
@@ -570,12 +680,13 @@ func _photo() -> void:
 	box = box.intersection(Rect2i(Vector2i.ZERO,image.get_size()))
 	if not box.has_area(): return
 	var caption := "%s i %s · %s" % [s.pet.pet_name, N.NAMES[who], run.caption()]
+	if game in Trio.INTRO: caption = _names() + " · " + run.caption() + " · " + run.trio.keepsake
 	shot_taken = KeepsakeSystem.save_photo(s,image.get_region(box),caption)
 	shot_notice = "Zdjęcie jest już w Albumie." if shot_taken else "Nie udało się zapisać zdjęcia."
 	if shot_taken and buttons.has("photo"): buttons.photo.disabled = true
 
 # A short plucked note on each beat. The visual pulse and audio use the same clock.
-func _music(beat: int) -> void:
+func _music(beat: int, voice := -1) -> void:
 	if not app.music.enabled or not app.app_foreground or app.music.backgrounded:
 		_stop_music()
 		return
@@ -584,7 +695,7 @@ func _music(beat: int) -> void:
 		dancing = true
 	if beat < 0 or beat == last_beat: return
 	last_beat = beat
-	var note: int = [0,4,7,9,7,4,2,7][beat % 8]
+	var note: int = [0,4,7][voice] if voice >= 0 else [0,4,7,9,7,4,2,7][beat % 8]
 	if not notes.has(note):
 		var wav := AudioStreamWAV.new()
 		wav.format = AudioStreamWAV.FORMAT_16_BITS

@@ -3,6 +3,7 @@ extends RefCounted
 # Each gesture is specified in normalized coordinates, independent of camera zoom.
 const N := preload("res://scripts/systems/neighborhood.gd")
 const TASKS := {
+	"together": "Połącz trzy łapki jednym ruchem, żeby psy skoczyły razem.",
 	"heel": "Poprowadź pieska przy nodze. Przesuwaj palec od łapki do kolejnych śladów.",
 	"leave": "Przytrzymaj koło, gdy obok toczy się piłka. Puść po sygnale.",
 	"fetch": "Wskaż przedmiot do przyniesienia.",
@@ -13,7 +14,7 @@ const TASKS := {
 	"weave": "Poprowadź pieska slalomem przez kolejne bramki."
 }
 const ITEMS := ["piłkę", "patyk", "paczkę"]
-const CLIPS := {"heel": "walk", "leave": "sit_down", "fetch": "run", "drop": "treat_take_stand", "find": "sniff", "bed": "lie_down", "five": "give_paw", "weave": "run", "sit": "sit_down", "come": "run", "stay": "sit_down", "spin": "spin", "roll": "roll", "paw": "give_paw", "bow": "play_bow", "lie": "lie_down", "bark": "bark_stand"}
+const CLIPS := {"together": "play_bow", "heel": "walk", "leave": "sit_down", "fetch": "run", "drop": "treat_take_stand", "find": "sniff", "bed": "lie_down", "five": "give_paw", "weave": "run", "sit": "sit_down", "come": "run", "stay": "sit_down", "spin": "spin", "roll": "roll", "paw": "give_paw", "bow": "play_bow", "lie": "lie_down", "bark": "bark_stand"}
 const CASES := {
 	"sit": "Listonosz prosi, żeby piesek usiadł przed odbiorem paczki.",
 	"come": "Wróćmy od płotu do opiekuna.",
@@ -25,7 +26,7 @@ const CASES := {
 	"roll": "Bruno tarza się w trawie. Powtórz jego ruch.",
 	"bark": "Ogrodniczka nas nie widzi. Daj sygnał głosem."
 }
-const NEXT := {"heel": "bed", "leave": "heel", "fetch": "drop", "drop": "five", "find": "fetch", "bed": "leave", "five": "weave", "weave": "heel", "sit": "five", "come": "heel", "stay": "fetch", "paw": "five", "lie": "bed", "bow": "weave", "spin": "heel", "roll": "bed", "bark": "find"}
+const NEXT := {"together": "five", "heel": "bed", "leave": "heel", "fetch": "drop", "drop": "five", "find": "fetch", "bed": "leave", "five": "weave", "weave": "heel", "sit": "five", "come": "heel", "stay": "fetch", "paw": "five", "lie": "bed", "bow": "weave", "spin": "heel", "roll": "bed", "bark": "find"}
 const HOLD := Vector2(0.33, 0.68)
 const PAW := Vector2(0.45, 0.60)
 const BALL := Vector2(0.43, 0.70)
@@ -74,6 +75,8 @@ func _prepare(value: String, rng: RandomNumberGenerator) -> void:
 		usable.erase(key)
 		for i in 2: options.append(usable.pop_at(rng.randi_range(0, usable.size() - 1)))
 		options.insert(target, key)
+	elif key == "together":
+		points.assign([Vector2(0.18,0.78),Vector2(0.50,0.50),Vector2(0.82,0.78)])
 	elif key == "heel":
 		points.assign([Vector2(0.18, 0.72), Vector2(0.47, 0.66), Vector2(0.78, 0.6)])
 	elif key == "weave":

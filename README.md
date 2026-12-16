@@ -13,7 +13,9 @@ Zrzuty z wersji komputerowej, wykonane na syntetycznym zapisie testowym.
 
 ## Stan na 16 grudnia 2026
 
-**YuFriend 0.1.0 (78) · zapis v19.** [Pakiety 76–78](docs/wdrozenie-76-78.md) rozwijają charakter psa i znajomości. Dotknij imienia, żeby poznać nowe cechy i zwyczaje. W **Pobaw się → Znajomi** znajdziesz pięć historii, dwanaście gier w parze i swobodną zabawę z Figą, Brunem lub Luną.
+**YuFriend 0.1.0 (81) · zapis v19.** [Pakiety 79–81](docs/wdrozenie-79-81.md) dodają sześć stylów osobowości, pamięć gestów, pięć historii z wyborami, ogródek z ogrodniczką i gry dla trzech psów. Zacznij od **Pobaw się → Znajomi → W trójkę**. W **Akademii** wypróbuj komendę **Razem**.
+
+[Pakiety 76–78](docs/wdrozenie-76-78.md) rozwijają charakter psa i znajomości. Dotknij imienia, żeby poznać nowe cechy i zwyczaje. W **Pobaw się → Znajomi** znajdziesz pięć historii, dwanaście gier w parze i swobodną zabawę z Figą, Brunem lub Luną.
 
 [Pakiety 73–75](docs/wdrozenie-73-75.md) dodają pięcioro nowych gości, sześć gier z drugim psem i Akademię. Otwórz **Pobaw się → Znajomi** lub **Trening → Akademia**. W Akademii czeka osiem nowych komend i dziewięć sytuacji do przećwiczenia ze znanymi sztuczkami.
 

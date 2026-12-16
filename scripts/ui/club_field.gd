@@ -1,6 +1,7 @@
 extends Control
 
 const N := preload("res://scripts/systems/neighborhood.gd")
+const PackArt := preload("res://scripts/ui/pack_art.gd")
 const DuoArt := preload("res://scripts/ui/duo_art.gd")
 const Round := preload("res://scripts/systems/team_round.gd")
 const Lesson := preload("res://scripts/systems/academy_lesson.gd")
@@ -8,6 +9,9 @@ const GOLD := Color("ffe398")
 const GREEN := Color("235347")
 var run: Round
 var guest := FenceVisitorView.new()
+var buddy := FenceVisitorView.new()
+var cat := FenceVisitorView.new()
+var companion := ""
 var pup := PetAnimator.new()
 var front := Node2D.new()
 var outside := true
@@ -25,6 +29,8 @@ func _ready() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	add_child(cat)
+	add_child(buddy)
 	add_child(pup)
 	pup.set_skin(load("res://data/skins/puppy_pixel.tres"))
 	add_child(guest)
@@ -53,6 +59,14 @@ func _gui_input(e: InputEvent) -> void:
 func _down(pos: Vector2, id: int) -> void:
 	if finger == -1:
 		finger = id
+		if run.phase == "group" and run.trio.free_mode:
+			var actors := [pup,guest,buddy]
+			var nearest := INF
+			for i in 3:
+				var distance := pos.distance_to(actors[i].position - Vector2(0,height_unit*0.4))
+				if distance < nearest:
+					run.trio.actor = i
+					nearest = distance
 		run.touch("down", pos / size)
 	elif run.phase == "lesson" and run.lesson.key == "drop" and secondary == -1:
 		secondary = id
@@ -77,6 +91,13 @@ func _process(delta: float) -> void:
 	var playing := not run.phase.is_empty()
 	other = run.guest if playing else preview
 	guest.present(other)
+	var group := playing and run.game in Round.Trio.INTRO
+	var lesson_group := playing and run.game == "lesson" and run.lesson.key == "together"
+	var extra := companion if not playing else ""
+	if group: extra = run.trio.dogs[2]
+	if lesson_group: extra = "figa" if other != "figa" else "bruno"
+	buddy.present(extra)
+	cat.present("cat" if not playing and not extra.is_empty() and outside else "")
 	var g := Vector2(0.23, 0.78)
 	var f := Vector2(0.77, 0.78)
 	var clip := "tail_wag_stand"
@@ -124,6 +145,10 @@ func _process(delta: float) -> void:
 					pose = "run"
 					f.x -= arc * 0.17
 					ball.x += 0.12 * sin(maxf(0, (u - 0.42) / 0.58) * PI)
+				"return_ball":
+					ball = Round.GOAL.lerp(Round.ORIGIN,u) - Vector2(0,arc*0.13)
+					pose = "bow"
+					clip = "play_bow"
 				"send":
 					ball = Round.ORIGIN.lerp(Round.GOAL, minf(1, u * 1.35)) - Vector2(0, arc * 0.17)
 					pose = "bow"
@@ -208,11 +233,11 @@ func _process(delta: float) -> void:
 			if m == "wait": f.x -= 0.18 * u
 			if m == "fetch": g.x += arc * 0.26
 			if other == "bird": f.y -= 0.045 * absf(sin(pulse * 5))
-		if run.offer_help():
+		if run.offer_help() or run.request_hint:
 			pose = "sit"
 			clip = "head_tilt_stand"
 		if step in ["praise", "result"]:
-			clip = "tail_wag_stand"
+			clip = _praise_clip(run.disposition) if step == "result" and run.saved else "tail_wag_stand"
 			pose = "joy"
 			if run.game == "roam":
 				var pose_at_finish := DuoArt.actors(run.pair)
@@ -236,7 +261,39 @@ func _process(delta: float) -> void:
 				if other == "luna": pose = "lie"
 				if other == "bruno": pose = "sniff"
 			if not run.ritual and other == "luna" and run.game == "meet": clip = "idle_lie"
-	if playing and run.game == "lesson" and not outside and run.lesson.key not in Lesson.CASES:
+	if group:
+		var team := PackArt.layout(run.trio,pulse,step_done())
+		height_unit *= 0.62 if run.trio.action != "tag" else 0.53
+		g = team.points[0]
+		f = team.points[1]
+		buddy.position = team.points[2]*size
+		pup.facing_left = not team.faces[0]
+		face_right = team.faces[1]
+		clip = team.clip
+		pose = team.poses[1]
+		buddy.posture = team.poses[2]
+		buddy.scale = Vector2(-1 if team.faces[2] else 1,1)*height_unit/42
+	elif not extra.is_empty():
+		height_unit *= 0.65
+		var wave := sin(pulse*3)
+		var leap := sin(PI*run.fraction())*0.22 if lesson_group and run.phase == "movie" else 0.0
+		g = Vector2(0.18,0.65 if lesson_group else 0.79)
+		f = Vector2(0.50,0.43 if lesson_group else 0.67+wave*0.025)
+		buddy.position = Vector2(0.82,0.65 if lesson_group else 0.79-wave*0.035)*size
+		if lesson_group:
+			g.y -= leap
+			f.y -= leap
+			buddy.position.y -= leap*size.y
+		face_right = true
+		clip = "run" if leap > 0 else ("play_bow" if wave>0 else "head_tilt_stand")
+		pose = "run" if leap > 0 else ("bow" if wave > 0 else "joy")
+		buddy.posture = "run" if leap > 0 else ("bow" if wave < 0 else "sit")
+		buddy.scale = Vector2.ONE*height_unit/42
+		if not lesson_group:
+			cat.position = Vector2(0.80,0.42)*size
+			cat.scale = Vector2.ONE*height_unit/72
+			ball = Vector2(0.66+0.12*wave,0.79)
+	if playing and run.game == "lesson" and not outside and run.lesson.key not in Lesson.CASES and not lesson_group:
 		guest.hide()
 		if run.phase in ["praise", "result"]: g.x = 0.5
 	guest.position = f * size
@@ -253,6 +310,13 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	front.queue_redraw()
 
+func step_done() -> bool:
+	return run.phase in ["praise","result"]
+
+func _praise_clip(style: String) -> String:
+	if style.is_empty(): return "tail_wag_stand"
+	return N.Growth.Style.STYLES[style][3]
+
 func _draw() -> void:
 	if size.y <= 0 or size.x <= 0: return
 	var scenario := run != null and run.game == "lesson" and not run.phase.is_empty() and run.lesson.key in Lesson.CASES
@@ -260,7 +324,7 @@ func _draw() -> void:
 	var source := landscape.get_size()
 	var crop := size / maxf(size.x / source.x, size.y / source.y)
 	draw_texture_rect_region(landscape, Rect2(Vector2.ZERO, size), Rect2((source - crop) * 0.5, crop))
-	for actor in [guest, pup]:
+	for actor in [guest, pup, buddy]:
 		if not actor.visible: continue
 		draw_set_transform(actor.position, 0, Vector2(1, 0.16))
 		draw_circle(Vector2.ZERO, height_unit * 0.52, Color("263e323f"))
@@ -313,6 +377,9 @@ func _stamp(at: Vector2, i: int) -> void:
 
 func _props() -> void:
 	if run == null or not visible: return
+	if run.game in Round.Trio.INTRO and not run.phase.is_empty():
+		PackArt.props(self,run.trio,step_done())
+		return
 	if run.phase == "adventure": DuoArt.props(self, run.pair)
 	if run.phase == "pass":
 		_ring(Round.GOAL * size, 21 + 2 * sin(pulse * 4))
@@ -352,12 +419,17 @@ func _props() -> void:
 			else:
 				for j in 5: front.draw_circle(at + Vector2.from_angle(j * TAU / 5) * 7, 6, [Color("fff2cc"), Color("f4a8ba"), Color("a6cfff")][i] if run.phase == "flower" else Color("529058"))
 				front.draw_circle(at, 6, Color("ffd068") if run.phase == "flower" or i == run.clue else GREEN)
-	if run.guest == "gardener" and run.phase in ["water", "movie", "praise", "result"] and run.game in ["meet", "ritual"]:
+	if run.phase == "yarn_back" or (run.phase == "movie" and run.motion in ["yarn","send_yarn"]):
+		var pos := 0.34
+		if run.motion == "yarn": pos = lerpf(0.7,0.34,run.fraction())
+		if run.motion == "send_yarn": pos = lerpf(0.34,0.7,run.fraction())
+		DuoArt._yarn(front,Vector2(pos,0.75)*size)
+	if run.guest == "gardener" and run.phase in ["water", "movie", "praise", "result"] and run.game in ["meet", "ritual","plant"]:
 		var seedling := Vector2(0.5, 0.8) * size
 		front.draw_line(seedling, seedling - Vector2(0, 26), GREEN, 4)
 		front.draw_circle(seedling - Vector2(7, 12), 6, Color("629a48"))
-		front.draw_circle(seedling + Vector2(7, -17), 6, Color("558a47"))
-		if run.phase in ["praise", "result"]:
+		if run.game != "plant" or run.garden_stage > 0: front.draw_circle(seedling + Vector2(7, -17), 6, Color("558a47"))
+		if run.phase in ["praise", "result"] and (run.game != "plant" or run.garden_stage == 2):
 			for j in 5: front.draw_circle(seedling - Vector2(0, 27) + Vector2.from_angle(j * TAU / 5) * 7, 6, [Color("ffe277"), Color("efa0b0"),Color("94b6ed")][run.flower])
 			front.draw_circle(seedling - Vector2(0, 27), 6, Color("e99147"))
 		if run.motion == "water":
@@ -417,5 +489,5 @@ func _lesson_marks() -> void:
 				for dx in [-19, 19]:
 					front.draw_rect(Rect2(at + Vector2(dx, -14), Vector2(4, 26)), Color("b84f34"))
 			_ring(at, 16, GOLD if i == l.progress else Color("fff4df"))
-			if i == 0: _paw(at, GOLD)
+			if i == 0 or l.key == "together": _paw(at, GOLD if i <= l.progress else Color("fff3cf"))
 			elif i == l.progress: front.draw_circle(at, 4, GOLD)

@@ -56,12 +56,12 @@ static func actors(a: Pair) -> Dictionary:
 			other = "run"
 		else:
 			var progress := 0.14 + (0.70*u if doing else 0.21*u)
-			if a.lead or a.kind == "story":
+			if a.lead or a.kind == "story" or (a.kind == "outing" and a.branch == 1):
 				g.x = progress
 				g.y = 0.8 - (arc*0.26 if move == "jump" and doing else 0.0)
 				pup = "play_bow" if move == "under" and doing else "run"
 			else: pup = "sit_down"
-			if not a.lead or a.kind == "story":
+			if not a.lead or a.kind == "story" or (a.kind == "outing" and a.branch == 1):
 				f.x = 1.0 - progress
 				f.y = 0.62 - (arc*0.23 if move == "jump" and doing else 0.0)
 				other = "bow" if move == "under" and doing else "run"
@@ -123,7 +123,7 @@ static func actors(a: Pair) -> Dictionary:
 	elif move in ["bow","invite"]:
 		other = "bow"
 		if t > 0.7 or doing: pup = "play_bow"
-	elif move == "help":
+	elif move in ["help","fork"]:
 		pup = "head_tilt_stand"
 		other = "sit"
 	elif move in ["return","open"]:
@@ -243,6 +243,8 @@ static func props(field: Control, a: Pair) -> void:
 				for x in [-12,12,0]:
 					c.draw_circle(at+Vector2(x, -10 if x==0 else 0),13,GREEN)
 					c.draw_circle(at+Vector2(x, -14 if x==0 else -4),10,Color("789f48"))
+	if a.kind == "outing" and a.guest == "cat" and a.slot == 0:
+		_yarn(c,s*Vector2(lerpf(0.7,0.44,minf(1,t/1.4)),0.78))
 	if op == "return":
 		var at := Vector2(0.34+(0.32*u if active else 0.0),0.77)*s
 		if a.guest == "cat": _yarn(c,at)
@@ -299,6 +301,11 @@ static func souvenir(field: Control, a: Pair) -> void:
 				var p := at + Vector2(8*i,5*i)
 				c.draw_circle(p,5,GREEN)
 				c.draw_line(p+Vector2(4,0),p+Vector2(4,-16),GREEN,3)
+		"outing":
+			if a.guest == "cat" and a.branch == 0: _yarn(c,at)
+			elif a.guest == "bruno" or a.guest == "post": _star(c,at,17)
+			elif a.guest == "figa": field._ball(at)
+			else: _heart(c,at)
 		"story":
 			match a.guest:
 				"figa":

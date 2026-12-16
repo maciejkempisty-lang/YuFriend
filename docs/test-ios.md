@@ -1,5 +1,19 @@
 # Test YuFriend na iPhonie
 
+## Wersja 81 · charakter, historie z wyborem i zabawa w trójkę
+
+16 grudnia 2026 · [Pakiety 79–81](wdrozenie-79-81.md) · YuFriend 0.1.0 (81) · zapis v19
+
+**Na iPhonie 15 Pro Max** potwierdzono aktualizację wersji 78 do 81 bez usuwania aplikacji. W czasie prac doszło spotkanie z Brunem, więc najnowsza kopia sprzed instalacji zawierała już 99 osiągnięć. Po instalacji, przed uruchomieniem, wszystkie 49 plików w `Documents` miało identyczne sumy SHA-256 jak w tej kopii. Wersję, podpisy, zespół, grupę danych, identyfikatory gry i widżetu oraz zgodność profili z urządzeniem sprawdzono przed instalacją.
+
+**Uruchomienie i autozapis.** Po odblokowaniu telefonu uruchomiono grę i potwierdzono jej działanie na pierwszym planie. Ekran pokazał Glorię, nastrój „Radosna” i poziom więzi „Nierozłączni ♥ 3”. W działającym procesie potwierdzono dwa zapisy po ok. 24,99 s od poprzednich zmian. Pomiędzy nimi nastąpił dodatkowy zapis dotyczący interakcji. Przy każdej z tych trzech zmian `pet.json.bak` odpowiadał bajt w bajt poprzedniemu `pet.json`. Tożsamość psa, więź, komplet 99 osiągnięć, 109 wpisów, 9 umiejętności, zdjęcie, stan Akademii, postępy znajomości z Figą i Brunem, cechy oraz ogródek zostały zachowane. Próba pozostała nieaktywna. Kopie danych z telefonu znajdują się poza repozytorium.
+
+**Na Macu** przeszły 54/54 zestawy logiki. W ostatnim pełnym przebiegu interfejsu przeszło 48/51 zestawów. Powtórzone osobno testy głaskania, gier w parze i w trójkę zakończyły się powodzeniem (38, 490 i 730 kontroli). Testy okien na Macu bywają niestabilne. W części przebiegów panel zamknął się w trakcie rozgrywki. Gry w parze i trójkę przeszły też bez powtórek w podpisanym pakiecie. Cztery testy logiki celowo wymuszają awarie odczytu lub zapisu. Widżet przeszedł 6625 sprawdzeń i 1011 porównań z Godotem, planer przypomnień 3454 kontrole, a kontroler 32. Pełne rozgrywki, wybory fabularne i gesty testowano na Macu. Na telefonie sprawdzono instalację, ekran główny oraz rzeczywisty zapis.
+
+**W podpisanym pakiecie** uruchomionym na Macu przeszło 16/16 zestawów logiki oraz 13/13 zestawów interfejsu. Nowe zestawy zawierają 1237 kontroli logiki i 730 kontroli interfejsu na ekranach 320 × 640 i 390 × 844. Sprawdzono m.in. oba warianty pięciu przygód, wszystkie składy drużyny, grę bez punktów, odmowę zapisu, dotyk, przerwanie gestu, tryb obserwowania i podpisy zdjęć. Wczytano dotychczasowe 31 efektów dźwiękowych. Automatyczne testy nie oceniają brzmienia głośnika telefonu.
+
+**Na izolowanych kopiach danych** wykonano po 447 kontroli przed aktualizacją, po instalacji i po autozapisie na telefonie. Dodatkowe 444 kontrole objęły historię Figi, drużynowe agility, piłkę w trójkącie i wspólną zabawę. W osobnej symulacji 90 kolejnych dni po 15 dniach zmieniano dominującą zabawę. Gra przechodziła przez wszystkie sześć stylów, zachowała wcześniejsze wpisy, zdjęcia oraz poziomy komend, a trzy znajomości osiągnęły najwyższy poziom. Przeszło 757 kontroli. Symulacja obejmowała aktywności i ponowny odczyt danych. Wyniki pozostały na Macu.
+
 ## Wersja 78 · charakter, historie i swobodna zabawa
 
 16 grudnia 2026 · [Pakiety 76–78](wdrozenie-76-78.md) · YuFriend 0.1.0 (78) · zapis v19

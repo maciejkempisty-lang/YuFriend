@@ -46,6 +46,9 @@ const ROAM := {
 	"watch":"Motyl! Oba nosy w górę.", "nap":"Odpoczywają obok siebie.", "pet":"Jeszcze trochę głaskania!",
 	"sit":"Siadają razem.", "paw":"Łapki w górę!", "star":"Wypróbowują gwiazdkę z paczki."
 }
+var branch := -1
+var kindness := ""
+var favorite_move := ""
 var kind := ""
 var guest := ""
 var chapter := 0
@@ -99,8 +102,17 @@ func setup(pet: PetState, game: String, who: String, gentle: bool, rank: int, rn
 	resting = pet.fatigue >= 55 or pet.needs.energy < 40 or pet.life.mood == "sleepy"
 	var tempo: float = {"figa": 0.90, "bruno": 1.0, "luna": 1.16}.get(guest, 1.0)
 	pace = tempo * (1.0 if calm else 1.0 - 0.08 * (rank - 1))
-	lead = character.confident >= 50 and rng.randf() < 0.65
+	var style := G.Style.dominant(pet,who)
+	lead = style == "lead" or (character.confident >= 50 and rng.randf() < 0.65)
+	kindness = G.Friends.gesture(pet,who)
+	if kindness == "help":
+		friendly = true
+		pace *= 1.18
+	if game == "baton" and G.Friends.path(pet,"figa") == 1 and who == "figa": pace *= 1.12
 	match game:
+		"outing":
+			plan = [G.Friends.TALES[who].first,"fork"]
+			calm = true
 		"story":
 			chapter = G.chapter(pet, who)
 			plan = CHAPTERS[who][chapter][2].duplicate()
@@ -108,6 +120,7 @@ func setup(pet: PetState, game: String, who: String, gentle: bool, rank: int, rn
 		"roam":
 			action = "hello"
 			next_choice = "nap" if resting else {"figa":"invite","bruno":"watch","luna":"nap"}[guest]
+			favorite_move = {"close":"nap","explore":"watch","sport":"tag","lead":"invite","joke":"tug","care":"ball"}.get(style,"")
 			return
 		"baton":
 			for i in (2 + level):
@@ -167,6 +180,7 @@ func step(dt: float) -> void:
 		if age >= length:
 			var pool := ["invite", "tag", "ball", "tug", "watch", "nap"]
 			if gift: pool.append("star")
+			if not favorite_move.is_empty(): pool.append_array([favorite_move,favorite_move,favorite_move])
 			if character.playful > 50: pool.append_array(["tag", "tug"])
 			if character.empathy >= 55 and guest == "luna": pool.append("nap")
 			if resting: pool = ["watch", "nap", "hello"]
@@ -214,6 +228,9 @@ func goal() -> Vector2:
 
 func choices() -> Array:
 	if finished or effect > 0: return []
+	if action == "fork":
+		var routes: Array = G.Friends.TALES[guest].paths
+		return [["a",routes[0][0]],["b",routes[1][0]]]
 	if action == "help": return [["rescue","Pomóż"],["wait","Daj chwilę"]]
 	if kind == "roam":
 		var list := [["ball","Rzuć piłkę"],["pet","Pogłaszcz"],["sit","Siad"],["paw","Łapka"]]
@@ -231,6 +248,9 @@ func choices() -> Array:
 func prompt() -> String:
 	if effect > 0: return "Razem!" if action != "dig" else "Mamy skarb!"
 	if not issue.is_empty(): return issue
+	if action == "fork": return G.Friends.TALES[guest].ask
+	if kind == "outing" and guest == "cat" and action == "hold" and slot == 0:
+		return "Kot sam przynosi kłębek. Zaczekaj." if not ready() else "Teraz! Zostań przy kocie."
 	if action == "help": return "Drugi pies zgubił rytm. Pomożesz mu wrócić?"
 	if kind == "roam": return ROAM[action]
 	var prefix := "%d/%d · " % [slot + 1, plan.size()]
@@ -262,6 +282,13 @@ func choose(key: String) -> void:
 		elif key in ["ball", "pet", "sit", "paw"] or (gift and key == "star"):
 			next_choice = ""
 			_free(key)
+		return
+	if action == "fork":
+		if key not in ["a","b"]: return
+		branch = 0 if key == "a" else 1
+		plan.append_array(G.Friends.TALES[guest].paths[branch][1])
+		slot += 1
+		_begin()
 		return
 	if action == "help":
 		if key not in ["rescue","wait"]: return

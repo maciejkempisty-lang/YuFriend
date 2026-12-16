@@ -105,6 +105,8 @@ static func initial_social() -> Dictionary:
 static func valid_social(value: Variant) -> bool:
 	if not value is Dictionary: return false
 	if value.has("activities") and not SharedActivities.valid(value.activities): return false
+	if value.has("friends_memory") and not preload("res://scripts/systems/friend_memories.gd").valid(value.friends_memory): return false
+	if value.has("style") and not preload("res://scripts/systems/character_style.gd").valid(value.style): return false
 	if value.has("growth") and not preload("res://scripts/systems/social_growth.gd").valid(value.growth): return false
 	if value.has("neighborhood") and not preload("res://scripts/systems/neighborhood.gd").valid(value.neighborhood): return false
 	for field in ["responses", "games"]:
@@ -287,6 +289,8 @@ static func from_dict(data: Dictionary) -> PetState:
 	pet.life = data.life.duplicate(true)
 	pet.care_episode = data.get("care_episode", {}).duplicate(true)
 	pet.social = data.social.duplicate(true)
+	if pet.social.has("friends_memory"): preload("res://scripts/systems/friend_memories.gd").restore(pet.social.friends_memory)
+	for e in pet.social.get("style", []): e.day = int(e.day)
 	if pet.social.has("growth"): preload("res://scripts/systems/social_growth.gd").restore(pet.social.growth)
 	if pet.social.has("neighborhood"): preload("res://scripts/systems/neighborhood.gd").restore_counts(pet.social.neighborhood)
 	if pet.social.has("activities"):

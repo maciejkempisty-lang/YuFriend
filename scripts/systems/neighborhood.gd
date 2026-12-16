@@ -21,10 +21,10 @@ const GAMES := {"relay": "Piłka na zmianę", "mirror": "Naśladuj mnie", "trail
 const LIKES := {
 	"figa": ["relay", "mirror", "race", "rope"], "bruno": ["trail", "seek", "relay", "rope"], "luna": ["mirror", "trail", "seek", "race"]
 }
-const COMMANDS := {"heel": "Do nogi", "leave": "Zostaw", "fetch": "Przynieś", "drop": "Puść", "find": "Szukaj", "bed": "Na miejsce", "five": "Piątka", "weave": "Slalom"}
+const COMMANDS := {"together": "Razem", "heel": "Do nogi", "leave": "Zostaw", "fetch": "Przynieś", "drop": "Puść", "find": "Szukaj", "bed": "Na miejsce", "five": "Piątka", "weave": "Slalom"}
 const LEVELS := ["Nieznajomy", "Znajomy", "Kolega", "Przyjaciel", "Najlepszy przyjaciel"]
 const STAGES := ["Nauka", "Samodzielność", "Skupienie", "Mistrzostwo"]
-const MENTORS := {"heel": "luna", "leave": "cat", "fetch": "post", "drop": "figa", "find": "bruno", "bed": "luna", "five": "post", "weave": "figa"}
+const MENTORS := {"together": "luna", "heel": "luna", "leave": "cat", "fetch": "post", "drop": "figa", "find": "bruno", "bed": "luna", "five": "post", "weave": "figa"}
 const SCENARIOS := {"figa": "stay", "bruno": "find", "luna": "bed", "post": "sit", "gardener": "find", "cat": "leave", "bird": "stay", "butterfly": "come"}
 const RITUALS := {"figa": "Dwa ukłony na powitanie", "bruno": "Wspólne węszenie", "luna": "Drzemka na trawie", "post": "Piątka na powitanie", "gardener": "Nasza sadzonka", "cat": "Odpoczynek obok kota", "bird": "Nasza melodia", "butterfly": "Taniec wśród kwiatów"}
 
@@ -32,6 +32,10 @@ static func games() -> Dictionary:
 	return GAMES.merged(Growth.EXTRAS)
 
 static func title(key: String) -> String:
+	if key in Growth.GROUP: return Growth.GROUP[key]
+	if key == "pack": return "Swobodnie w trójkę"
+	if key == "outing": return "Historia z wyborem"
+	if key == "plant": return "Wspólny ogródek"
 	return GAMES.get(key, Growth.EXTRAS.get(key, {"roam": "Swobodna zabawa", "ritual": "Nasz rytuał", "story": "Przygoda", "lesson": "Akademia"}.get(key, "Spotkanie")))
 
 static func valid(data: Variant) -> bool:
@@ -49,14 +53,14 @@ static func valid(data: Variant) -> bool:
 		for k in ["day", "days", "rounds"]:
 			if not PetState.valid_number(f.get(k)) or f[k] != floor(f[k]) or f[k] < 0: return false
 		if f.day > 10000000 or f.days > 5 or f.rounds > PetState.MAX_EVENT_COUNT or not f.get("last") is String: return false
-		if f.last not in ["", "meet", "lesson", "ritual", "story", "roam"] and not games().has(f.last): return false
+		if f.last not in ["", "meet", "lesson", "ritual", "story", "roam","pack","outing","plant"] and f.last not in Growth.GROUP and not games().has(f.last): return false
 	for key in data.get("academy", {}):
 		var step: Variant = data.academy[key]
 		if not COMMANDS.has(key) and key not in PetState.TRICK_KEYS: return false
 		if not PetState.valid_count(step) or step > 4: return false
 	for game in data.get("records", {}):
 		var rec: Variant = data.records[game]
-		if not games().has(game) or not rec is Dictionary: return false
+		if (not games().has(game) and game not in Growth.GROUP) or not rec is Dictionary: return false
 		for k in ["best", "plays", "level"]:
 			if not PetState.valid_count(rec.get(k)): return false
 		if rec.best > 5 or rec.level > 3 or rec.level < 1: return false

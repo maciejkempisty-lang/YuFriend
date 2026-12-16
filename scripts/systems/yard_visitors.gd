@@ -89,6 +89,9 @@ func start(s: GameSession, guest: String, scheduled := false) -> bool:
 		if suggested == "roam": invitation = "Odpoczniemy razem?"
 		elif suggested == friendship.get("last", ""): invitation = "Rewanż? " + Neighbors.title(suggested)
 		else: invitation = "Zaproszenie · " + Neighbors.title(suggested)
+	var personal := Neighbors.Growth.Friends.reply(s.pet,guest)
+	if not personal.is_empty() and reaction not in ["shy","wary","lie"] and s.pet.needs.energy >= 40 and s.pet.fatigue < 50:
+		invitation = personal
 	remaining = 30
 	s.activity = "visitor"
 	s.activity_left = 0
@@ -111,7 +114,9 @@ func hint() -> String:
 	if phase == "soothe": return "Spokojnie, jestem przy Tobie…"
 	if phase == "greet": return "Spokojne powitanie. Dajemy sobie czas na poznanie."
 	if phase == "together": return "Chwila razem przy płocie. Tak rośnie przyjaźń."
-	if offered and not invitation.is_empty(): return Neighbors.NAMES[kind] + " · " + invitation
+	if offered and not invitation.is_empty():
+		if invitation.begins_with(Neighbors.NAMES[kind]) or kind == "cat": return invitation
+		return Neighbors.NAMES[kind] + " · " + invitation
 	if kind in Neighbors.NEW and reaction not in ["shy", "wary"]:
 		return Neighbors.NAMES[kind] + (" · Znowu razem! " if familiar else " · ") + str({"figa": "Zaprasza do piłki.", "bruno": "Złapał trop!", "luna": "Czeka w cieniu.", "post": "Paczka dla nas!", "gardener": "Przyniosła nasiona."}[kind])
 	var text: String = {"bow":"Zaprasza ukłonem", "lie":"Kładzie się obok", "sit":"Siada spokojnie", "sniff":"Poznaje zapach", "listen":"Nasłuchuje", "paw":"Podaje łapę", "wary": "Zna ten zapach, obserwuje ostrożnie", "shy": "Cofa się niepewnie", "bark": "Szczeka z emocji", "curious": "Podchodzi zaciekawiona", "calm": "Spokojnie obserwuje"}[reaction]
