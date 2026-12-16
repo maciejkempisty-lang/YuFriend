@@ -78,7 +78,7 @@ func describe(game: GameSession, visible_delta: float = 0.0) -> Dictionary:
 				"touch_ball": "Biegnę po piłkę!"}.get(game._pending_action, "Już biegnę!")
 		return _line("activity", text, "", "", game)
 	var urgent := game.care_before_company()
-	if not urgent.is_empty() and CareEpisode.kind(pet) != CareEpisode.SICK:
+	if not urgent.is_empty() and CareEpisode.priority(pet) != "care":
 		if game.wake_report_left > 0:
 			var report := wake_report(game)
 			return _line("wake", report.text, report.action, report.label, game)
@@ -102,6 +102,8 @@ func describe(game: GameSession, visible_delta: float = 0.0) -> Dictionary:
 		return _line("thought", "Dobrze mi po naszej wspólnej chwili. Teraz trochę odpocznę.", "", "", game)
 	if InitiativeSystem.resting_after_offer(pet):
 		return _line("thought", "Zajmę się przez chwilę swoimi sprawami.", "", "", game)
+	if not game.in_yard and game.wellbeing.lonely_seconds >= WellbeingSystem.SAD_AFTER and game.wellbeing.reunion_left > 0:
+		return _line("need", "Tęskniłam. Możemy chwilę posiedzieć albo się pobawić.", "care:sit", "Posiedź ze mną", game)
 	if game.wake_report_left > 0:
 		var report := wake_report(game)
 		return _line("wake", report.text, report.action, report.label, game)
@@ -186,7 +188,7 @@ static func wake_report(game: GameSession) -> Dictionary:
 	var label := ""
 	var urgent := game.care_before_company()
 	var condition := CareEpisode.kind(pet)
-	if condition == CareEpisode.SICK or (not condition.is_empty() and urgent.is_empty()):
+	if CareEpisode.priority(pet) == "care":
 		return _care_response(game)
 	if not urgent.is_empty():
 		texts.append({"energy": "Potrzebuję odpocząć.", "fullness": "Chcę coś zjeść.", "hygiene": "Czas na czesanie."}[urgent])

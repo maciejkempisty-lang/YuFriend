@@ -19,6 +19,7 @@ func _initialize() -> void:
 	for pair in [[0, 0], [34.99, 0], [35, 1], [54.99, 1], [55, 2], [74.99, 2], [75, 3], [100, 3]]:
 		check(WellbeingSystem.state(pair[0]) == pair[1], "emotion threshold " + str(pair))
 	_test_hardening()
+	_test_sleep_regeneration()
 	_test_absence()
 	_test_gestures()
 	_test_favorite_strokes()
@@ -27,6 +28,35 @@ func _initialize() -> void:
 	_test_gloria()
 	print("WELLBEING RESULTS: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
+
+func _test_sleep_regeneration() -> void:
+	var now := Time.get_unix_time_from_system()
+	var local_start := 20803 * 86400.0 + 7 * 3600
+	var awake := PetState.create(222, now)
+	awake.needs.energy = 100
+	awake.resting = true
+	var live := WellbeingSystem.new()
+	live.begin(awake)
+	awake.needs.energy = 50
+	awake.needs.contact -= 10
+	live.observe(awake)
+	live.save_into(awake, local_start)
+	awake.emotion.zone = local_start - now
+	awake.emotion.pause_until = now
+	var offline := PetState.from_dict(awake.to_dict())
+	NeedsSystem.advance_sleep(awake, 7200)
+	live.observe(awake, false)
+	NeedsSystem.catch_up_rhythm(offline, now + 7200, local_start + 7200)
+	var back := WellbeingSystem.new()
+	back.begin(offline, 7200, false)
+	back.catch_up(offline, now + 7200, local_start + 7200)
+	check(awake.needs.energy == offline.needs.energy and back.parts.energy == live.parts.energy, "energy matches before and after the 07-09 nap")
+	check(is_equal_approx(live.score(), back.score()) and back.label() == live.label(), "sleep has the same emotional outcome on screen and offline")
+	offline.emotion.parts.energy = 0.0
+	offline.emotion.at = now
+	offline.emotion.zone = 0
+	back.begin(offline)
+	check(back.parts.energy == offline.needs.energy and back.parts.contact == live.parts.contact, "reload repairs stale emotional energy without raising contact")
 
 func _test_absence() -> void:
 	var happy := PetState.create(51)
@@ -69,15 +99,15 @@ func _test_absence() -> void:
 	emotion.advance(1, true)
 	check(emotion.label() == "Stęskniona" and emotion.display_label(true) == "Śpi · stęskniona", "one awake hour causes longing even when the next visit is during sleep")
 	emotion.advance(3599, true)
-	check(emotion.label() == "Stęskniona", "one second before sadness")
+	check(emotion.label() == "Stęskniona", "longing remains gentle")
 	emotion.advance(1, true)
-	check(emotion.label() == "Smutna", "two awake hours cause sadness")
+	check(emotion.label() == "Stęskniona", "two hours still invite company without blocking play")
 	emotion.save_into(dog)
 	var storage := SaveSystem.new(directory.path_join("persistent.json"))
 	check(storage.save_pet(dog), "emotion save succeeds")
 	var restart := WellbeingSystem.new()
 	restart.begin(storage.load_pet().pet)
-	check(restart.label() == "Smutna", "restart cannot erase sadness")
+	check(restart.label() == "Stęskniona", "restart preserves longing")
 	restart.advance(7 * 86400, true)
 	restart.shared_time("pet")
 	check(restart.label() == "Stęskniona", "one stroke visibly comforts even after a long absence")
@@ -207,11 +237,12 @@ func _test_session() -> void:
 	for energy in [20, 90]:
 		var sad := game()
 		sad.pet.needs.energy = energy
+		sad.pet.life.mood = "playful"
 		sad.pet.care_episode = CareEpisode._new_state(sad.pet, CareEpisode.SAD, Time.get_unix_time_from_system(), 0)
 		sad.stroke_in_room(36, CuddleSystem.BODY)
 		sad.end_room_stroke()
 		check(CareEpisode.kind(sad.pet).is_empty() and sad.feeling_label() == "Zadowolona", "free stroke comforts sadness immediately")
-		check(sad.episode.bring_ball == (energy == 90), "tired dog does not promise a game after stroking")
+		check((sad.episode.recovery_choice == "ball") == (energy == 90), "tired dog does not promise a game after stroking")
 		sad.free()
 	var session := game()
 	var original := session.pet.to_dict()
@@ -268,9 +299,9 @@ func _test_session() -> void:
 	var meal := game()
 	meal.wellbeing.lonely_seconds = WellbeingSystem.SAD_AFTER
 	meal.pet.needs.fullness = 20.0
-	check(meal.act("feed") and meal.wellbeing.label() == "Smutna", "walking to the bowl is not yet a shared meal")
+	check(meal.act("feed") and meal.wellbeing.label() == "Stęskniona", "walking to the bowl is not yet a shared meal")
 	meal.arrive_at(meal._approach_token)
-	check(meal.wellbeing.label() == "Stęskniona" and meal.storage.load_pet().pet.emotion.lonely == WellbeingSystem.SAD_AFTER - 900, "completing genuinely needed care softens and persists sadness")
+	check(meal.wellbeing.label() == "Stęskniona" and meal.storage.load_pet().pet.emotion.lonely == WellbeingSystem.SAD_AFTER - 900, "completing genuinely needed care softens and persists relief")
 	meal._apply_care_effects("clean", {"hygiene": 25.0}, false)
 	check(meal.wellbeing.lonely_seconds == WellbeingSystem.SAD_AFTER - 900, "autonomous care cannot substitute for company")
 	meal.free()
@@ -296,7 +327,7 @@ func _test_short_return() -> void:
 	check(s.invitation.is_empty(), "short visit begins with time to see the dog")
 	s._process(1.0)
 	var offered: String = s.invitation.get("kind", "")
-	check(offered in ["ball", "tug", "cups"] and voice.describe(s).action == "invite:" + offered, "after eight eligible seconds the sad rested dog offers a concrete game")
+	check(offered in ["ball", "tug", "cups"] and voice.describe(s).action == "invite:" + offered, "after eight eligible seconds the rested dog missing company offers a concrete game")
 	var score := s.wellbeing.score()
 	s.decline_invitation()
 	check(s.wellbeing.score() == score and voice.describe(s).action.is_empty(), "later preserves mood and immediately gives the dog a quiet break")
@@ -310,11 +341,11 @@ func _test_short_return() -> void:
 	cold.local_clock = func(): return 100 * 86400.0 + 12 * 3600
 	cold.start(store_path)
 	for tick in 9: cold._process(1.0)
-	check(cold.wellbeing.label() == "Smutna" and cold.invitation.is_empty(), "cold launch preserves mood and a recent real offer")
+	check(cold.wellbeing.label() == "Stęskniona" and cold.invitation.is_empty(), "cold launch preserves mood and a recent real offer")
 	var clips: Array[String] = []
 	cold.clip_requested.connect(func(clip: String): clips.append(clip))
 	cold._sync_rhythm_on_return(4 * 3600)
-	check(clips.back() == "sit_down" and cold.pose == "sit", "the sad greeting remains the last animation requested on return")
+	check(clips.back() == "sit_down" and cold.pose == "sit", "the return greeting remains the last animation requested on return")
 	cold.pet.social.last_offer_at -= InitiativeSystem.OFFER_INTERVAL
 	cold.pet.needs.fullness = 20
 	for tick in 9: cold._process(1.0)

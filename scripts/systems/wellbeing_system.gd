@@ -79,6 +79,9 @@ func catch_up(pet: PetState, now: float = -1.0, local_now: float = -1.0) -> void
 	if now < 0: now = Time.get_unix_time_from_system()
 	if local_now < 0: local_now = PersonalitySystem.local_now()
 	advance(awake_since(pet, saved_at, now, local_now), true)
+	# Sleep pays back energy only once. This also repairs old v19 saves where
+	# the emotional component stayed near zero after several offline naps.
+	parts.energy = maxf(float(parts.energy), float(pet.needs.energy))
 	saved_at = maxf(saved_at, now)
 
 static func awake_since(pet: PetState, since: float, now: float, local_now: float) -> float:
@@ -127,7 +130,10 @@ func observe(pet: PetState, allow_loss: bool = true) -> void:
 	if parts.is_empty(): begin(pet)
 	for key in WEIGHTS:
 		var change := float(pet.needs[key]) - float(observed[key])
-		parts[key] = clampf(float(parts[key]) + (change if allow_loss else maxf(0, change)), 0, 100)
+		if key == "energy" and not allow_loss:
+			parts.energy = maxf(float(parts.energy), float(pet.needs.energy))
+		else:
+			parts[key] = clampf(float(parts[key]) + (change if allow_loss else maxf(0, change)), 0, 100)
 	rebase(pet)
 
 func advance(seconds: float, awake: bool) -> void:
@@ -157,7 +163,7 @@ func score() -> float:
 	if parts.is_empty(): return 75.0
 	var value := joy
 	for key in WEIGHTS: value += float(parts[key]) * float(WEIGHTS[key])
-	var ceiling := 100.0 if lonely_seconds < CONTENT_AFTER else (74.0 if lonely_seconds < LONGING_AFTER else (54.0 if lonely_seconds < SAD_AFTER else 34.0))
+	var ceiling := 100.0 if lonely_seconds < CONTENT_AFTER else (74.0 if lonely_seconds < LONGING_AFTER else 54.0)
 	if settling_left > 0:
 		ceiling = minf(ceiling, lerpf(75, 58, settling_left / SETTLING_SECONDS))
 	return clampf(value, 0, ceiling)
@@ -166,7 +172,8 @@ static func state(value: float) -> int:
 	return 3 if value >= 75 else (2 if value >= 55 else (1 if value >= 35 else 0))
 
 func label() -> String:
-	return "Stęskniona" if misses_company() and lonely_seconds < SAD_AFTER else LABELS[state(score())]
+	# Only an actual care episode can refuse a game for sadness.
+	return "Stęskniona" if misses_company() else LABELS[maxi(1, state(score()))]
 
 func misses_company() -> bool:
 	return lonely_seconds >= LONGING_AFTER

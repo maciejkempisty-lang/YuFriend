@@ -4,11 +4,16 @@
 
 ## Format danych
 
-Stan jednego psa w buildzie 61 to JSON z polami `schema_version` równym 19 oraz `pet` zawierającym dane psa. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
+Stan jednego psa w buildzie 69 to JSON z polami `schema_version` równym 19 oraz `pet` zawierającym dane psa. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
 
 Źródłem formatu jest [PetState.to_dict() i from_dict()](../scripts/model/pet_state.gd). Wersję i obsługę plików określa [SaveSystem](../scripts/systems/save_system.gd).
 
 ### Bieżące rozszerzenia v19
+
+- Od wersji 69 opcjonalne pole `social.activities.counted_at` zawiera najwyżej jeden czas ostatniego zaliczenia na każdy znany rodzaj aktywności. Wartości są skończonymi, nieujemnymi liczbami sekund czasu Unix. Starsze dane korzystają z `recent[0]` i `last_counted_at`. Zapis pamięci i wyniku rundy jest wspólny, limit nagród pozostaje oddzielny.
+- Przy wczytaniu gry i wznowieniu sesji `emotion.parts.energy` uwzględnia odzyskaną energię. Sam powrót nie obniża tego składnika. Ponowne otwarcie nie dodaje drugi raz energii z tej samej drzemki.
+- `care_episode.from_absence` przy `helping = true` oznacza trwające wspólne siedzenie. Starszy stan tęsknoty bez rozpoczętej pomocy przestaje blokować zabawę. Historia leczenia i rozpoczęta opieka pozostają w zapisie.
+- Przenoszenie zabawki, przeciąganie się i ruchy łapek podczas snu są chwilowymi animacjami.
 
 - `care_episode` opisuje przebieg dolegliwości. Starszy zapis może nie mieć tego pola. Pliki sprzed v19 są archiwizowane przed migracją.
 - `rhythm.manual_left` przechowuje liczbę sekund ręcznej drzemki do wybudzenia. Po jej zakończeniu pole znika. Gra i widżet stosują te same granice drzemki.

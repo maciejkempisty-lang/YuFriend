@@ -296,6 +296,7 @@ func _test_rewards_and_interruptions() -> void:
 	var before := game.pet.needs.duplicate()
 	game._settle_touch_game()
 	check(game.pet.needs == before and game.pet.social.games.tug == 1, "shared reward cooldown allows another game without farming needs")
+	check(game.pet.social.activities.counts == {"ball": 1, "tug": 1} and game.pet.bond == earned.bond, "two different games are learned for one reward")
 	game._settle_touch_game()
 	check(game.pet.social.games.tug == 1, "a result is settled exactly once")
 	game.cancel_touch_game()

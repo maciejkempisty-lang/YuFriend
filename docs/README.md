@@ -1,8 +1,10 @@
 # Dokumentacja projektu YuFriend
 
-YuFriend to gra o opiece nad szczeniakiem golden retrievera, budowaniu więzi i uczeniu komend. Ten zestaw opisuje działający prototyp Godot oraz kolejne kroki jego rozwoju. Dalsze kroki po buildzie **28**, 17 listopada 2026: [preferencje Glorii, spokojne rytuały, pory roku, spacer i Album](rozwoj-projektu.md#dalsze-kroki-po-buildzie-28--17-listopada-2026). Najbliższy pakiet obejmuje preferencje i spokojne chwile razem; to plan, nie funkcje już wdrożone. Starsze etapy zachowano jako historię.
+YuFriend to gra o opiece nad szczeniakiem golden retrievera, budowaniu więzi i uczeniu komend. Ten zestaw opisuje działający prototyp Godot oraz kolejne kroki jego rozwoju. Wcześniejsze plany opisuje [historia rozwoju gry](rozwoj-projektu.md).
 
-## YuFriend 0.1.0 (64) · 14 grudnia 2026 · zapis v19
+## YuFriend 0.1.0 (69) · 16 grudnia 2026 · zapis v19
+
+[Pakiety 67–69](wdrozenie-67-69.md) opisują emocje, opiekę, pamięć zabaw i ruchy pieska. [Wersje 65 i 66](interfejs-65.md) wprowadziły spójne tła pokoju i podwórka oraz poprawki sterowania.
 
 [Interfejs w wersji 64](interfejs-64.md) opisuje osiem zmian, miejsca w menu i testy. [Audyt wersji 63](audyt-interfejsu-63.md) zawiera porównania ekranów, [łazienkę Japandi](../assets/art/bath/README.md), podpisaną mapę i szersze panoramy.
 

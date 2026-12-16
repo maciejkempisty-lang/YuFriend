@@ -112,6 +112,9 @@ func _run() -> void:
 	var record_hash := FileAccess.get_sha256(save + ".games.cfg")
 	s.pet.social.activities = SharedActivities.initial()
 	s.pet.social.activities.counts.cups2 = 4
+	s.pet.social.activities.counts.cuddle = 10
+	s.pet.social.activities.recent = ["cups2"]
+	s.pet.social.activities.last_counted_at = Time.get_unix_time_from_system() - 3 * 86400
 	for variant in ["cups", "cups2"]:
 		await tap(app.care_buttons.play)
 		var picker := app.play_menu
@@ -127,6 +130,7 @@ func _run() -> void:
 		await settle()
 	check(FileAccess.get_sha256(save + ".games.cfg") == record_hash, "browsing or cancelling cups preserves records")
 	s.pet.social.activities.recent = ["cups", "tug"]
+	s.pet.social.activities.last_counted_at = Time.get_unix_time_from_system()
 	app._show_play_menu()
 	check("cups_menu" not in app.play_menu.suggestions and "agility" not in app.play_menu.suggestions, "variety without locked exercises")
 	app.play_menu.hide()

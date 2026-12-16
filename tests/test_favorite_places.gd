@@ -116,6 +116,7 @@ func _initialize() -> void:
 	s.yard_rest.advance(s, 4)
 	check(s.pet.social.activities.places.size() == 3, "invited shade never reinforces itself")
 	s.yard_rest.finish(s)
+	for i in 5: SharedActivities.record(s.pet, "cuddle", now - 2400 + i * 40)
 	for i in 3: SharedActivities.record(s.pet, "bubbles", now - 1200 + i * 40)
 	check(TodayPlan.suggestions(s.pet, local).any(func(item): return item.id == "play/bubbles"), "an optional already known game")
 	SharedActivities.rest_after(s.pet)

@@ -59,15 +59,18 @@ func _initialize() -> void:
 	s.start(CareTrial.selected(live))
 	check(s.pet.care_episode.helping and s.pet.care_episode.stage == 1 and s.pet.care_episode.elapsed == 3, "restart resumes the same stage and elapsed time")
 	check(s.feeling_label() == "Spokojniejsza" and s.reunion_greeting(600).clip == "give_paw", "restart keeps the calmer greeting")
+	check(SharedActivities.after_comfort(s.pet, s._local_now()) == "rest", "no toy delivery at night")
+	s.local_clock = func(): return 100 * 86400.0 + 12 * 3600
+	s.pet.life.mood = "playful"
 	s.episode.tick(s, 4)
 	check(CareEpisode.kind(s.pet).is_empty() and s.play_readiness().is_empty(), "company restores play")
 	check(s.feeling_label() == "Zadowolona" and s.storage.load_pet().pet.emotion.get("settling_left") == WellbeingSystem.SETTLING_SECONDS, "comfort saves a gradual return to joy")
 	s.episode.tick(s, 0.1)
 	check(s._sequence_id == "recovery_ball", "Gloria goes to the ball herself")
 	s.destination_reached()
-	check(s.recovery_carrying and not s.pet.milestones.has("comfort_ball"), "memory waits for delivery of the ball")
+	check(s.carried_toy == "ball" and not s.pet.milestones.has("comfort_ball"), "memory waits for delivery of the ball")
 	s.destination_reached()
-	check(not s.recovery_carrying and s.storage.load_pet().pet.milestones.has("comfort_ball"), "dropping the returned ball saves the memory")
+	check(s.carried_toy.is_empty() and s.storage.load_pet().pet.milestones.has("comfort_ball"), "dropping the returned ball saves the memory")
 	check(s.episode.force_on_copy(s, CareEpisode.WEAK) and s.feeling_label() == "Osłabiona", "switch to weakness on the same copy")
 	check(not s.start_touch_game("cups") and not s.begin_training("spin", false), "weak dog refuses games and vigorous training")
 	check(not s.episode.care(s, "blanket"), "water comes before blanket")
@@ -219,11 +222,11 @@ func _test_absence(folder: String) -> void:
 	var s := GameSession.new()
 	s.local_clock = func(): return local
 	s.start(storage.path)
-	check(CareEpisode.kind(s.pet) == CareEpisode.SAD and s.pet.care_episode.get("from_absence", false), "a real cold launch after two awake hours starts sadness")
-	check(s._sequence_id == "seek_company", "Gloria approaches for company on a sad return")
+	check(CareEpisode.kind(s.pet).is_empty() and s.feeling_label() == "Stęskniona", "a cold launch invites contact without mandatory care")
+	check(s._sequence_id == "seek_company", "Gloria approaches for company on a long return")
 	s.destination_reached()
 	check(s.pose == "stand" and s._sequence_id.is_empty(), "Gloria pauses for a stroke when she reaches the player")
-	check(s.reunion_greeting(now - seen).text.contains("Tęskniłam") and not s.act("play") and not s.offer_initiative("ball"), "return greeting and refusal reflect the same absence")
+	check(s.reunion_greeting(now - seen).text.contains("Tęskniłam") and s.play_readiness().is_empty() and s.can_pet(), "both play and stroking are available after a long absence")
 	check(s.episode.care(s, "sit"), "a live visit can comfort Gloria")
 	s.episode.tick(s, 7)
 	s.episode.tick(s, 7)
@@ -233,8 +236,9 @@ func _test_absence(folder: String) -> void:
 	check(CareEpisode.kind(s.pet).is_empty(), "a second immediate visit cannot reuse an old absence")
 	s.suspend_session()
 	_set_absence(s.pet, seen, local, now)
+	s.wellbeing.saved_at = seen
 	s.resume_session()
-	check(s.pet.care_episode.get("from_absence", false) and CareEpisode.kind(s.pet) == CareEpisode.SAD, "background resume uses the same long-absence rule")
+	check(CareEpisode.kind(s.pet).is_empty() and s.play_readiness().is_empty() and s.feeling_label() == "Stęskniona", "a second absence does not reimpose care")
 	s.free()
 	var probe := GameSession.new()
 	probe.pet = dog
@@ -245,7 +249,7 @@ func _test_absence(folder: String) -> void:
 	probe.episode.note_absence(probe, seen, two_hours - 1, day + 10 * 3600 - 1)
 	check(dog.care_episode.is_empty(), "rollback and one second below threshold do not cause sadness")
 	probe.episode.note_absence(probe, seen, two_hours, day + 10 * 3600)
-	check(dog.care_episode.get("from_absence", false) and dog.care_episode.until == two_hours + 2 * 3600 + CareEpisode.DURATION[CareEpisode.SAD], "threshold reached during nap preserves time to respond on waking")
+	check(dog.care_episode.is_empty() and probe.episode.welcome_pending, "threshold during a nap defers an optional greeting until waking")
 	dog.care_episode = {}
 	var morning := day + 6 * 3600
 	_set_absence(dog, now - 8 * 3600, morning, now)
@@ -258,6 +262,18 @@ func _test_absence(folder: String) -> void:
 	dog.emotion = {}
 	probe.episode.note_absence(probe, seen, now, local)
 	check(dog.care_episode.is_empty(), "a legacy save with no emotional history starts without an invented absence")
+	var legacy := CareEpisode._new_state(dog, CareEpisode.SAD, now, local)
+	legacy.from_absence = true
+	legacy.sick_after = now + 80000
+	dog.care_episode = legacy.duplicate(true)
+	probe.episode.note_absence(probe, seen, now, local)
+	check(CareEpisode.kind(dog).is_empty() and dog.care_episode.sick_after == legacy.sick_after, "unstarted legacy absence releases the game and keeps medical cooldowns")
+	legacy.helping = true
+	legacy.stage = 1
+	legacy.elapsed = 3.5
+	dog.care_episode = legacy.duplicate(true)
+	probe.episode.note_absence(probe, seen, now, local)
+	check(dog.care_episode == legacy, "a visit already in progress keeps its exact stage")
 	probe.free()
 
 func _test_legacy_weakness(folder: String) -> void:

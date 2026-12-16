@@ -24,6 +24,10 @@ static func weights(pet: PetState, now: float, recent: Array = [], last_place: S
 	if DailyRhythm.phase(pet, now) == "morning": raw.bowl += 1.0
 	for pair in [["window_watch", "window"], ["door_listener", "door"], ["toy_sorter", "toys"], ["ball_guard", "ball"], ["sun_napper", "nap"]]:
 		if pet.life.quirks.has(pair[0]): raw[pair[1]] += 0.8
+	if pet.needs.energy < 45 or pet.fatigue >= 65:
+		raw.ball = 0.0
+		raw.toys = 0.0
+		raw.carpet += 1.0
 	if quiet:
 		raw.ball = 0.0
 		raw.toys = 0.0
@@ -58,7 +62,11 @@ static func steps(id: String, pet: PetState, quiet: bool = false) -> Array:
 		"patrol": return [_move(Vector2(410, 307)), _clip("idle", 3), _move(Vector2(1040, 316)), _clip("sit_idle", 6)]
 		"window":
 			var sequence := [_move(window), _clip("sit_idle", 8), _clip("head_tilt_stand", 2)]
-			if pet.life.quirks.has("window_watch") and not quiet: sequence.append(_clip("bark_stand", 1.5))
+			if pet.life.quirks.has("window_watch"):
+				# Follow something across the pane, then settle back on the rug.
+				sequence.append_array([_move(window + Vector2(62, 0)), _clip("head_tilt_stand", 1.4),
+					_move(window + Vector2(-30, 0)), _clip("sit_idle", 3)])
+				if not quiet: sequence.append(_clip("bark_stand", 1.5))
 			sequence.append_array([_move(carpet), _clip("idle_lie", 15)])
 			return sequence
 		"door": return [_move(RoomLayout.STATIONS.door.stand), _clip("head_tilt_stand", 3), _clip("sit_idle", 12)]
@@ -66,7 +74,8 @@ static func steps(id: String, pet: PetState, quiet: bool = false) -> Array:
 			var point: Vector2 = RoomLayout.STATIONS.toys.stand
 			var sequence := [_move(point), _clip("play_bow", 2), _clip("tail_wag_stand", 2)]
 			if pet.life.quirks.has("toy_sorter"):
-				sequence.append_array([_move(point + Vector2(-70, 8)), _move(point), _clip("play_bow", 2)])
+				sequence.append_array([_clip("sniff", 0.8), {"carry": "tug"}, _move(point + Vector2(-84, 8)),
+					_move(point), {"carry": ""}, _clip("sniff", 0.8), _clip("sit_idle", 2)])
 			return sequence
 		"ball": return [_move(RoomLayout.STATIONS.ball.stand), _clip("play_bow", 2), _clip("bark_stand", 1.5)]
 		"bowl": return [_move(RoomLayout.STATIONS.food.stand), _clip("head_tilt_stand", 2), _clip("eat_enter", 0.8), _clip("eat_exit", 0.8)]

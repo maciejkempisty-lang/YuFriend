@@ -12,9 +12,10 @@ const COMPANY_SECONDS := 7.0
 const REST_SECONDS := 10.0
 var checked_slot := -1.0
 var check_left := 0.0
-var bring_ball := false
+var recovery_choice := ""
 var reaction_left := 0.0
 var greeted_sadness_until := -1.0
+var welcome_pending := false
 
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
@@ -66,7 +67,7 @@ static func request(pet: PetState) -> Array:
 	if kind(pet) == SICK:
 		if e.stage == 0: return ["Źle się czuję. Podasz mi lek?", "medicine", "Podaj lek"]
 		if e.helping: return ["Dobrze, że jesteś obok. Odpocznę przy Tobie.", "", ""]
-		return ["Już połknęłam lek. Zostaniesz, gdy odpoczywam?", "sit", "Zostań przy mnie"]
+		return ["Lek już dostałam. Chwilka odpoczynku i poczuję się lepiej.", "sit", "Zostań przy mnie"]
 	return ["", "", ""]
 
 static func settled(e: Dictionary) -> void:
@@ -95,20 +96,22 @@ func note_absence(s: GameSession, seen: float, now: float, local_now: float) -> 
 	var old := s.pet.care_episode
 	if s.writable and old.get("kind") == SICK and old.stage == 1 and now >= float(old.until):
 		_remember_recovery(s.pet, old.until)
-	if not s.writable or s.is_care_trial() or s.pet.emotion.is_empty() or not kind(s.pet, now).is_empty(): return
+	if not s.writable or s.is_care_trial(): return
+	# Old v19 saves can have an involuntary absence episode. Keep a visit
+	# already started by the player, and all medical cooldowns.
+	if old.get("from_absence", false) and not old.helping:
+		settled(old)
+	if s.pet.emotion.is_empty() or not kind(s.pet, now).is_empty(): return
 	var since := maxf(seen, float(s.pet.emotion.at))
-	if WellbeingSystem.awake_since(s.pet, since, now, local_now) < WellbeingSystem.SAD_AFTER: return
-	var e := _new_state(s.pet, SAD, now, DailyRhythm.wake_slot(s.pet, local_now))
-	e.from_absence = true
-	if DailyRhythm.should_sleep(s.pet, local_now): e.until += DailyRhythm.next_wake(s.pet, local_now) - local_now
-	s.pet.care_episode = e
-	bring_ball = false
+	if WellbeingSystem.awake_since(s.pet, since, now, local_now) >= WellbeingSystem.SAD_AFTER:
+		welcome_pending = true
+		recovery_choice = ""
 
 func _begin(s: GameSession, which: String, now: float, slot: float) -> bool:
 	var before := s.pet.care_episode.duplicate(true)
 	s.pet.care_episode = _new_state(s.pet, which, now, slot)
 	if not _save(s, before): return false
-	bring_ball = false
+	recovery_choice = ""
 	s._cancel_invitation()
 	s._cancel_motion()
 	s.activity = "idle"
@@ -166,13 +169,21 @@ func consider(s: GameSession, now: float, local_now: float) -> void:
 	if roll < 0.07: which = WEAK
 	elif roll < 0.23: which = SAD
 	elif roll < 0.27: which = SICK
+	if which == SAD and s.wellbeing.misses_company(): return
 	if which.is_empty() or now < float(s.pet.care_episode.get(which + "_after", 0)): return
 	_begin(s, which, now, slot)
 
 func present(s: GameSession) -> void:
 	if s.is_sleeping(): return
 	var e := s.pet.care_episode
-	if kind(s.pet).is_empty(): return
+	if kind(s.pet).is_empty():
+		if welcome_pending and not s.in_yard and not s.busy():
+			welcome_pending = false
+			if s.wellbeing.misses_company() and s.care_before_company().is_empty():
+				s._sequence_id = "seek_company"
+				s.activity = "walk"
+				s.approach_for_contact()
+		return
 	if e.kind == SAD and not e.helping and not s.in_yard and not s.busy() and greeted_sadness_until != float(e.until):
 		greeted_sadness_until = e.until
 		s._sequence_id = "seek_company"
@@ -182,16 +193,52 @@ func present(s: GameSession) -> void:
 	if e.kind == SAD and e.stage == 1:
 		s.pose = "sit"
 		s.clip_requested.emit("give_paw")
+	elif e.kind == SAD and not e.helping:
+		s.pose = "sit"
+		s.clip_requested.emit("sit_idle")
+	elif e.kind == WEAK and e.stage < 2:
+		# Sit low until covered. Illness instead keeps the dog lying down.
+		s.pose = "sit"
+		s.clip_requested.emit("sit_idle")
 	else:
 		s.pose = "lie"
 		s.clip_requested.emit("idle_lie")
 
+static func urgent(pet: PetState) -> String:
+	if float(pet.needs.energy) < 28 or pet.fatigue >= 75: return "energy"
+	if float(pet.needs.fullness) <= 25: return "fullness"
+	if float(pet.needs.hygiene) <= 25: return "hygiene"
+	return ""
+
+# Sleep is handled first by the presentation. Every awake entry point
+# rechecks the same priority, including when a dialog has been left open.
+static func priority(pet: PetState) -> String:
+	var condition := kind(pet)
+	if condition == SICK and pet.care_episode.stage == 0: return "care"
+	var need := urgent(pet)
+	if not need.is_empty(): return need
+	return "care" if not condition.is_empty() else ""
+
+static func next_action(s: GameSession) -> String:
+	var first := priority(s.pet)
+	if first == "care": return request(s.pet)[1]
+	if first.is_empty() and s.wellbeing.misses_company(): return "sit"
+	return ""
+
 func care(s: GameSession, action: String) -> bool:
-	if not s.active or not s.writable or s.suspended or s.is_sleeping() or s.busy() or kind(s.pet).is_empty(): return false
-	if action != request(s.pet)[1] or action.is_empty(): return false
+	if not s.active or not s.writable or s.suspended or s.is_sleeping() or s.busy(): return false
+	if action.is_empty() or action != next_action(s): return false
 	if action == "water":
 		return s.home_drink.start(s)
 	var before := s.pet.care_episode.duplicate(true)
+	if action == "sit" and kind(s.pet).is_empty():
+		# Optional company uses the existing 2 × 7 s ritual. No new illness
+		# draw, no forced refusal on return, no new sadness cooldown.
+		var now := Time.get_unix_time_from_system()
+		var visit := _new_state(s.pet, SAD, now, DailyRhythm.wake_slot(s.pet, s._local_now()))
+		visit.sad_after = before.get("sad_after", 0.0)
+		visit.from_absence = true
+		s.pet.care_episode = visit
 	var e := s.pet.care_episode
 	if action == "medicine":
 		if s.in_yard: return false
@@ -200,6 +247,7 @@ func care(s: GameSession, action: String) -> bool:
 	elif action == "blanket": e.stage = 2
 	else: e.helping = true
 	if not _save(s, before): return false
+	s._cancel_invitation()
 	s._cancel_motion()
 	s.activity = "idle"
 	s.activity_left = 0
@@ -226,10 +274,11 @@ func tick(s: GameSession, delta: float) -> void:
 				s._advance_behavior()
 			else: present(s)
 	if e.get("kind", "") == "":
-		if bring_ball and s.attention_available and not s.busy() and not s.is_sleeping() and not s.in_yard:
-			bring_ball = false
-			if s.care_before_company().is_empty() and not s.sleep_warning:
-				s.bring_recovery_ball()
+		if not recovery_choice.is_empty() and s.attention_available and not s.busy():
+			queue_recovery(s) # Recheck the time and needs after closing the cuddle panel.
+			var choice := recovery_choice
+			recovery_choice = ""
+			if not choice.is_empty(): s.enjoy_recovery(choice)
 			return
 		check_left -= delta
 		if check_left <= 0:
@@ -269,15 +318,21 @@ func tick(s: GameSession, delta: float) -> void:
 	if not _save_recovery(s, before, now):
 		s.pet.social = previous_social
 		return
-	bring_ball = was_sad and s.care_before_company().is_empty() and not s.sleep_warning
+	if was_sad: queue_recovery(s)
 	s.pose = "stand"
 	s.clip_requested.emit("tail_wag_stand" if was_sad else "get_up")
-	if bring_ball: s.say("Dziękuję. Mam już ochotę na piłkę!")
+	if recovery_choice == "ball": s.say("Dziękuję. Mam już ochotę na piłkę!")
+	elif recovery_choice == "tug": s.say("Dziękuję. Przyniosę moją linę!")
 	elif was_sad: s.say("Dziękuję. Dobrze mi przy Tobie.")
 	elif before.kind == SICK: s.say("Lek pomógł. Dobrze mi było przy Tobie!")
 	else: s.say("Już mi lepiej. Mogę wstać!")
 	s.changed.emit()
 
+
+func queue_recovery(s: GameSession) -> void:
+	recovery_choice = ""
+	if s.in_yard or s.in_bath or s.is_sleeping() or s.sleep_warning or s.care_before_company() in ["fullness", "hygiene"]: return
+	recovery_choice = SharedActivities.after_comfort(s.pet, s._local_now())
 
 func _save_recovery(s: GameSession, before: Dictionary, now: float) -> bool:
 	if before.kind != SICK: return _save(s, before)

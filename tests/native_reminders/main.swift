@@ -229,7 +229,7 @@ check(emotionalPlan.contains { $0.need == .contact && $0.date > weekStart.adding
 let twoWakePeriods = date("2026-11-15T13:00:00+01:00")
 check(emotionalPlan.allSatisfy { $0.date < twoWakePeriods || $0.need != .play }, "No invitations to a game Gloria will decline on return")
 check(emotional.projected(at: twoWakePeriods.addingTimeInterval(-1), calendar: calendar).care == nil, "No absence episode before two missed awake hours")
-check(emotional.projected(at: twoWakePeriods, calendar: calendar).care?.fromAbsence == true, "Two hours exactly trigger absence sadness in the forecast")
+check(emotional.projected(at: twoWakePeriods, calendar: calendar).care == nil && emotional.projected(at: twoWakePeriods, calendar: calendar).emotionLabel == "Stęskniona", "Two missed awake hours invite company without a forced episode")
 for reminder in emotionalPlan {
     let social = emotionalPlan.filter { $0.isSocial && $0.date > reminder.date.addingTimeInterval(-86400) && $0.date <= reminder.date }
     check(social.count <= 2, "Play and contact share two social slots in a rolling day")

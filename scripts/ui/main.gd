@@ -748,7 +748,7 @@ func _refresh_companion(delta: float = 0.0) -> void:
 		_fit_room.call_deferred()
 	_sync_care_caption()
 	var home_offer: bool = not session.in_yard and companion_card.visible and data.kind == "invitation"
-	var care_offer: bool = companion_card.visible and data.kind == "care" and not str(data.action).is_empty()
+	var care_offer: bool = companion_card.visible and (data.kind == "care" or data.action == "care:sit") and not str(data.action).is_empty()
 	home_invite_actions.visible = (home_offer or care_offer) and companion_card.modulate.a == 0
 	home_invite_later.visible = home_offer
 	yard_toolbar.visible = selected_tab == "care" and not home_invite_actions.visible
@@ -1842,6 +1842,9 @@ func _refresh() -> void:
 		room.backdrop.queue_redraw()
 	album_reunion.visible = not pet.life.away_report.is_empty()
 	if selected_tab == "journal": _refresh_photos()
+	room.animator.dream_runner = pet.life.quirks.has("dream_runner")
+	var condition := CareEpisode.kind(pet)
+	room.animator.resting_cue = "" if condition == CareEpisode.SICK and pet.care_episode.stage > 0 else condition
 	if room.animator.sprite.material is ShaderMaterial:
 		room.animator.sprite.material.set_shader_parameter("dirt", clampf((80.0 - float(pet.needs.hygiene)) / 60.0, 0, 1))
 	_update_attention()
@@ -1882,7 +1885,7 @@ func _refresh() -> void:
 	bond_label.text = BondLevels.summary(pet)
 	bond_bar.value = BondLevels.progress(pet)
 	bond_detail.text = "Kopia zapisu · próba opieki" if not session.trial_live_path.is_empty() else BondLevels.detail(pet, session._local_now())
-	var priority := session.care_before_company()
+	var priority := CareEpisode.priority(pet)
 	if priority.is_empty():
 		for need_id in NEED_LABELS:
 			if float(pet.needs[need_id]) < 30 and (priority.is_empty() or pet.needs[need_id] < pet.needs[priority]):
@@ -1907,7 +1910,7 @@ func _refresh() -> void:
 	var offered_ball: bool = offer.get("kind") == "ball" and offer.get("carrying", false)
 	var offered_rope: bool = offer.get("kind") == "tug" and (offer.get("carrying", false) or offer.get("delivered", false))
 	var coming_with_ball := session.outdoor_commands.key == "come" and session.outdoor_commands.phase == "perform" and session.outdoor_commands.trial.will_succeed
-	room.present_toys(session.recovery_carrying or offered_ball or coming_with_ball, offered_rope)
+	room.present_toys(session.carried_toy == "ball" or offered_ball or coming_with_ball, session.carried_toy == "tug" or offered_rope)
 	room.care_blanket = CareEpisode.kind(pet) == CareEpisode.WEAK and pet.care_episode.stage == 2 and not session.busy()
 	var command := session.outdoor_commands.available_key(session)
 	yard_command_button.visible = not command.is_empty()
@@ -2784,7 +2787,7 @@ func _show_wellbeing() -> void:
 	if not urgent.is_empty(): explanation = str(CompanionVoice.NEEDS[urgent][0])
 	if session.is_sleeping():
 		explanation = "Przed drzemką tęskniłam za Tobą. Przytulimy się po pobudce." if session.wellbeing.misses_company() else "Teraz śpię. Po pobudce dam Ci znać, czego potrzebuję."
-	elif not CareEpisode.kind(session.pet).is_empty(): explanation = CareEpisode.request(session.pet)[0]
+	elif CareEpisode.priority(session.pet) == "care": explanation = CareEpisode.request(session.pet)[0]
 	wellbeing_dialog.title = "Samopoczucie · " + wellbeing_button.text
 	wellbeing_dialog.dialog_text = explanation
 	wellbeing_dialog.popup()

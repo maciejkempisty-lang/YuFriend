@@ -108,6 +108,7 @@ func _run() -> void:
 		await process_frame
 	check(animator.current == "give_paw" and animator.real_clip, "the animated paw is visible during relief")
 	await capture("lapka-320")
+	app.session.pet.life.mood = "playful"
 	refresh() # The scripted seven seconds represent time in the foreground.
 	app.session.episode.tick(app.session, 7)
 	refresh()
@@ -180,6 +181,7 @@ func _normal_return() -> void:
 	# Model closing the test save at 06:00 and returning at 12:15 on the same day.
 	var seen := now - (local - day - 6 * 3600)
 	game.pet.last_seen_at = seen
+	game.wellbeing.saved_at = seen
 	game.pet.emotion.merge({"at": seen, "zone": local - now, "offset": 0, "awake_until": 0, "pause_until": seen}, true)
 	game.pet.rhythm.offset_minutes = 0
 	game.pet.rhythm.awake_until = 0
@@ -192,9 +194,12 @@ func _normal_return() -> void:
 	await frames()
 	app.room.focus_pet(false)
 	refresh()
-	check(app.today_button.text == "Dziś" and app.wellbeing_button.text == "Smutna", "absence sadness appears in the normal room")
+	check(app.today_button.text == "Dziś" and app.wellbeing_button.text == "Stęskniona", "ordinary absence uses a distinct label")
 	app.care_buttons.play.pressed.emit()
-	check(not app.play_menu.visible and game.last_message.contains("Posiedzisz"), "in the normal room Gloria declines the ball")
+	check(app.play_menu.visible and game.play_readiness().is_empty(), "ordinary absence still permits play")
+	app.play_menu.hide()
+	await frames()
+	refresh()
 	press_care("Posiedź ze mną")
 	game.episode.tick(game, 7)
 	refresh()

@@ -31,7 +31,7 @@ var _nuzzle_cooldown := 0.0
 var episode := CareEpisode.new()
 var trial_live_path := ""
 var last_issue := ""
-var recovery_carrying := false
+var carried_toy := ""
 var ball_position: Callable = func(): return RoomLayout.STATIONS.ball.position
 var emotional_foreground := true
 
@@ -285,13 +285,15 @@ func is_care_trial() -> bool:
 
 func feeling_state() -> int:
 	var which := CareEpisode.kind(pet)
-	if which.is_empty(): return WellbeingSystem.state(wellbeing.score())
-	return 1 if which == CareEpisode.SAD and pet.care_episode.stage == 1 else 0
+	if which.is_empty(): return maxi(1, WellbeingSystem.state(wellbeing.score()))
+	return 1 if pet.care_episode.stage > 0 else 0
 
 func feeling_label() -> String:
 	var which := CareEpisode.kind(pet)
 	if which.is_empty(): return wellbeing.display_label(is_sleeping())
 	var label: String = CareEpisode.LABELS[which]
+	if which == CareEpisode.SICK and pet.care_episode.stage == 1: label = "Zdrowieję"
+	if pet.care_episode.get("from_absence", false): label = "Stęskniona"
 	if which == CareEpisode.SAD and pet.care_episode.stage == 1: label = "Spokojniejsza"
 	return "Śpi · " + label.to_lower() if is_sleeping() else label
 
@@ -302,14 +304,25 @@ func approach_for_contact() -> void:
 
 func show_favorite_stroke() -> void:
 	pose = "stand"
-	clip_requested.emit("head_tilt_stand" if WellbeingSystem.favorite(pet) == 0 else "petted_stand")
+	clip_requested.emit("head_tilt_stand" if WellbeingSystem.favorite(pet) == CuddleSystem.EAR else "chin_lift")
 
-func bring_recovery_ball() -> void:
+func enjoy_recovery(choice: String) -> void:
 	_cancel_motion()
-	_sequence_id = "recovery_ball"
-	_sequence = [{"point": RoomLayout.clamp_walk(ball_position.call())}, {"carry": true},
-		{"point": RoomLayout.START}, {"carry": false}, {"clip": "play_bow", "seconds": 2.0}]
-	_advance_behavior()
+	if choice == "rest":
+		_start_behavior("carpet")
+	elif choice == "cuddle":
+		_sequence_id = "seek_company"
+		activity = "walk"
+		approach_for_contact()
+	else:
+		_sequence_id = "recovery_" + choice
+		_sequence = _fetch_toy(choice)
+		_advance_behavior()
+
+func _fetch_toy(toy: String) -> Array:
+	var origin: Vector2 = ball_position.call() if toy == "ball" else RoomLayout.STATIONS.toys.stand
+	return [{"point": RoomLayout.clamp_walk(origin)}, {"carry": toy},
+		{"point": RoomLayout.START}, {"carry": ""}, {"clip": "play_bow", "seconds": 2.0}]
 
 # observe=false records temperament events without revealing quirks whose
 # descriptions belong to another activity (e.g. digging is not ball play).
@@ -345,17 +358,15 @@ func _reflect() -> String:
 
 func reunion_greeting(away: float) -> Dictionary:
 	var which := CareEpisode.kind(pet)
-	if not pet.resting and not which.is_empty():
+	if not pet.resting and CareEpisode.priority(pet) == "care":
 		if which == CareEpisode.SAD:
 			if pet.care_episode.stage == 1:
 				return {"text": "Dobrze, że znów jesteś. Posiedźmy jeszcze chwilkę.", "clip": "give_paw"}
-			if not pet.care_episode.helping and pet.care_episode.get("from_absence", false):
-				var greeting := "Tęskniłam za Tobą. Pogłaszczesz mnie %s?" % WellbeingSystem.favorite_label(pet)
-				if away >= 86400: greeting = "Tęskniłam za Tobą. Dawno się nie widzieliśmy. Posiedzisz ze mną?"
-				return {"text": greeting, "clip": "sit_down"}
 		return {"text": CareEpisode.request(pet)[0], "clip": "idle_lie"}
 	if not pet.resting and not care_before_company().is_empty():
 		return {"text": "Dobrze, że jesteś. " + str(CompanionVoice.NEEDS[care_before_company()][0]), "clip": "head_tilt_stand"}
+	if not pet.resting and wellbeing.lonely_seconds >= WellbeingSystem.SAD_AFTER:
+		return {"text": "Tęskniłam za Tobą. Pogłaszczesz mnie %s?" % WellbeingSystem.favorite_label(pet), "clip": "sit_down"}
 	if not pet.resting and wellbeing.settling_left > 0:
 		return {"text": "O, jesteś! Już mi lepiej. Chodź bliżej.", "clip": "tail_wag_stand"}
 	return LifeSystem.greeting(pet, away, wellbeing.label() if wellbeing.misses_company() else "")
@@ -380,8 +391,8 @@ func _spontaneous(roll: float = -1.0) -> void:
 		say("Chcę wyjść się załatwić. Czekam przy drzwiach — pójdziemy na podwórko?")
 		return
 	for need in [["fullness", "hungry"], ["play", "bored"]]:
-		# At night boredom asks for quiet company instead of a ball.
-		if need[0] == "play" and (DailyRhythm.quiet(pet, _local_now()) or InitiativeSystem.resting_after_offer(pet)): continue
+		# Do not ask for a game during quiet time or after an unanswered offer.
+		if need[0] == "play" and (DailyRhythm.quiet(pet, _local_now()) or InitiativeSystem.resting_after_offer(pet) or SharedActivities.quiet(pet)): continue
 		if float(pet.needs[need[0]]) < 30 and float(cooldowns.get(need[1], 0)) <= 0:
 			cooldowns[need[1]] = 60.0
 			_approach(need[1], false)
@@ -396,6 +407,9 @@ func _spontaneous(roll: float = -1.0) -> void:
 	elif feeling == 3:
 		options.ball *= 1.3
 		options.toys *= 1.3
+	if InitiativeSystem.resting_after_offer(pet) or SharedActivities.quiet(pet) or not care_before_company().is_empty():
+		options.ball = 0.0
+		options.approach = 0.0
 	_start_behavior(BehaviorSystem.choose(options, randf() if roll < 0 else roll))
 
 func show_habit(id: String) -> void:
@@ -444,7 +458,8 @@ func can_pet() -> bool:
 
 func _cancel_motion() -> void:
 	_nuzzle_left = 0.0
-	recovery_carrying = false
+	carried_toy = ""
+	episode.recovery_choice = ""
 	home_drink.cancel()
 	yard_rest.cancel(self)
 	course.cancel()
@@ -583,7 +598,8 @@ func _wake(by_player: bool = true) -> void:
 	activity = "idle"
 	activity_left = 0
 	pose = "stand"
-	clip_requested.emit("idle")
+	var stretch: bool = pet.life.quirks.has("dream_runner") and not _woken_at_night and CareEpisode.kind(pet).is_empty() and care_before_company().is_empty() and not episode.welcome_pending
+	clip_requested.emit("stretch" if stretch else "idle")
 	_announce_wake(by_player or not was_scheduled)
 	episode.present(self)
 	if by_player and DailyRhythm.scheduled_sleep(pet, _local_now()):
@@ -718,6 +734,7 @@ func destination_reached() -> void:
 	if invitation.get("kind") == "cuddle" or _sequence_id == "seek_company":
 		if invitation.get("kind") == "cuddle": invitation.arrived = true
 		if _sequence_id == "seek_company":
+			_travel_left = 0.0
 			_sequence_id = ""
 			activity = "idle"
 			_brain_left = 6.0
@@ -952,10 +969,7 @@ func resume_session() -> void:
 	if report: away_report_ready.emit()
 
 func care_before_company() -> String:
-	if float(pet.needs.energy) < 28 or pet.fatigue >= 75: return "energy"
-	if float(pet.needs.fullness) <= 25: return "fullness"
-	if float(pet.needs.hygiene) <= 25: return "hygiene"
-	return ""
+	return CareEpisode.urgent(pet)
 
 func _tick_invitations(delta: float) -> void:
 	if not attention_available or is_sleeping() or busy(): return
@@ -980,7 +994,7 @@ func _tick_invitations(delta: float) -> void:
 		offer_initiative()
 
 func offer_initiative(kind: String = "", now: float = -1.0) -> bool:
-	if _sequence_id == "recovery_ball": return false
+	if _sequence_id.begins_with("recovery_") or _sequence_id == "seek_company" or not carried_toy.is_empty() or not episode.recovery_choice.is_empty(): return false
 	if pet == null or sleep_warning or not care_before_company().is_empty(): return false
 	if not CareEpisode.kind(pet).is_empty(): return false
 	if SharedActivities.quiet(pet, now): return false
@@ -993,8 +1007,8 @@ func offer_initiative(kind: String = "", now: float = -1.0) -> bool:
 	if kind.is_empty():
 		var wants_contact := float(pet.needs.contact) < CompanionVoice.NEED_LIMIT
 		var would_play := float(pet.needs.play) < CompanionVoice.NEED_LIMIT or (wellbeing.misses_company() and not wants_contact)
-		kind = InitiativeSystem.choose(pet, -1, quiet_hours, would_play)
-	elif float(InitiativeSystem.weights(pet, quiet_hours).get(kind, 0)) <= 0:
+		kind = InitiativeSystem.choose(pet, -1, quiet_hours, would_play, now)
+	elif float(InitiativeSystem.weights(pet, quiet_hours, now).get(kind, 0)) <= 0:
 		return false
 	var previous_offer: float = pet.social.last_offer_at
 	pet.social.last_offer_at = now
@@ -1389,7 +1403,10 @@ func _start_behavior(id: String) -> void:
 	if not invitation.is_empty(): _cancel_invitation()
 	_cancel_motion()
 	_sequence_id = id
-	_sequence = BehaviorSystem.steps(id, pet, DailyRhythm.quiet(pet, _local_now()))
+	if id == "ball" and not DailyRhythm.quiet(pet, _local_now()) and pet.needs.energy >= 45 and pet.fatigue < 65:
+		_sequence = _fetch_toy(SharedActivities.favorite_toy(pet))
+	else:
+		_sequence = BehaviorSystem.steps(id, pet, DailyRhythm.quiet(pet, _local_now()))
 	if BehaviorSystem.BEHAVIORS.has(id):
 		_recent_behaviors.push_front(id)
 		if _recent_behaviors.size() > 3: _recent_behaviors.resize(3)
@@ -1410,11 +1427,11 @@ func _advance_behavior() -> void:
 		return
 	var step: Dictionary = _sequence.pop_front()
 	if step.has("carry"):
-		if recovery_carrying and not step.carry and _sequence_id == "recovery_ball":
+		if carried_toy == "ball" and step.carry == "" and _sequence_id == "recovery_ball":
 			var before := pet.to_dict()
 			if pet.remember("comfort_ball", "Znów mam ochotę na piłkę", "Po wspólnej chwili pocieszenia piesek przyniósł Ci piłkę.") and not flush():
 				pet = PetState.from_dict(before)
-		recovery_carrying = step.carry
+		carried_toy = step.carry
 		_advance_behavior()
 	elif step.has("point"):
 		activity = "walk"
@@ -1559,7 +1576,7 @@ func _tick_nuzzle(delta: float) -> void:
 	var in_dialog := cuddle.phase == "result" and not room_cuddle
 	var available := attention_available and activity == "idle" and not busy() and invitation.is_empty()
 	var needs_rest := is_sleeping() or sleep_warning or not CareEpisode.kind(pet).is_empty()
-	if not emotional_foreground or not (in_dialog or available) or needs_rest or episode.bring_ball:
+	if not emotional_foreground or not (in_dialog or available) or needs_rest or not episode.recovery_choice.is_empty():
 		_nuzzle_left = 0.0
 		return
 	_nuzzle_left = maxf(0.0, _nuzzle_left - delta)
@@ -1598,7 +1615,6 @@ func _finish_cuddle() -> void:
 	var now := Time.get_unix_time_from_system()
 	var last: float = pet.social.get("activities", {}).get("last_cuddle_at", 0.0)
 	var soothed := CareEpisode.kind(pet) == CareEpisode.SAD
-	var was_sad := soothed or (CareEpisode.kind(pet).is_empty() and wellbeing.label() == "Smutna")
 	if now - last < WellbeingSystem.REWARD_INTERVAL and not soothed:
 		changed.emit()
 		return
@@ -1610,7 +1626,7 @@ func _finish_cuddle() -> void:
 	wellbeing.shared_time("cuddle", 12)
 	SharedActivities.record(pet, "cuddle", now)
 	pet.social.activities.last_cuddle_at = now
-	wellbeing.comfort(was_sad)
+	wellbeing.comfort(soothed)
 	if soothed: CareEpisode.settled(pet.care_episode)
 	if not flush():
 		pet = PetState.from_dict(before)
@@ -1620,7 +1636,7 @@ func _finish_cuddle() -> void:
 		changed.emit()
 		return
 	care_completed.emit("pet", {"contact": float(pet.needs.contact) - float(needs_before.contact)})
-	if soothed: episode.bring_ball = care_before_company().is_empty() and not sleep_warning
+	if soothed: episode.queue_recovery(self)
 	say(cuddle.feedback)
 	changed.emit()
 

@@ -26,7 +26,7 @@ const CLIPS := {
 	"treat_take_stand": ["stand", "stand", 1.0, false], "play_bow": ["stand", "stand", 1.0, false]
 }
 # Reuse the authored muzzle lift and forward reach without triggering a bark or a treat.
-const AFFECTION_POSES := {"chin_lift": "bark_stand", "nuzzle": "treat_take_stand"}
+const AFFECTION_POSES := {"chin_lift": "bark_stand", "nuzzle": "treat_take_stand", "stretch": "play_bow"}
 const BASE := {"stand": "idle", "sit": "sit_idle", "lie": "idle_lie", "sleep": "sleep", "eat": "eat_loop"}
 const TRANSITIONS := {"stand": {"sit": "sit_down", "lie": "lie_down", "eat": "eat_enter"},
 	"sit": {"stand": "stand_up"}, "lie": {"stand": "get_up", "sleep": "fall_asleep"},
@@ -42,6 +42,10 @@ var remaining: float = 0.0
 var clock: float = 0.0
 var facing_left: bool = false
 var real_clip: bool = false
+var dream_runner := false
+var resting_cue := ""
+var pose_seconds := 0.0
+var _paw_motion := Vector2.ZERO
 var pending_id: int = 0
 var current_id: int = 0
 
@@ -104,6 +108,7 @@ func _route() -> void:
 func _start(name: String, request_id: int = 0) -> void:
 	if skin == null: return
 	current = name
+	pose_seconds = 0.0
 	current_id = request_id
 	_sit_contact_sent = false
 	var source: String = AFFECTION_POSES.get(name, name)
@@ -140,6 +145,7 @@ func _check_sitting_contact() -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	pose_seconds += delta
 	if remaining > 0:
 		remaining -= delta
 		if remaining <= 0:
@@ -189,7 +195,35 @@ func _apply_transform() -> void:
 		sprite.rotation = sin(clock * 9.0) * 0.015
 	else:
 		sprite.rotation = 0
+	_body_language()
 	sprite.modulate = Color(0.8, 0.85, 0.9) if current == "sleep" and not real_clip else Color.WHITE
+
+# The sleeping clip stays in control. Two alternating steps move only
+# the visible paws of the original 512 px frame, with no gameplay events.
+static func dream_steps(seconds: float) -> Vector2:
+	var t := fposmod(seconds, 32.0) - 8.0
+	var motion := Vector2.ZERO
+	for start in [0.0, 0.5]:
+		motion.x += sin(PI * clampf((t - start) / 0.32, 0, 1))
+		motion.y += sin(PI * clampf((t - start - 0.19) / 0.31, 0, 1))
+	return motion.snapped(Vector2(0.125, 0.125))
+
+func _body_language() -> void:
+	var motion := Vector2.ZERO
+	if real_clip and current == "sleep" and dream_runner and skin.animation_pack_path == "res://data/animations/puppy_pixel.res":
+		motion = dream_steps(pose_seconds)
+	if motion != _paw_motion and sprite.material is ShaderMaterial:
+		_paw_motion = motion
+		sprite.material.set_shader_parameter("paw_motion", motion)
+	if resting_cue == "weak" and current == "sit_idle":
+		# Fold down at the hips while keeping both feet planted.
+		var slump := 0.09 + 0.025 * sin(pose_seconds * 2.4)
+		sprite.scale.y *= 1.0 - slump
+		sprite.position.y *= 1.0 - slump
+		sprite.rotation = (-1 if facing_left else 1) * 0.062
+	elif resting_cue == "sick" and current == "idle_lie":
+		var t := fposmod(pose_seconds, 6.0)
+		if t < 0.85: sprite.position.x += sin(t * TAU * 6) * sin(t / 0.85 * PI) * 1.8
 
 # Prop attachment follows the actual current frame, including mirrored poses.
 var _prop_bounds: Dictionary = {}

@@ -135,7 +135,7 @@ func _run() -> void:
 	for tick in 8: game._process(1.0)
 	await settle()
 	var offer: String = game.invitation.get("kind", "")
-	check(offer in ["ball", "tug", "cups"] and app.companion_data.action == "invite:" + offer and app.wellbeing_button.text == "Smutna", "regular short return shows the sad dog and an actionable game")
+	check(offer in ["ball", "tug", "cups"] and app.companion_data.action == "invite:" + offer and app.wellbeing_button.text == "Stęskniona", "regular short return shows the returning dog and an actionable game")
 	# Reproduce the close-up case where there is no space above or below the dog.
 	app.room.content_bottom = app.room.hud_bottom + 16
 	await settle()

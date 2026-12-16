@@ -53,9 +53,10 @@ func _group(kind: String) -> String:
 
 func _suggest() -> Array[String]:
 	var s := app.session
-	var recent: Array = s.pet.social.get("activities", {}).get("recent", [])
-	var last := _group(recent.front()) if not recent.is_empty() else ""
-	var favorite := _group(SharedActivities.favorite(s.pet))
+	var memory: Dictionary = s.pet.social.get("activities", SharedActivities.initial())
+	var age := Time.get_unix_time_from_system() - float(memory.last_counted_at)
+	var last := _group(memory.recent.front()) if not memory.recent.is_empty() and age >= 0 and age < SharedActivities.RETURN_AFTER else ""
+	var favorite := _group(SharedActivities.favorite(s.pet, SharedActivities.GAMES))
 	var order := ["bubbles", "tag", "frisbee", "agility"] if s.in_yard else ["ball", "cups_menu", "tug"]
 	if float(s.pet.needs.energy) < 45: order.push_front("cups_menu")
 	if favorite in CATALOG: order.push_front(favorite)

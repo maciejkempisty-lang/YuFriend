@@ -323,6 +323,10 @@ func _test_living_room() -> void:
 	step_game(1.5)
 	game.pet.needs.fullness = 80.0
 	game.pet.needs.play = 20.0
+	SharedActivities.rest_after(game.pet)
+	game._spontaneous(0.0)
+	check(game._pending_action != "bored" and game.invitation.is_empty(), "the puppy does not ask again during the break after a game")
+	game.pet.social.activities.quiet_until = 0.0
 	game._spontaneous(0.0)
 	wait_for_arrival()
 	var ball_before: float = app.room.ball_world.x

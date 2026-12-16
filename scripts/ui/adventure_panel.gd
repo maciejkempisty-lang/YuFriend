@@ -14,7 +14,7 @@ static func show_plan(app: GameUI) -> void:
 	ui.box.add_child(cards)
 	var last_view: Array = []
 	var refresh := func():
-		var suggestions := TodayPlan.suggestions(app.session.pet, app.session._local_now())
+		var suggestions := TodayPlan.suggestions(app.session.pet, app.session._local_now(), app.session.wellbeing)
 		for suggestion in suggestions:
 			suggestion.reason = ActivityAccess.reason(app.session, suggestion.id)
 			if not suggestion.get("action", "").is_empty():
@@ -47,6 +47,7 @@ static func show_plan(app: GameUI) -> void:
 				else:
 					app._select_tab("care")
 					if action == "home": app._toggle_yard()
+					elif action in ["feed", "rest", "clean"]: app.session.act(action)
 					elif not app.session.episode.care(app.session, action) and app.session.save_ok:
 						app.session.say("Sprawdź, czego teraz potrzebuję."))
 			button.disabled = not suggestion.reason.is_empty()
@@ -65,7 +66,9 @@ static func show_plan(app: GameUI) -> void:
 static func care_reason(s: GameSession, action: String) -> String:
 	if action == "home": return ActivityAccess.doorway(s, false)
 	if not s.writable or s.suspended or s.is_sleeping() or s.busy(): return "Teraz odpocznijmy chwilę."
-	if s.in_yard or CareEpisode.request(s.pet)[1] != action: return "Sprawdź, czego teraz potrzebuję."
+	var first := CareEpisode.priority(s.pet)
+	var expected: String = CompanionVoice.NEEDS[first][1] if CompanionVoice.NEEDS.has(first) else CareEpisode.next_action(s)
+	if s.in_yard or expected != action: return "Sprawdź, czego teraz potrzebuję."
 	return ""
 
 static func open_activity(app: GameUI, task: String) -> void:

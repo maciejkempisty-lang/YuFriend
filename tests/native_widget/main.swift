@@ -52,10 +52,27 @@ func sickSnapshot(stage: Int, until: Double) throws -> PetSnapshot? {
     sickFile["pet"] = sickDog
     return PetSnapshot.fromGameSave(try JSONSerialization.data(withJSONObject: sickFile))
 }
+var returningDog = try sickSnapshot(stage: 0, until: 0)!
+let returnDate = Date(timeIntervalSince1970: sickSeen)
+returningDog.careEpisode = PetCareEpisode(kind: "sad", until: sickSeen + 900, stage: 0, fromAbsence: true)
+check(returningDog.projected(at: returnDate).care == nil, "Ignore a forced old absence episode")
+returningDog.careEpisode?.helping = true
+check(returningDog.projected(at: returnDate).moodLabel == "Stęskniona", "Keep a voluntary visit")
+var needsCare = PetSnapshot(version: 1, petID: "care", name: "Gloria", savedAt: sickSeen,
+    needs: ["fullness": 18, "energy": 90, "hygiene": 80, "play": 86, "contact": 80], resting: false, sociability: 0.5, mood: "calm")
+needsCare.careEpisode = PetCareEpisode(kind: "sad", until: sickSeen + 900, stage: 0)
+check(needsCare.projected(at: returnDate).headline == PetNeed.fullness.suggestion, "Food before gentle company")
+needsCare.careEpisode = PetCareEpisode(kind: "sick", until: 0, stage: 0)
+check(needsCare.projected(at: returnDate).headline == "Podasz mi lek?", "Dose before food")
+needsCare.careEpisode = PetCareEpisode(kind: "sick", until: sickSeen + 60, stage: 1)
+check(needsCare.projected(at: returnDate).headline.hasSuffix(PetNeed.fullness.suggestion), "Food once treated")
+needsCare.fatigue = 82
+check(needsCare.projected(at: returnDate).criticalCare == .energy, "Exhaustion has priority once treated")
 let untreated = try sickSnapshot(stage: 0, until: 0)!
 let farAhead = untreated.projected(at: Date(timeIntervalSince1970: sickSeen + 14 * 86400))
 check(farAhead.moodLabel == "Chora" && farAhead.headline == "Podasz mi lek?" && farAhead.companyRequest == nil, "Only medicine ends untreated illness")
 let treated = try sickSnapshot(stage: 1, until: sickSeen + 60)!
+check(treated.projected(at: Date(timeIntervalSince1970: sickSeen + 20)).moodLabel == "Zdrowieję", "Mood reflects recovery after the dose")
 check(treated.widgetTimelineDates(from: Date(timeIntervalSince1970: sickSeen))[1] == Date(timeIntervalSince1970: sickSeen + 60), "Widget refresh includes the end of recovery between quarter-hour entries")
 check(treated.projected(at: Date(timeIntervalSince1970: sickSeen + 59)).headline.contains("Lek już dostałam"), "Show rest after the dose")
 check(treated.projected(at: Date(timeIntervalSince1970: sickSeen + 60)).care == nil, "Automatic recovery deadline matches the game")

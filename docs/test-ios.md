@@ -1,5 +1,17 @@
 # Test YuFriend na iPhonie
 
+## Wersja 69 · emocje, pamięć i mowa ciała
+
+16 grudnia 2026 · [Pakiety 67–69](wdrozenie-67-69.md) · iPhone 15 Pro Max · aktualizacja w miejscu z wersji 0.1.0 (66) do 0.1.0 (69). Gra i widżet zachowały te same identyfikatory, zespół podpisujący i grupę danych.
+
+**Na Macu** przeszło 49/49 zestawów logiki oraz 46/46 zestawów interfejsu. Cztery zestawy logiki celowo sprawdzają błędy zapisu lub odczytu. Widżet przeszedł 6625 kontroli, w tym 1011 porównań z Godotem. Planer przypomnień przeszedł 3454 kontrole, a kontroler 32. Testy obejmują pierwszeństwo leku przed głodem, powrót do karmienia po dawce i wygaszenie starego stanu wymuszającego smutek po nieobecności.
+
+**Po eksporcie** 10 zestawów logiki z 785 sprawdzeniami i 14 zestawów interfejsu uruchomiono na Macu na pliku gry z podpisanej aplikacji iOS. Osobno sprawdzono odczyt i ponowny zapis na odizolowanych kopiach z telefonu. Każda kopia sprzed instalacji i po autozapisie przeszła 435 sprawdzeń. Scenariusze choroby, pocieszania i ruchu łap podczas snu odtworzono na testowych danych.
+
+**Na iPhonie** dwie kopie po ostatnim autozapisie wersji 66 i kolejna kopia tuż przed instalacją miały te same sumy SHA-256. Po instalacji, przed uruchomieniem, wszystkie 48 plików pozostało identycznych. Po otwarciu widoczny był ekran „Dziś” z dotychczasowym poziomem więzi. Składnik energii używany w ocenie humoru wyrównał się z energią psa.
+
+Gra zapisała stan o 18:21:55 i wykonała dwa kolejne autozapisy o 18:22:20 i 18:22:45. Po każdym poprzednia wersja była dostępna jako plik zapasowy. Porównanie potwierdziło zachowanie tożsamości, więzi, całego Albumu, osiągnięć, zdjęcia, umiejętności, rekordów, osobowości, ogrodu i archiwalnej próby. W danych psa zmieniły się wyłącznie czas, potrzeby, emocje i rytm dnia. Próba pozostała nieaktywna. Kopie prywatne pozostają poza repozytorium.
+
 ## Wersje 65 i 66 · pokój i podwórko Japandi
 
 14 grudnia 2026 · [Widoki i zmiany w sterowaniu](interfejs-65.md). Przed aktualizacją na iPhonie 15 Pro Max połączone postępy Glorii były już w zapisie głównym v19. Wcześniejsza próba znajdowała się w osobnym katalogu bez znacznika aktywacji.

@@ -3,7 +3,10 @@ extends RefCounted
 
 const KEYS := ["ball", "tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles", "cuddle", "training", "yard_course", "timed_course"]
 const LABELS := {"ball": "piłka", "tug": "przeciąganie liny", "cups": "szukanie smakołyka", "tag": "berek", "cups2": "kubki", "frisbee": "frisbee", "freestyle": "taniec", "bubbles": "bańki", "cuddle": "przytulanie", "training": "trening", "yard_course": "tor przeszkód", "timed_course": "tor na czas"}
+const GAMES := ["ball", "tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles", "timed_course"]
 const QUIET_SECONDS := 180.0
+const LEARN_INTERVAL := 30.0
+const RETURN_AFTER := 600.0
 const PLACE_NAMES := {"bush_0": "lewy krzak", "bush_1": "środkowy krzak", "bush_2": "prawy krzak", "shade": "legowisko w cieniu"}
 const PLACE_WINDOW := 8
 const VISIT_GAP := 300.0
@@ -19,6 +22,10 @@ static func valid(value: Variant) -> bool:
 	for key in value.recent:
 		if key not in KEYS: return false
 	if value.has("last_cuddle_at") and (not PetState.valid_number(value.last_cuddle_at) or value.last_cuddle_at < 0): return false
+	var counted: Variant = value.get("counted_at", {})
+	if not counted is Dictionary or counted.size() > KEYS.size(): return false
+	for key in counted:
+		if key not in KEYS or not PetState.valid_number(counted[key]) or counted[key] < 0: return false
 	for key in ["quiet_until", "last_counted_at"]:
 		if not PetState.valid_number(value.get(key)) or value[key] < 0: return false
 	var places: Variant = value.get("places", [])
@@ -74,10 +81,16 @@ static func record(pet: PetState, kind: String, now: float = -1) -> void:
 	if now < 0: now = Time.get_unix_time_from_system()
 	if not is_finite(now): return
 	var memory: Dictionary = pet.social.get("activities", initial()).duplicate(true)
-	# Completion belongs to the same transaction as the pet's rewards.
-	if now - float(memory.last_counted_at) >= 30:
+	# An old save has only the last completion. Seed that key lazily.
+	# Rewards are rate-limited separately by the game that settled the round.
+	var counted: Dictionary = memory.get("counted_at", {})
+	if counted.is_empty() and not memory.recent.is_empty():
+		counted[memory.recent[0]] = memory.last_counted_at
+	if now - float(counted.get(kind, -LEARN_INTERVAL)) >= LEARN_INTERVAL:
+		counted[kind] = now
+		memory.counted_at = counted
 		memory.counts[kind] = mini(PetState.MAX_EVENT_COUNT, int(memory.counts.get(kind, 0)) + 1)
-		memory.last_counted_at = now
+		memory.last_counted_at = maxf(memory.last_counted_at, now)
 		memory.recent.push_front(kind)
 		if memory.recent.size() > 6: memory.recent.resize(6)
 	memory.quiet_until = maxf(memory.quiet_until, now + QUIET_SECONDS)
@@ -94,26 +107,50 @@ static func quiet(pet: PetState, now: float = -1) -> bool:
 	if now < 0: now = Time.get_unix_time_from_system()
 	return now < float(pet.social.get("activities", {}).get("quiet_until", 0))
 
-static func favorite(pet: PetState) -> String:
+static func favorite(pet: PetState, choices: Array = KEYS) -> String:
 	var counts: Dictionary = pet.social.get("activities", {}).get("counts", {})
 	var best := ""
 	var most := 2 # Learn from repeated completed activity, never one accidental tap.
-	for key in KEYS:
+	for key in choices:
 		if int(counts.get(key, 0)) > most:
 			best = key
 			most = int(counts[key])
 	return best
 
-static func diversify(pet: PetState, weights: Dictionary) -> void:
+# An invitation and a completed activity can refer to the same game.
+# Use the newer event once, and always leave a quiet alternative.
+static func diversify(pet: PetState, weights: Dictionary, now: float = -1) -> void:
+	if now < 0: now = Time.get_unix_time_from_system()
 	var memory: Dictionary = pet.social.get("activities", initial())
 	var favorite_kind := favorite(pet)
-	if weights.has(favorite_kind) and float(weights[favorite_kind]) > 0: weights[favorite_kind] += 1.5
-	var previous: Array = []
-	if not memory.recent.is_empty(): previous.append(str(memory.recent[0]))
-	if not pet.social.recent.is_empty(): previous.append(str(pet.social.recent[0].kind))
+	if float(weights.get(favorite_kind, 0)) > 0: weights[favorite_kind] += 1.5
+	var previous := {}
+	if not memory.recent.is_empty(): previous[memory.recent[0]] = memory.last_counted_at
+	if not pet.social.recent.is_empty():
+		var last: Dictionary = pet.social.recent[0]
+		previous[last.kind] = maxf(float(previous.get(last.kind, 0)), last.at)
 	for recent in previous:
-		if weights.has(recent):
-			var alternatives := 0
-			for key in weights:
-				if key != recent and float(weights[key]) > 0: alternatives += 1
-			if alternatives > 0: weights[recent] = 0.0
+		if float(weights.get(recent, 0)) <= 0: continue
+		var age := now - float(previous[recent])
+		if age < 0 or age >= RETURN_AFTER: continue
+		for other in weights:
+			if other != recent and float(weights[other]) > 0:
+				weights[recent] *= smoothstep(QUIET_SECONDS, RETURN_AFTER, age)
+				break
+
+static func favorite_toy(pet: PetState) -> String:
+	var memory: Dictionary = pet.social.get("activities", initial())
+	var ball := int(memory.counts.get("ball", 0))
+	var tug := int(memory.counts.get("tug", 0))
+	if tug == ball:
+		for key in memory.recent:
+			if key in ["tug", "ball"]: return key
+	return "tug" if tug > ball else "ball"
+
+static func after_comfort(pet: PetState, local_time: float) -> String:
+	if DailyRhythm.quiet(pet, local_time) or pet.needs.energy < 45 or pet.fatigue >= 65 or pet.life.mood == "sleepy":
+		return "rest"
+	if pet.needs.contact < CompanionVoice.NEED_LIMIT or pet.life.mood == "cuddly": return "cuddle"
+	if pet.life.mood != "playful" and (favorite(pet) == "cuddle" or pet.habits.has("cuddler")):
+		return "cuddle"
+	return favorite_toy(pet)

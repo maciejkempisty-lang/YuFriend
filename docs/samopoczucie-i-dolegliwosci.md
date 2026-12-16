@@ -2,6 +2,14 @@
 
 [Mapa dokumentacji](README.md)
 
+## Pakiety 67–69 · 16 grudnia 2026
+
+**Stęskniona** Gloria chętnie przyjmie głaski, propozycję wspólnego siedzenia lub zabawy, jeśli ma na nią siłę. Czas spędzony poza aplikacją nie wywołuje już obowiązkowego pocieszania. **Smutna** oznacza osobny epizod. Przytul ją albo posiedźcie razem, aż poda łapę i się uspokoi.
+
+Po przebudzeniu pierwszeństwo ma potrzebna dawka leku, potem pilne potrzeby i spokojna opieka. Po dawce pojawia się **Zdrowieję**. Gra pamięta dawkę także po ponownym otwarciu.
+
+[Opis zmian, zachowania po pocieszeniu i testy](wdrozenie-67-69.md) obejmują wersję 69. Poniżej znajduje się historia wydań i pierwotnych założeń. Wcześniejsze zasady wymuszania smutku i przynoszenia piłki zostały zastąpione w wersji 69.
+
 ## Build 61 · powrót i opieka
 
 Po dłuższej nieobecności pies jest od razu widoczny. Sen, pilne potrzeby i opieka mają pierwszeństwo. Podczas smutku można wybrać „Posiedź ze mną” lub głaski. Pełna historia jest dostępna w Albumie pod „Co się działo?”. „Dziś” pokazuje aktualny etap pomocy i sprawdza jeszcze raz przed wykonaniem, czy wybrana czynność jest potrzebna. Po wspólnej chwili pies daje czas na odpoczynek.

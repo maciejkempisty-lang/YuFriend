@@ -28,7 +28,7 @@ static func resting_after_offer(pet: PetState) -> bool:
 	var last: Dictionary = pet.social.recent[0]
 	return last.response in ["declined", "ignored"] and Time.get_unix_time_from_system() - float(last.at) < OFFER_INTERVAL
 
-static func weights(pet: PetState, quiet_hours: bool = false) -> Dictionary:
+static func weights(pet: PetState, quiet_hours: bool = false, now: float = -1.0) -> Dictionary:
 	var result := {}
 	for kind in PetState.INITIATIVE_KEYS:
 		result[kind] = 0.3 + float(pet.social.responses[kind].interest) * 2.0
@@ -42,16 +42,18 @@ static func weights(pet: PetState, quiet_hours: bool = false) -> Dictionary:
 		result.tug += 1.0
 	if pet.life.mood == "curious": result.cups += 1.5
 	if pet.life.mood in ["cuddly", "sleepy", "calm"]: result.cuddle += 1.2
+	if pet.habits.has("cuddler"): result.cuddle += 0.6
+	if pet.habits.has("playful"): result[SharedActivities.favorite_toy(pet)] += 0.6
 	if pet.life.quirks.has("ball_guard"): result.ball += 0.7
 	if pet.life.quirks.has("meal_sniff"): result.cups += 0.7
 	# A gentle invitation remains possible when energetic games are unsuitable.
 	if quiet_hours or float(pet.needs.energy) < 35 or pet.fatigue >= 75:
 		for kind in PetState.PLAY_KEYS: result[kind] = 0.0
-	SharedActivities.diversify(pet, result)
+	SharedActivities.diversify(pet, result, now)
 	return result
 
-static func choose(pet: PetState, roll: float = -1.0, quiet_hours: bool = false, would_play: bool = false) -> String:
-	var options := weights(pet, quiet_hours)
+static func choose(pet: PetState, roll: float = -1.0, quiet_hours: bool = false, would_play: bool = false, now: float = -1.0) -> String:
+	var options := weights(pet, quiet_hours, now)
 	if would_play and float(options.ball + options.tug + options.cups) > 0:
 		options.cuddle = 0.0
 	var total := 0.0
