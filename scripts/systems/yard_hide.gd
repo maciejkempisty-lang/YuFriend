@@ -50,6 +50,17 @@ func select(spot: int) -> String:
 		return "wrong"
 	return ""
 
+# Point to the next bush without moving the treat or skipping a sniff.
+func point_next(spot: int) -> bool:
+	if kind != "treat" or phase not in ["walk", "sniff"] or search_index != 0: return false
+	var index := search_order.find(spot)
+	if index <= search_index: return false
+	var next := search_index + 1
+	var old := search_order[next]
+	search_order[next] = spot
+	search_order[index] = old
+	return true
+
 func search_spot() -> int:
 	return search_order[search_index] if phase in ["walk", "sniff"] else -1
 
@@ -93,6 +104,6 @@ func hint() -> String:
 		"choose": return "Smakołyk: wybierz krzak 1–3."
 		"hiding": return "Piesek się chowa…"
 		"guess": return "Szukaj ogona. Przesuwaj podwórko."
-		"walk": return "Szukaj! Piesek podąża za zapachem."
+		"walk": return "Wskaż następny krzak lub obserwuj." if search_index == 0 else "Szukaj! Piesek podąża za zapachem."
 		"sniff": return "Węszy przy krzaku %d…" % (search_spot() + 1)
 	return ""

@@ -60,8 +60,10 @@ func run() -> void:
 	await shot("puddle-ready")
 	check(app.water_shake_button.get_global_rect().end.x <= 320, "water toolbar fits")
 	for i in 3:
-		app.water_splash_button.pressed.emit()
+		if i == 1: app.water_big_button.pressed.emit()
+		else: app.water_splash_button.pressed.emit()
 		until("splash")
+		check(s.water.big == (i == 1), "different splash sizes")
 		check(s.water.splashes == i + 1, "actual crossing commits once")
 		if i == 0: await shot("puddle-splash")
 		until("ready" if i < 2 else "shake")

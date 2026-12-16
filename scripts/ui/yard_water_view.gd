@@ -3,6 +3,7 @@ extends Node2D
 
 # Pixel-native graphics share the yard's 3-world-unit grid and palette.
 var effects_only := false
+var big := false
 var draw_ground_base := true
 var show_puddle := true
 var show_sprinkler := true
@@ -55,8 +56,10 @@ func _draw() -> void:
 		_draw_ground()
 		return
 	if phase in ["splash", "shake"]:
-		for i in 12:
-			var angle := i * TAU / 12
-			var spread := 12 + fposmod(clock * 50 + i * 9, 48)
+		var large := big and phase == "splash"
+		var count := 24 if large else 12
+		for i in count:
+			var angle := i * TAU / count
+			var spread := 12 + fposmod(clock * (105 if large else 50) + i * 9, 87 if large else 48)
 			var point := pet_world + Vector2(cos(angle) * spread, -25 + sin(angle) * spread * 0.5)
 			block(point, Vector2(3, 6), "8d7156" if kind == "puddle" and i % 3 == 0 else "b6e3e0")

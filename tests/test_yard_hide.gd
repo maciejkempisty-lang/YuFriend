@@ -45,6 +45,13 @@ func _initialize() -> void:
 	check(hide.select((hide.hiding_spot + 1) % 3) == "wrong" and hide.phase == "guess", "wrong guess leaves round playable")
 	check(hide.select(hide.hiding_spot) == "found", "right guess reveals dog")
 	hide.reset()
+	hide.start("treat", 2)
+	chosen = hide.search_order[2]
+	hide.select(chosen)
+	check(hide.point_next(chosen) and hide.hiding_spot == chosen and hide.search_spot() != chosen, "pointing only changes the next search")
+	hide.arrive()
+	check(hide.advance(2) == "walk" and hide.search_spot() == chosen and not hide.point_next(chosen), "dog follows after a full sniff")
+	hide.reset()
 	hide.start("dog", 1)
 	check(hide.advance(121) == "timeout", "idle rounds have finite duration")
 	var session := game()

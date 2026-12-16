@@ -4,11 +4,14 @@
 
 ## Format danych
 
-Stan jednego psa w buildzie 69 to JSON z polami `schema_version` równym 19 oraz `pet` zawierającym dane psa. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
+Stan jednego psa w buildzie 72 to JSON z polami `schema_version` równym 19 oraz `pet` zawierającym dane psa. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
 
 Źródłem formatu jest [PetState.to_dict() i from_dict()](../scripts/model/pet_state.gd). Wersję i obsługę plików określa [SaveSystem](../scripts/systems/save_system.gd).
 
 ### Bieżące rozszerzenia v19
+
+- [Wersja 72](wdrozenie-70-72.md) zachowuje schemat v19. W pliku `pet.json.games.cfg` wyniki wariantów trafiają do sekcji `passes`, `tag_alt`, `bubbles_alt` i `agility_long`. Czasy przejazdów bez błędów mają osobne sekcje `agility_clean` i `agility_long_clean`. Podania i aport liczą się wspólnie w historii preferencji piłki. W `pet.json.tug.cfg` pole `playful` przechowuje rekord psotnej liny obok dotychczasowego `best`.
+- Po wybraniu „Zapamiętaj pokaz” sekcja `duet` w `pet.json.games.cfg` przechowuje trzy albo cztery komendy w `moves` i identyfikator psa w `owner`. Gra sprawdza właściciela, długość układu i znajomość każdego ruchu przed użyciem. Brak tej sekcji oznacza, że nie ma jeszcze zapamiętanego pokazu.
 
 - Od wersji 69 opcjonalne pole `social.activities.counted_at` zawiera najwyżej jeden czas ostatniego zaliczenia na każdy znany rodzaj aktywności. Wartości są skończonymi, nieujemnymi liczbami sekund czasu Unix. Starsze dane korzystają z `recent[0]` i `last_counted_at`. Zapis pamięci i wyniku rundy jest wspólny, limit nagród pozostaje oddzielny.
 - Przy wczytaniu gry i wznowieniu sesji `emotion.parts.energy` uwzględnia odzyskaną energię. Sam powrót nie obniża tego składnika. Ponowne otwarcie nie dodaje drugi raz energii z tej samej drzemki.

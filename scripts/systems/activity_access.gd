@@ -2,7 +2,7 @@ class_name ActivityAccess
 extends RefCounted
 
 # Pure preflight shared by the room, Today, the games menu and doorway arrival.
-const OUTSIDE := ["garden", "treasure", "tag", "frisbee", "bubbles", "agility"]
+const OUTSIDE := ["garden", "treasure", "tag", "frisbee", "bubbles", "agility", "agility_long", "tag_alt", "bubbles_alt"]
 
 static func doorway(s: GameSession, outside: bool) -> String:
 	if not s.writable: return "Najpierw trzeba odzyskać poprawny zapis."
@@ -23,7 +23,7 @@ static func play(s: GameSession) -> String:
 
 static func requirement(pet: PetState, key: String) -> String:
 	if key == "freestyle" and SkillPlaySystem.known_dance_skills(pet).is_empty(): return "Siad 50%"
-	if key == "agility" and not TrainingSystem.unlock_reason(pet, "stay").is_empty(): return "Siad 100%"
+	if key in ["agility", "agility_long"] and not TrainingSystem.unlock_reason(pet, "stay").is_empty(): return "Siad 100%"
 	return ""
 
 static func reason(s: GameSession, task: String) -> String:
@@ -43,5 +43,5 @@ static func reason(s: GameSession, task: String) -> String:
 		if float(s.pet.needs.energy) < 28: return "Najpierw chwila odpoczynku."
 		if task in ["garden", "treasure"]:
 			return "Dokończmy najpierw tę czynność." if s.busy(false) else ""
-	if task == "agility": return s.course.readiness(s, true)
+	if task in ["agility", "agility_long"]: return s.course.readiness(s, true)
 	return play(s)

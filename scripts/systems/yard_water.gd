@@ -7,6 +7,7 @@ const MAX_SPLASHES := 3
 var kind := ""
 var phase := ""
 var splashes := 0
+var big := false
 var remaining := 0.0
 var phase_left := 0.0
 var cooldown := 0.0
@@ -43,21 +44,22 @@ func start(s: GameSession, spot: String) -> bool:
 	s.destination_requested.emit(SPOTS[kind] - Vector2(24, 0))
 	s.clip_requested.emit("run")
 	s.attention_requested.emit(false)
-	s.say("%s! Za chwilę wybierz Plusk!" % LABELS[kind])
+	s.say("%s! Za chwilę wybierz mały albo duży plusk." % LABELS[kind])
 	s.changed.emit()
 	return true
 
 func hint() -> String:
 	if phase == "approach": return "Biegnie do wody…"
 	if phase == "run": return "Plusk! Biegnie przez wodę…"
-	# The Plusk! button is disabled while the splash plays; do not ask for a tap.
+	# Both sizes are disabled while the splash plays; do not ask for a tap.
 	if phase == "splash": return "%s · %d/%d · plusk!" % [LABELS.get(kind, "Woda"), splashes, MAX_SPLASHES]
 	if phase == "shake": return "Otrzepuje wodę. Błoto zostaje na sierści."
-	return "%s · %d/%d · dotknij Plusk!" % [LABELS.get(kind, "Woda"), splashes, MAX_SPLASHES]
+	return "%s · %d/%d · plusk · dotknij „Mały” lub „Duży”" % [LABELS.get(kind, "Woda"), splashes, MAX_SPLASHES]
 
-func splash(s: GameSession) -> bool:
+func splash(s: GameSession, large := false) -> bool:
 	if phase != "ready" or not safe(s): return false
 	phase = "run"
+	big = large
 	s.activity_cancelled.emit()
 	s.destination_requested.emit(SPOTS[kind] + Vector2(24 if splashes % 2 == 0 else -24, 0))
 	s.clip_requested.emit("run")
@@ -124,6 +126,7 @@ func advance(s: GameSession, delta: float) -> void:
 	elif remaining <= 0: shake(s)
 
 func cancel() -> void:
+	big = false
 	kind = ""
 	phase = ""
 	splashes = 0

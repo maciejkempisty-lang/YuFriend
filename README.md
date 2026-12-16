@@ -13,7 +13,9 @@ Zrzuty z wersji komputerowej, wykonane na syntetycznym zapisie testowym.
 
 ## Stan na 16 grudnia 2026
 
-**YuFriend 0.1.0 (69) · zapis v19.** [Pakiety 67–69](docs/wdrozenie-67-69.md) rozdzielają tęsknotę i smutek, wyrównują regenerację po drzemce i porządkują podpowiedzi opieki. Gloria pamięta różne zabawy, potrafi sama przynieść ulubioną zabawkę i czasem porusza łapkami przez sen.
+**YuFriend 0.1.0 (72) · zapis v19.** [Pakiety 70–72](docs/wdrozenie-70-72.md) dodają pięć wariantów zabaw, powtórki rzutu frisbee i pokazy złożone z trzech lub czterech sztuczek. Wybierz **Pobaw się → Wszystkie zabawy → Nowe warianty** lub **Trening → Pokaz**.
+
+[Pakiety 67–69](docs/wdrozenie-67-69.md) rozdzielają tęsknotę i smutek, wyrównują regenerację po drzemce i porządkują podpowiedzi opieki. Gloria pamięta różne zabawy, potrafi sama przynieść ulubioną zabawkę i czasem porusza łapkami przez sen.
 
 [Pokój i podwórko Japandi](docs/interfejs-65.md) mają wspólne z łazienką światło dzienne i wieczorne. Zaproszenie Glorii i godzinę pobudki widać tylko raz. Przyciski pozostają dostępne również przy dużym zbliżeniu. [Uproszczenia interfejsu](docs/interfejs-64.md) obejmują profil, potrzeby, pielęgnację, trening, wybór zabaw, Album, próbę opieki i ustawienia. Wydanie zawiera również [łazienkę Japandi, czytelniejszą mapę i szersze panoramy](docs/audyt-interfejsu-63.md) oraz [pakiety 59–61](docs/wdrozenie-59-61.md).
 

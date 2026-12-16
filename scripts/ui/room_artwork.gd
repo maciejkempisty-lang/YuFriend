@@ -344,7 +344,16 @@ func _draw_decor() -> void:
 	for key in decor:
 		if placements.has(key): draw_texture_rect_region(DECOR_ATLAS, placements[key], DECOR_REGIONS[key])
 
+var rustle := false
+
 func _draw_hide_tail() -> void:
+	if rustle:
+		for i in 5:
+			var drift := fposmod(roll_phase * 0.8 + i * 0.2, 1)
+			var leaf := Vector2(-60 + 12 * i + 8 * sin(drift * TAU), -12 - 45 * drift)
+			leaf = (leaf / PIXEL).round() * PIXEL
+			_pixel_rect(Rect2(leaf, Vector2(9, 6)), Color("52754b"))
+			_pixel_rect(Rect2(leaf + Vector2(3, -3), Vector2(6, 6)), Color("bacc64"))
 	# Overlapping outline segments first, then solid fur: no stripes between pixels.
 	var wag := roundf(sin(roll_phase * 7) * 3) * PIXEL
 	var curve := [0, 0, 3, 6, 9, 9, 6, 0]

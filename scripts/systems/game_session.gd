@@ -1096,17 +1096,19 @@ func accept_invitation() -> bool:
 func play_readiness() -> String:
 	return ActivityAccess.play(self)
 
-func start_touch_game(kind: String) -> bool:
-	if kind not in ["tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles"]: return false
+func start_touch_game(request: String, options := {}) -> bool:
+	var kind := str(SkillPlaySystem.VARIANTS.get(request, request))
+	if kind not in ["tug", "cups"] and kind not in SkillPlaySystem.EXTRA: return false
 	if kind in ActivityAccess.OUTSIDE and not in_yard:
 		say("W tę zabawę zagramy na podwórku. Wyjdźmy najpierw na zewnątrz.")
 		return false
-	if kind == play.kind and play.phase == "result" and activity == "happy" and writable and not suspended:
+	if play.phase == "result" and activity == "happy" and writable and not suspended:
 		activity = "idle"
 		activity_left = 0
-	return _begin_touch_game(kind)
+	if request in SkillPlaySystem.VARIANTS: options = {"alternate": true}
+	return _begin_touch_game(kind, options)
 
-func _begin_touch_game(kind: String) -> bool:
+func _begin_touch_game(kind: String, options := {}) -> bool:
 	if not PetState.PLAY_KEYS.has(kind) and kind not in SkillPlaySystem.EXTRA: return false
 	var reason := play_readiness()
 	if not reason.is_empty():
@@ -1122,12 +1124,18 @@ func _begin_touch_game(kind: String) -> bool:
 	_answer_action(kind)
 	_cancel_motion()
 	if kind == "tug":
-		var record := TugRecord.read(storage.path)
+		var record := TugRecord.read(storage.path, options.get("alternate", false))
 		play.tug_best = record.best
 		play.tug_demo_seen = record.seen or play.tug_demo_seen
 	_emotional_play_engaged = false
 	pregame_idle = 0
 	play.start(kind)
+	if options.get("alternate", false): play.set_alternate()
+	if kind == "cups2" and options.has("level"):
+		var best := SkillRecords.read(storage.path, "cups2")
+		play.select_cups(clampi(options.level, 0, int(best.score)))
+	if kind == "freestyle" and options.has("steps"): play.set_dance(options.steps, options.get("finale", ""))
+	if kind == "frisbee" and options.has("shot"): play.repeat_throw(options.shot)
 	if kind in SkillPlaySystem.EXTRA: play.best_record = SkillRecords.read(storage.path, play.record_key())
 	activity = "touch_play"
 	activity_left = 0
@@ -1166,11 +1174,11 @@ func play_cue() -> void:
 	if not writable or suspended: return
 	pregame_idle = 0
 	# Starting a timer or asking for a hint alone is not participation.
-	if play.phase == "dance" and play.dance_index < play.dance_notes.size(): _emotional_play_engaged = true
+	if play.dance_listening(): _emotional_play_engaged = true
 	if play.phase == "found": _emotional_play_engaged = true
 	var demo_complete := play.kind == "tug" and play.phase == "demo_done"
 	play.cue()
-	if demo_complete and not TugRecord.write(storage.path, play.tug_best, true):
+	if demo_complete and not TugRecord.write(storage.path, play.tug_best, true, play.playful):
 		say("Nie zapisano ukończenia pokazu. Postępy pieska są bez zmian.")
 	_settle_touch_game()
 	changed.emit()
@@ -1200,6 +1208,8 @@ func play_release(point: Vector2, cancelled: bool = false) -> void:
 				if phase == "hide" and play.phase == "cover": _emotional_play_engaged = true
 			"tug":
 				if held and play._valid_point(point) and phase in ["pull", "warning", "dog_pull", "recover"]: _emotional_play_engaged = true
+			"passes":
+				if phase == "aim" and play.phase == "return": _emotional_play_engaged = true
 			"frisbee":
 				if phase == "aim" and play.phase == "flight": _emotional_play_engaged = true
 			"tag":
@@ -1213,14 +1223,15 @@ func _settle_touch_game() -> void:
 	play.settled = true
 	var before := pet.to_dict()
 	var kind := play.kind
-	if not _emotional_play_engaged and not play.success:
+	if play.drill or (not _emotional_play_engaged and not play.success and not (kind == "tug" and play.strokes > 0)):
 		activity = "idle"
 		activity_left = 0
-		say("Możemy spróbować jeszcze raz, gdy zechcesz.")
+		say(play.hint() if play.drill else "Możemy spróbować jeszcze raz, gdy zechcesz.")
 		changed.emit()
 		return
 	wellbeing.shared_time("round_" + kind)
-	SharedActivities.record(pet, kind)
+	# Accuracy and distance are distinct scores for the same favorite toy.
+	SharedActivities.record(pet, "ball" if kind == "passes" else kind)
 	var memory := SkillPlaySystem.memory_key(kind)
 	pet.social.games[memory] = mini(PetState.MAX_EVENT_COUNT, int(pet.social.games[memory]) + 1)
 	var now := Time.get_unix_time_from_system()
@@ -1231,7 +1242,8 @@ func _settle_touch_game() -> void:
 	var fetch_round := fetch.active and kind == "ball"
 	var record := fetch_round and fetch_distance > pet.yard_record
 	if record: pet.yard_record = fetch_distance
-	if play.success and now - float(pet.social.last_reward_at) >= TouchPlaySystem.REWARD_INTERVAL:
+	var shared := play.success or (kind == "tug" and play.strokes > 0)
+	if shared and now - float(pet.social.last_reward_at) >= TouchPlaySystem.REWARD_INTERVAL:
 		if in_yard: NeedsSystem.change(pet, {"hygiene": -9})
 		pet.social.last_reward_at = maxf(float(pet.social.last_reward_at), now)
 		_apply_care_effects("play", {"play": 18, "contact": 6, "energy": -3, "hygiene": -1})
@@ -1249,7 +1261,7 @@ func _settle_touch_game() -> void:
 	_reward_from_training = false
 	activity = "happy"
 	activity_left = 1.4
-	clip_requested.emit("tail_wag_stand" if play.success else "head_tilt_stand")
+	clip_requested.emit("tail_wag_stand" if shared else "head_tilt_stand")
 	if play.success:
 		wellbeing.add_joy(memory, float(play.tug_stars()) * 4.0 if kind == "tug" else 10.0)
 		sound_requested.emit("success")
@@ -1268,7 +1280,7 @@ func _settle_touch_game() -> void:
 		else: say("Runda zakończona, ale nie udało się zapisać rekordu.")
 	if kind == "ball": ball_caught.emit(fetch_precise)
 	if kind == "tug" and saved:
-		if TugRecord.write(storage.path, play.tug_good, play.tug_demo_seen):
+		if TugRecord.write(storage.path, play.tug_good, play.tug_demo_seen, play.playful):
 			play.tug_best = maxi(play.tug_best, play.tug_good)
 		else: say("Wynik rundy jest widoczny, ale nie udało się zapisać rekordu.")
 	changed.emit()
@@ -1364,7 +1376,7 @@ func _tick_rhythm(delta: float) -> void:
 	groggy_left = maxf(0, groggy_left - delta)
 	if not writable: return
 	var due := DailyRhythm.should_sleep(pet, _local_now())
-	var waiting := (play.kind in ["bubbles", "freestyle"] and play.phase == "ready") or (play.kind == "cups" and play.phase == "hide") or (play.kind == "tug" and play.phase in ["demo_pull", "demo_warning", "demo_done"])
+	var waiting := play.phase == "practice" or (play.kind in ["bubbles", "freestyle"] and play.phase == "ready") or (play.kind == "cups" and play.phase == "hide") or (play.kind == "tug" and play.phase in ["demo_pull", "demo_warning", "demo_done"])
 	if due and waiting:
 		pregame_idle += delta
 		if pregame_idle < PREGAME_TIMEOUT: return

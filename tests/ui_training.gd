@@ -8,15 +8,13 @@ func check(ok: bool, text: String) -> void:
 		failures += 1
 		push_error(text)
 	else: print("PASS " + text)
-# Losing OS window focus (common while other suites open windows) closes the
-# gesture dialog by design. Reopen it instead of reading a freed window.
 func open_gesture(app) -> TrainingGesture:
+	# A focus change at startup cancels gestures just like app suspension.
 	for attempt in 3:
-		if not (is_instance_valid(app.gesture_dialog) and app.gesture_dialog.visible): app._train(true)
+		if not app.duet.visible: app._train(true)
 		await process_frame
 		await RenderingServer.frame_post_draw
-		if is_instance_valid(app.gesture_dialog) and app.gesture_dialog.visible:
-			return app.gesture_dialog.get_child(0)
+		if app.duet.visible: return app.duet.gesture
 	return null
 func run() -> void:
 	root.size = Vector2i(390, 844)
@@ -32,7 +30,7 @@ func run() -> void:
 	for key in ["lie", "stay"]:
 		app._choose_trick(key)
 		var gesture: TrainingGesture = await open_gesture(app)
-		check(gesture != null, "%s gesture dialog opens" % key)
+		check(gesture != null, "%s in-scene gesture opens" % key)
 		if gesture == null: continue
 		check(app.session.training.phase == "idle", "gesture waits before charging energy")
 		root.get_texture().get_image().save_png("/tmp/yuf-gesture-%s.png" % key)

@@ -444,7 +444,7 @@ func _end_stroke(cancelled: bool = true) -> void:
 		pet_stroke_ended.emit(cancelled)
 
 func _interact(point: Vector2) -> void:
-	if in_yard and hide_phase in ["choose", "guess"]:
+	if in_yard and hide_phase in ["choose", "guess", "walk", "sniff"]:
 		var where := screen_to_world(point)
 		for spot in 3:
 			if Rect2(350 + spot * 400 - 100, 195, 200, 100).has_point(where):
@@ -1013,6 +1013,7 @@ func _sync_layers() -> void:
 	yard_nodes.puddle.set_puddle_wet(yard_water.wet)
 	yard_water.visible = in_yard and not yard_course.playing
 	yard_water.pet_world = pet_world
+	water_drops.big = yard_water.big
 	water_drops.kind = yard_water.kind
 	water_drops.phase = yard_water.phase
 	water_drops.pet_world = pet_world
@@ -1042,7 +1043,7 @@ func _sync_layers() -> void:
 		marker.position = Vector2(bounds.get_center().x - 12, bounds.position.y - 28)
 		var limit := content_bottom if content_bottom > 0 else size.y
 		var badge := Rect2(marker.position, Vector2(24, 24))
-		marker.visible = (not in_yard or id == "ball") and not overview and (
+		marker.visible = not training_area.has_area() and (not in_yard or id == "ball") and not overview and (
 			badge.position.x >= 4 and badge.end.x <= size.x - 4
 			and badge.position.y >= hud_bottom + 44 and badge.end.y < limit
 			and not badge.intersects(dog_bounds))

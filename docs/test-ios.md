@@ -1,5 +1,19 @@
 # Test YuFriend na iPhonie
 
+## Wersja 72 · zabawy i wspólny pokaz
+
+16 grudnia 2026 · [Pakiety 70–72](wdrozenie-70-72.md) · YuFriend 0.1.0 (72) · zapis v19
+
+**Na Macu** przeszło 51/51 zestawów logiki i 48/48 zestawów interfejsu. Cztery testy celowo odtwarzają błędy odczytu i zapisu. Widżet przeszedł 6625 kontroli, w tym 1011 porównań z Godotem. Planer przypomnień przeszedł 3454 kontrole, a kontroler 32. Po ujednoliceniu nazwy berka w oknie i w menu ponownie przeszła pełna seria logiki oraz 56 sprawdzeń widoku wariantów.
+
+**Po eksporcie** zweryfikowano podpisy aplikacji i widżetu oraz zgodność identyfikatorów, zespołu i grupy danych z wersją 69. Na Macu uruchomiono bezpośrednio z pliku gry w podpisanej aplikacji 12 zestawów logiki i 12 zestawów interfejsu. Wszystkie przeszły. Obejmują m.in. trening, pokazy, freestyle, tor na czas, podania, bańki, chowanego i pluskanie.
+
+**Zgodność danych** sprawdzono na odizolowanych kopiach katalogu Documents z wersji 69. Dwa wczytania, autozapis, wznowienie sesji i kontrola archiwalnej próby przeszły 439 sprawdzeń. Na drugiej kopii ukończono pokaz, zapamiętano cztery ruchy i rozegrano trzy podania. Po dodaniu wyników psotnej liny i długiego slalomu ponowny odczyt potwierdził zachowanie siedmiu wcześniejszych rekordów, zdjęć, osiągnięć i umiejętności. Testowe wyniki pozostały w katalogu tymczasowym.
+
+**Na iPhonie 15 Pro Max** zaktualizowano grę z wersji 69 do 72 w miejscu. Trzy kopie katalogu Documents po zapisie wersji 69 o 19:19:49 i kopia wykonana po instalacji, przed uruchomieniem, miały te same sumy SHA-256 dla wszystkich 49 plików. Po uruchomieniu gra wyświetliła główny ekran ze śpiącym pieskiem, sercem przy poziomie więzi i godziną pobudki. Piesek pozostał uśpiony. Scenariusze samych minigier sprawdzono na Macu.
+
+**Autozapis na telefonie** wykonano o 19:20:38 i 19:21:03 po pierwszym zapisie o 19:20:13. Aplikacja działała bez restartu. Za każdym razem poprzedni plik główny miał identyczną sumę SHA-256 jak nowa kopia zapasowa. W stanie pieska zmieniły się wyłącznie czas, potrzeby, emocje i rytm dnia. Zachowano tożsamość, poziom więzi, wszystkie wpisy Albumu, osiągnięcia, zdjęcie, umiejętności, rekordy, ogród i nieaktywną próbę. Kopia pobrana po drugim autozapisie przeszła 439 kontroli na Macu. Prywatne kopie sprzed aktualizacji i po autozapisie znajdują się poza repozytorium.
+
 ## Wersja 69 · emocje, pamięć i mowa ciała
 
 16 grudnia 2026 · [Pakiety 67–69](wdrozenie-67-69.md) · iPhone 15 Pro Max · aktualizacja w miejscu z wersji 0.1.0 (66) do 0.1.0 (69). Gra i widżet zachowały te same identyfikatory, zespół podpisujący i grupę danych.

@@ -21,7 +21,17 @@ var hold_point := Vector2.ZERO
 var pointer := Vector2.ZERO
 var finished := false
 
-func start(breeze: float) -> void:
+var sides := false
+var side := 1
+var off_target := false
+
+func goal() -> Vector2:
+	return Vector2(320 + side * 144, 254)
+
+func start(breeze: float, alternate := false) -> void:
+	sides = alternate
+	side = -1 if breeze < 0 else 1
+	off_target = false
 	items.clear()
 	pops.clear()
 	elapsed = 0
@@ -56,7 +66,14 @@ func release(point: Vector2, cancelled := false) -> void:
 	var r := radius()
 	var drag := (point * WORLD - hold_point).limit_length(180)
 	launched += 1
-	items.append({"point": hold_point, "radius": r, "velocity": Vector2(drag.x * 0.45 + wind * 16, -lerpf(65, 28, (r - 28) / 36) + minf(0, drag.y) * 0.12), "gold": launched % 5 == 0, "age": 0.0})
+	var origin := hold_point
+	if sides:
+		# Only a deliberate release on the requested side can score.
+		origin = (point * WORLD).clamp(Vector2(40, 145), Vector2(600, 330))
+		off_target = origin.distance_to(goal()) > 68
+		side *= -1
+		drag = Vector2.ZERO
+	items.append({"valid": not off_target, "point": origin, "radius": r, "velocity": Vector2(drag.x * 0.45 + wind * 16, -lerpf(65, 28, (r - 28) / 36) + minf(0, drag.y) * 0.12), "gold": launched % 5 == 0, "age": 0.0})
 
 func mouth() -> Vector2:
 	var lift := sin((1.0 - jump_left / 0.8) * PI) * 90 if jump_left > 0 else 0.0
@@ -80,7 +97,7 @@ func _tick() -> void:
 	var target := Vector2.INF
 	var closest := INF
 	for item in items:
-		if item.point.y < 110: continue
+		if item.point.y < 110 or not item.get("valid", true): continue
 		var distance: float = mouth().distance_squared_to(item.point)
 		if distance < closest:
 			closest = distance
@@ -97,11 +114,11 @@ func _tick() -> void:
 			cooldown = 1.0
 	for i in range(items.size() - 1, -1, -1):
 		var item := items[i]
-		if jump_left > 0 and mouth().distance_to(item.point) <= float(item.radius) + 8:
+		if item.get("valid", true) and jump_left > 0 and mouth().distance_to(item.point) <= float(item.radius) + 8:
 			score += 2 if item.gold else 1
 			pops.append({"point": item.point, "left": 0.25, "gold": item.gold})
 			items.remove_at(i)
-		elif item.age > 10 or item.point.y < -item.radius or item.point.x < -item.radius or item.point.x > WORLD.x + item.radius:
+		elif (not item.get("valid", true) and item.age > 0.6) or item.age > 10 or item.point.y < -item.radius or item.point.x < -item.radius or item.point.x > WORLD.x + item.radius:
 			items.remove_at(i)
 	for i in range(pops.size() - 1, -1, -1):
 		pops[i].left -= STEP

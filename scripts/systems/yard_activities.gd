@@ -120,6 +120,11 @@ static func start_hide(s: GameSession, kind: String, seed_value: int = 0) -> boo
 static func choose_hide_bush(s: GameSession, spot: int) -> bool:
 	if s.outdoor_commands.running(): return false
 	if not s.writable or s.suspended or not s.in_yard or not s.hide_game.active(): return false
+	if s.hide_game.point_next(spot):
+		s.player_activity()
+		s.say("Jeśli tutaj nie znajdę, zajrzę do krzaka %d." % (spot + 1))
+		s.changed.emit()
+		return true
 	var event := s.hide_game.select(spot)
 	if event.is_empty(): return false
 	s.player_activity()

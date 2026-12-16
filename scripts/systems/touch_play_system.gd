@@ -4,6 +4,8 @@ extends RefCounted
 const REWARD_INTERVAL := 30.0
 const TUG_STROKES := 5
 const TUG_RETURN_SECONDS := 4.0
+var playful := false
+var pull_seconds := 2.0
 var tug_demo_seen := false
 var tug_best := 0
 var tug_round := 0
@@ -50,6 +52,7 @@ func reset() -> void:
 	tug_handle = Vector2(0.60, 0.54)
 	tug_anchor = tug_handle.x
 	strokes = 0
+	round_timing(false)
 	tug_round = 0
 	tug_good = 0
 	tug_pulled = false
@@ -89,7 +92,9 @@ func advance(delta: float) -> void:
 func cue() -> void:
 	if kind == "tug" and phase == "demo_done":
 		tug_demo_seen = true
+		var keep := playful
 		start("tug")
+		round_timing(keep)
 		return
 	if kind != "cups": return
 	if phase == "ready":
@@ -176,7 +181,7 @@ func _finish(won: bool) -> void:
 
 func hint() -> String:
 	if phase == "result":
-		return {"ball": "Piłka złapana!", "tug": "%s · %d/3 gwiazdki. Dobre wymiany: %d/5. Rekord: %d/5." % ["Świetne wyczucie!" if tug_good >= 3 else "Piesek wygrał rundę!", tug_stars(), tug_good, tug_best], "cups": "Smakołyk znaleziony i pochwała przyjęta!"}.get(kind, "")
+		return {"ball": "Piłka złapana!", "tug": "%s · %d/3 gwiazdki. Dobre wymiany: %d/5. Rekord: %d/5." % ["Świetne wyczucie!" if tug_good >= 3 else ("Puść przy przykucnięciu." if tug_good == 0 else "Piesek wygrał rundę!"), tug_stars(), tug_good, tug_best], "cups": "Smakołyk znaleziony i pochwała przyjęta!"}.get(kind, "")
 	if kind == "tug":
 		return {"demo_pull": "Pokaz bez punktów: chwyć węzeł i przeciągnij w prawo. Przytrzymaj.", "demo_warning": "Piesek przykuca — zaraz szarpnie. Teraz puść palec!", "demo_done": "Tak! Ciągnij, trzymaj i puść na zapowiedź. Runda: 5 wymian, około 20 s.", "pull": "Ciągnij w prawo i trzymaj. Czekaj na przykucnięcie.", "warning": "Uwaga, piesek przykuca! PUŚĆ palec przed szarpnięciem.", "dog_pull": "Teraz piesek szarpie — zostaw linę luźną.", "recover": tug_feedback}.get(phase, "")
 	return {"hide": "Schowaj smakołyk: dotknij wybranego kubka. Piesek czeka.", "cover": "Smakołyk schowany…", "ready": "Kryjówka gotowa. Daj pieskowi komendę „Szukaj!”", "search": "Piesek węszy przy kubkach. Poczekaj, aż znajdzie smakołyk.", "found": "Nos wskazał ten kubek! Pochwal pieska za znalezienie."}.get(phase, "Rzuć piłkę i patrz, jak piesek ją łapie.")
@@ -184,10 +189,14 @@ func hint() -> String:
 func tug_stars() -> int:
 	return 3 if tug_good == 5 else (2 if tug_good >= 3 else (1 if tug_good >= 1 else 0))
 
+func round_timing(vary: bool) -> void:
+	playful = vary
+	pull_seconds = _rng.randf_range(1.35, 2.65) if vary else 2.0
+
 func _advance_tug(delta: float) -> void:
 	var left := delta
 	while left > 0 and phase in ["pull", "warning", "dog_pull", "recover"]:
-		var duration: float = {"pull": 2.0, "warning": 1.0, "dog_pull": 0.6, "recover": 0.4}[phase]
+		var duration: float = {"pull": pull_seconds, "warning": 1.0, "dog_pull": 0.6, "recover": 0.4}[phase]
 		var step := minf(left, duration - elapsed)
 		elapsed += step
 		left -= step
@@ -209,8 +218,9 @@ func _advance_tug(delta: float) -> void:
 				phase = "recover"
 			"recover":
 				if tug_round == TUG_STROKES:
-					_finish(strokes > 0)
+					_finish(tug_good > 0)
 				else:
+					round_timing(playful)
 					phase = "pull"
 					tug_pulled = false
 					tug_released = false

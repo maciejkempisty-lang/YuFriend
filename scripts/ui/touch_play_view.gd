@@ -12,6 +12,7 @@ var _last_dance_index := -1
 var _last_dance_clip := ""
 var model: TouchPlaySystem
 var night := false
+var outside := false
 var puppy := PetAnimator.new()
 var prop_layer := Node2D.new()
 var _pointer := -1
@@ -54,10 +55,17 @@ func _process(_delta: float) -> void:
 	if model == null: return
 	clip_contents = model.kind == "bubbles"
 	puppy.modulate = Color("d4d7f0") if night and model.kind in ["bubbles", "tag", "frisbee"] else Color.WHITE
-	puppy.visible = model.kind in ["tug", "cups", "cups2", "tag", "frisbee", "freestyle", "bubbles"]
+	puppy.visible = model.kind in ["tug", "cups", "cups2", "tag", "frisbee", "freestyle", "bubbles", "passes"]
 	puppy.scale = Vector2.ONE * minf(size.x / 640.0, 0.55)
 	var clip := "play_bow" if model.phase in ["warning", "demo_warning"] else ("shake" if model.phase == "dog_pull" else "idle")
-	if model.kind == "bubbles":
+	if model.kind == "passes":
+		var game := model as SkillPlaySystem
+		var point := game.passes.dog() * size
+		puppy.scale *= 0.77
+		puppy.position = point + Vector2(0, 0.07 * size.y)
+		puppy.facing_left = game.passes.target().x < 0.5 if game.phase == "aim" else (game.passes.dog().x < 0.5 if game.passes.elapsed <= game.passes.FLIGHT else game.passes.dog().x > 0.5)
+		clip = "run" if game.phase == "return" else "head_tilt_stand"
+	elif model.kind == "bubbles":
 		var game := model as SkillPlaySystem
 		var b := game.bubbles
 		puppy.scale = Vector2.ONE * _bubble_scale() * 0.85
@@ -94,11 +102,11 @@ func _process(_delta: float) -> void:
 		if absf(point.x - puppy.position.x) > 0.1: puppy.facing_left = point.x < puppy.position.x
 		puppy.position = point
 		if game.kind == "frisbee": puppy.facing_left = false
-		clip = "play_bow" if game.phase in ["bow", "feint"] else ("run" if game.phase in ["run", "flight"] else "idle")
+		clip = "head_tilt_stand" if game.phase == "feint" else "play_bow" if game.phase == "bow" else ("run" if game.phase in ["run", "flight"] else "idle")
 	else:
 		puppy.facing_left = false
 		puppy.position = Vector2(size.x * (0.19 + (model.tug_handle.x - 0.60) * 0.16), size.y * 0.67)
-	if model.phase == "result": clip = "tail_wag_stand"
+	if model.phase == "result": clip = "tail_wag_stand" if model.success else "head_tilt_stand"
 	if model.kind == "frisbee" and (model as SkillPlaySystem).disk_attached(): clip = "treat_take_stand"
 	if _last_phase != model.phase or _last_kind != model.kind or (clip != _last_dance_clip if model.kind == "freestyle" else (puppy.current != clip and puppy.pending != clip)):
 		_last_dance_clip = clip
@@ -147,6 +155,7 @@ func _draw() -> void:
 	elif model.kind in ["cups", "cups2"]: _draw_cups()
 	elif model.kind in ["tag", "frisbee"]: _draw_yard_game()
 	elif model.kind == "freestyle": _draw_dance()
+	elif model.kind == "passes": _draw_passes()
 	elif model.kind == "bubbles":
 		_draw_yard_frame(Rect2(_bubble_origin(), BubblePlay.WORLD * _bubble_scale()))
 
@@ -207,6 +216,11 @@ func _draw_cups() -> void:
 		draw_colored_polygon(shape, Color("d9b67c") if id == model.selected_cup else Color("819c77"))
 		draw_polyline(PackedVector2Array([shape[0], shape[1], shape[2], shape[3], shape[0]]), Color("42634d"), 3, true)
 		draw_line(bottom + Vector2(-width * 0.4, -height * 0.3), bottom + Vector2(width * 0.4, -height * 0.3), Color("edf1dd"), 7, true)
+		if model.kind == "cups2" and (model as SkillPlaySystem).eliminated == id and model.phase == "guess":
+			var center := base - Vector2(0, height / 2)
+			for sign_x in [-1, 1]:
+				var diag := Vector2(sign_x * 13, 13)
+				draw_line(center - diag, center + diag, Color("653d26"), 5, true)
 		if model.kind != "cups2" and model.phase in ["hide", "ready", "found", "result"]:
 			draw_string(font, base + Vector2(-5, 38), str(id + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("315d49"))
 
@@ -227,9 +241,10 @@ func draw_ellipse_shadow(base: Vector2) -> void:
 
 # Crop the backdrop only. The throw, catch and bubble coordinates stay in the
 # original playfield even in a tall dialog.
-func _draw_yard_frame(field: Rect2) -> void:
+func _draw_yard_frame(field: Rect2, indoor := false) -> void:
 	if not field.has_area(): return
 	var landscape := RoomArtwork.YARD_NIGHT if night else RoomArtwork.YARD_DAY
+	if indoor: landscape = RoomArtwork.ROOM_NIGHT if night else RoomArtwork.ROOM_DAY
 	var source := landscape.get_size()
 	var factor := maxf(field.size.x / source.x, field.size.y / source.y)
 	var crop := field.size / factor
@@ -245,14 +260,43 @@ func _draw_yard_game() -> void:
 		draw_circle(center + Vector2(25, -22), 8, Color("d78952"))
 		if game.phase == "bow": draw_string(font, Vector2(12, 28), "TERAZ!", HORIZONTAL_ALIGNMENT_CENTER, size.x - 24, 20, Color("fff5d8") if night else Color("244f3d"))
 	elif game.kind == "frisbee":
-		if game.phase == "flight":
+		if game.phase in ["land", "result"] and game.jumped:
+			var spot := game.disk_position_at(clampf((game.jump_at + 0.3) / game.flight_duration(), 0, 1)) * size
+			draw_circle(spot, 8, Color("794021"))
+			draw_circle(spot, 5, Color("ffce7e"))
+		if game.phase in ["flight", "land", "result", "practice"]:
 			var target := game.disk_position_at(game.catch_progress()) * size
 			draw_arc(target, 22, 0, TAU, 32, Color("f7f3ce"), 3, true)
-	if game.phase == "result":
+	if game.phase == "result" and not game.drill:
 		draw_style_box(_mat, Rect2(8, 8, size.x - 16, 42))
 		draw_string(font, Vector2(12, 36), "%d / 3 gwiazdki" % game.stars, HORIZONTAL_ALIGNMENT_CENTER, size.x - 24, 20, Color("315d49"))
 
+func _draw_passes() -> void:
+	var game := model as SkillPlaySystem
+	var play := game.passes
+	_draw_yard_frame(Rect2(Vector2.ZERO, size), not outside)
+	var center := play.target() * size
+	if game.phase != "result":
+		var radius := play.RADIUS * minf(size.x, size.y)
+		draw_circle(center, radius, Color("ffe9ab80"))
+		draw_arc(center, radius, 0, TAU, 48, Color("315d49"), 8, true)
+		draw_arc(center, radius, 0, TAU, 48, Color("ffdf80"), 4, true)
+	if game.phase == "aim" and game.held:
+		draw_line(play.ORIGIN * size, play.pointer * size, Color("fff3cf"), 4, true)
+		draw_circle(play.pointer * size, 10, Color("315d49"))
+	for i in 3:
+		draw_circle(Vector2(24 + i * 19, 20), 7, Color("f6c054") if i < game.score else Color("fff4db"))
+
 func _draw_disk() -> void:
+	if model != null and model.kind == "passes":
+		var play := (model as SkillPlaySystem).passes
+		var center := play.ball() * size
+		if play.elapsed >= play.FLIGHT:
+			center = puppy.transform * puppy.mouth_point()
+		prop_layer.draw_circle(center, 16, Color("75412a"))
+		prop_layer.draw_circle(center, 13, Color("ee9255"))
+		prop_layer.draw_arc(center + Vector2(6, 6), 13, PI, 1.5 * PI, 18, Color("fff4d5"), 3, true)
+		return
 	if model != null and model.kind == "bubbles":
 		_draw_bubbles()
 		return
@@ -276,6 +320,11 @@ func _draw_dance() -> void:
 	var font := get_theme_default_font()
 	var target := size.x * 0.25
 	var lane_y := 85.0
+	if game.phase == "dance":
+		var beat := 1.0 - fposmod(game.total, 0.5) * 2
+		draw_circle(Vector2(target, lane_y), 13 + 13 * beat, Color("95bf87", 0.4 * beat))
+		if game.dance_listening():
+			draw_arc(Vector2(target, lane_y), 21, 0, TAU, 28, Color("508553"), 3, true)
 	draw_line(Vector2(12, lane_y), Vector2(size.x - 12, lane_y), Color("9bb399"), 3)
 	draw_rect(Rect2(target - 8, lane_y - 26, 16, 52), Color("f3d798"))
 	draw_line(Vector2(target, lane_y - 28), Vector2(target, lane_y + 28), Color("315d49"), 3)
@@ -301,10 +350,18 @@ func _draw_bubbles() -> void:
 	var b := (model as SkillPlaySystem).bubbles
 	var scale_value := _bubble_scale()
 	var origin := _bubble_origin()
+	if b.sides and not b.finished and b.launched < 10:
+		var goal := origin + b.goal() * scale_value
+		prop_layer.draw_arc(goal, 68 * scale_value, 0, TAU, 40, Color("315d49"), 7, true)
+		prop_layer.draw_arc(goal, 68 * scale_value, 0, TAU, 40, Color("fff0a0"), 4, true)
+		if b.launched < 2:
+			prop_layer.draw_line(goal, goal + Vector2(b.wind * 20, -44), Color("fff6db"), 3, true)
 	for item in b.items:
-		_bubble_circle(origin + item.point * scale_value, item.radius * scale_value, item.gold)
+		var where: Vector2 = origin + item.point * scale_value
+		_bubble_circle(where, item.radius * scale_value, item.gold)
+		if not item.get("valid", true): prop_layer.draw_line(where - Vector2(9, 9), where + Vector2(9, 9), Color("8f4728"), 4, true)
 	if b.holding:
-		_bubble_circle(origin + b.hold_point * scale_value, b.radius() * scale_value, (b.launched + 1) % 5 == 0)
+		_bubble_circle(origin + (b.pointer if b.sides else b.hold_point) * scale_value, b.radius() * scale_value, (b.launched + 1) % 5 == 0)
 		prop_layer.draw_line(origin + b.hold_point * scale_value, origin + b.pointer * scale_value, Color("f8f3d5"), 2, true)
 	for pop in b.pops:
 		var center: Vector2 = origin + pop.point * scale_value

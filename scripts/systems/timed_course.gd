@@ -11,6 +11,11 @@ var elapsed := 0.0
 var segment := 0
 var step := 0
 var mistakes := 0
+var inputs := 0
+var tip := ""
+var precision := 0.0
+var longer := false
+const LONG_PATH := [Vector2(800, 325), Vector2(860, 287), Vector2(920, 325), Vector2(860, 287), Vector2(920, 325), Vector2(980, 287), Vector2(1040, 315)]
 var judged := false
 var missed := false
 var stars := 0
@@ -22,7 +27,7 @@ func can_cue() -> bool: return phase == "cue" and not judged
 func cancel() -> void:
 	phase = ""
 	phase_time = 0
-func start(s: GameSession) -> bool:
+func start(s: GameSession, extended := false) -> bool:
 	var reason := s.course.readiness(s)
 	if not reason.is_empty():
 		s.say(reason)
@@ -39,6 +44,10 @@ func start(s: GameSession) -> bool:
 	elapsed = 0
 	segment = 0
 	step = 0
+	longer = extended
+	inputs = 0
+	tip = ""
+	precision = 0
 	mistakes = 0
 	stars = 0
 	settled = false
@@ -67,9 +76,13 @@ func _offer(s: GameSession) -> void:
 	s.changed.emit()
 func cue(s: GameSession) -> bool:
 	if not can_cue() or not s.course.safe(s): return false
+	inputs += 1
+	precision += absf(phase_time - CUE_AT)
 	judged = true
 	missed = absf(phase_time - CUE_AT) > WINDOW + 0.000001
-	if missed: mistakes += 1
+	if missed:
+		mistakes += 1
+		if tip.is_empty(): tip = COMMANDS[segment] + " — poczekaj chwilę na jasne pole."
 	feedback = "Za wcześnie · +1,5 s postoju" if missed else "Dobrze!"
 	s.player_activity()
 	s.changed.emit()
@@ -79,7 +92,8 @@ func arrived(s: GameSession) -> void:
 		"approach": _offer(s)
 		"slalom":
 			step += 1
-			if step < YardCourse.PATH.size(): _move(s, YardCourse.PATH[step])
+			var route: Array = LONG_PATH if longer else YardCourse.PATH
+			if step < route.size(): _move(s, route[step])
 			else:
 				segment = 1
 				_offer(s)
@@ -111,6 +125,7 @@ func advance(s: GameSession, delta: float) -> void:
 				judged = true
 				missed = true
 				mistakes += 1
+				if tip.is_empty(): tip = COMMANDS[segment] + " — dotknij, gdy kółko wejdzie w jasne pole."
 				feedback = "Za późno · +1,5 s postoju"
 			if missed:
 				_set_phase("penalty")
@@ -134,6 +149,11 @@ func _proceed(s: GameSession) -> void:
 func _complete(s: GameSession) -> void:
 	if settled or phase != "finish": return
 	settled = true
+	if inputs == 0:
+		var demo := "Pokaz trasy · bez wyniku. Na każdej stacji dotknij komendy, gdy kółko jest w jasnym polu."
+		finish(s, demo)
+		s.timed_course_finished.emit(demo)
+		return
 	stars = 3 if mistakes == 0 else (2 if mistakes == 1 else 1)
 	var before := s.pet.to_dict()
 	var now := Time.get_unix_time_from_system()
@@ -150,9 +170,18 @@ func _complete(s: GameSession) -> void:
 		s.pet = PetState.from_dict(before)
 		finish(s, "Nie zapisano wyniku. Nagroda nie została naliczona.")
 		return
-	var written := SkillRecords.write_course(s.storage.path, elapsed, stars)
-	var record := SkillRecords.read(s.storage.path, "agility")
+	var section := "agility_long" if longer else "agility"
+	var written := SkillRecords.write_course(s.storage.path, elapsed, stars, section)
+	var record := SkillRecords.read(s.storage.path, section)
 	var message := "Meta! %.1f s · %d/3 gwiazdki · błędy: %d.\nCzas zawiera postoje za błędy.\n%s" % [elapsed, stars, mistakes, "Rekord: %.1f s." % record.seconds if written else "Nie udało się zapisać rekordu."]
+	if mistakes == 0:
+		var clean := section + "_clean"
+		var best := SkillRecords.read(s.storage.path, clean)
+		var offset := roundi(precision * 1000 / 3)
+		tip = "Czysty przejazd! Średnio %d ms od środka." % offset
+		if best.seconds > 0: tip += " Poprzedni najlepszy %.1f s." % best.seconds
+		if not SkillRecords.write_course(s.storage.path, elapsed, stars, clean): tip += " Nie zapisano czasu."
+	message += "\n" + tip
 	s.yard_rest.note_play()
 	s.sound_requested.emit("success")
 	finish(s, message)
