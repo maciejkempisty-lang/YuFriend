@@ -2,6 +2,10 @@
 
 YuFriend to gra o opiece nad szczeniakiem golden retrievera, budowaniu więzi i uczeniu komend. Ten zestaw opisuje działający prototyp Godot oraz kolejne kroki jego rozwoju. Wcześniejsze plany opisuje [historia rozwoju gry](rozwoj-projektu.md).
 
+## YuFriend 0.1.0 (99) · 18 grudnia 2026 · zapis v19
+
+[Hop w liście!](wdrozenie-99.md) to trzy skoki Glorii na podwórku. Zgarniaj liście, wykorzystaj podmuch i popraw rekord na tej samej trasie.
+
 ## YuFriend 0.1.0 (98) · 18 grudnia 2026 · zapis v19
 
 [Bobik w chowanym](wdrozenie-97.md) zachowuje proporcje względem Glorii przy skokach, po odnalezieniu i podczas świętowania. [Podgląd gry](images/build-98/chowany.webp) pokazuje wszystkie trzy rundy.

@@ -8,6 +8,7 @@ static func read(save_path: String, kind: String) -> Dictionary:
 	for key in ["stars", "score"]:
 		var value: Variant = config.get_value(kind, key, 0)
 		var limit := 3 if key == "stars" else (24 if kind.begins_with("freestyle_") else (12 if kind.begins_with("bubbles") else 10))
+		if kind == "leaves" and key == "score": limit = preload("res://scripts/systems/leaf_play.gd").MAX_SCORE
 		if value is int and value >= 0 and value <= limit: result[key] = value
 	var seconds: Variant = config.get_value(kind, "seconds", 0.0)
 	if (seconds is int or seconds is float) and is_finite(seconds) and seconds >= 0 and seconds <= (60 if kind.begins_with("agility") else 45): result.seconds = float(seconds)

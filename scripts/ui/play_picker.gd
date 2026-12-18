@@ -10,6 +10,7 @@ const HOME := {
 }
 const BOBIK_SEEK := ["Chowany z Bobikiem", "Wypatrz uszy i ślady", "seek", "e4efcd"]
 const YARD := {
+	"leaves": ["Hop w liście!", "Zgarnij liście i puść", "leaves", "ffe5bb"],
 	"frisbee": ["Frisbee", "Z Glorią · przeciągnij dysk", "disc", "ffebc5"],
 	"agility": ["Tor na czas", "Stuknij na złotym polu", "course", "d9f3e7"],
 	"seek": ["Chowany z przyjaciółmi", "W duecie · dotknij krzaka", "seek", "e4efcd"],
@@ -30,7 +31,8 @@ class GameRow extends HBoxContainer:
 		badge.custom_minimum_size = Vector2(44, 44)
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		badge.add_theme_stylebox_override("panel", ui._style(Color(color), 14, 7))
-		var picture := _image(GameIcons.illustration(icon), 30)
+		var picture := _image(preload("res://scripts/ui/leaf_art.gd").texture(0,0) if icon == "leaves" else GameIcons.illustration(icon), 30)
+		if icon == "leaves": picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if icon == "seek" and not ui.session.friends_enabled:
 			var atlas := AtlasTexture.new()
 			atlas.atlas = preload("res://assets/sprites/bobik/bobik.png")
@@ -160,7 +162,7 @@ func _yard_info(key: String) -> Array:
 
 func _render_yard() -> void:
 	var pet := app.session.pet
-	var favorite := SharedActivities.favorite(pet, ["frisbee","timed_course"])
+	var favorite := SharedActivities.favorite(pet, ["frisbee","timed_course","leaves"])
 	if favorite == "timed_course": favorite = "agility"
 	if pet.needs.energy < 45 or pet.fatigue >= 60: favorite = "detect"
 	if favorite not in suggestions or not ActivityAccess.requirement(pet, favorite).is_empty(): favorite = "seek"
@@ -172,6 +174,9 @@ func _render_yard() -> void:
 		if key == "seek" and not app.session.friends_enabled:
 			var best: int = SkillRecords.read(app.session.storage.path, "bobik_seek").score
 			if best in [1,2,3]: detail = "Rekord ★ %d/3 · Uszy i ślady" % best
+		if key == "leaves":
+			var best: int = SkillRecords.read(app.session.storage.path, key).score
+			if best > 0: detail = "Rekord %d pkt · Zgarnij i puść" % best
 		_show_row(button, detail)
 		button.accessibility_name = _yard_info(key)[0] + ". " + detail
 		var compact := app.safe_rect.size.y < 670
@@ -182,7 +187,7 @@ func _render_yard() -> void:
 		row.caption.add_theme_font_size_override("font_size", 14 if app.safe_rect.size.x < 370 else 16)
 		button.show()
 	scroll.scroll_vertical = 0
-	var height := 354 if app.safe_rect.size.y < 670 else 382
+	var height := 414 if app.safe_rect.size.y < 670 else 450
 	app._position_dialog(self, Vector2i(374, 580 if app.session.friends_enabled else height))
 
 func _render_home() -> void:

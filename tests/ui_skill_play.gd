@@ -49,8 +49,8 @@ func run() -> void:
   check(not app.session.fetch.active and app.session.play.kind.is_empty(), 'yard play button does not start fetch')
   check(app.play_menu.visible and app.safe_rect.encloses(Rect2(Vector2(app.play_menu.position), Vector2(app.play_menu.size))), 'suggestions fit screen')
   var picker := app.play_menu
-  check(picker.suggestions == ActivityAccess.BOBIK_YARD, "three active outdoor games")
-  check(picker.grid.get_children().filter(func(b): return b.visible).size() == 3, "no hidden variants in the picker")
+  check(picker.suggestions == ActivityAccess.BOBIK_YARD, "four active outdoor games")
+  check(picker.grid.get_children().filter(func(b): return b.visible).size() == 4, "no hidden variants in the picker")
   for key in ActivityAccess.BOBIK_YARD:
    var button: Button = app.play_menu.find_child('Play_' + key, true, false)
    var scroll: ScrollContainer = button.get_parent().get_parent().get_parent()

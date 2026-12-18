@@ -4,9 +4,9 @@ extends RefCounted
 # Pure preflight shared by the room, Today, the games menu and doorway arrival.
 const HOME_GAMES := ["passes", "tug", "cups", "cups2", "freestyle"]
 const YARD_GAMES := ["frisbee", "agility", "seek", "detect", "balloon"]
-const BOBIK_YARD := ["frisbee", "agility", "seek"]
+const BOBIK_YARD := ["frisbee", "agility", "seek", "leaves"]
 const SOCIAL_GAMES := ["seek", "detect", "balloon"]
-const OUTSIDE := ["seek", "detect", "balloon", "club", "garden", "treasure", "tag", "frisbee", "bubbles", "agility", "agility_long", "tag_alt", "bubbles_alt"]
+const OUTSIDE := ["leaves", "seek", "detect", "balloon", "club", "garden", "treasure", "tag", "frisbee", "bubbles", "agility", "agility_long", "tag_alt", "bubbles_alt"]
 
 static func yard_games(s: GameSession) -> Array:
 	return YARD_GAMES if s.friends_enabled else BOBIK_YARD

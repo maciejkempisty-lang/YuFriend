@@ -88,7 +88,7 @@ func _run() -> void:
 			check(not app.club.visible and not app.yard_transition.pending_activity,"no retired activity "+task)
 		await tap(app.care_buttons.play)
 		var picker:=app.play_menu
-		check(picker.visible and picker.suggestions==["frisbee","agility","seek"] and not picker.friends.visible,"three yard games")
+		check(picker.visible and picker.suggestions==["frisbee","agility","seek","leaves"] and not picker.friends.visible,"four yard games")
 		check(picker.buttons.seek.accessibility_name.contains("Bobik"),"Bobik accessible name")
 		for btn in picker.buttons.values():
 			check(picker.scroll.get_global_rect().encloses(btn.get_global_rect()),"fully visible without scrolling "+btn.name)

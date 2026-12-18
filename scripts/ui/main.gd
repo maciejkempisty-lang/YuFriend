@@ -73,6 +73,7 @@ var gesture_dialog: AcceptDialog
 var duet := preload("res://scripts/ui/duet_stage.gd").new()
 var duet_button: Button
 const Neighbors := preload("res://scripts/systems/neighborhood.gd")
+var leaf_panel := preload("res://scripts/ui/leaf_panel.gd").new()
 var bobik_panel := preload("res://scripts/ui/bobik_panel.gd").new()
 var club := preload("res://scripts/ui/club_panel.gd").new()
 var academy_button: Button
@@ -210,6 +211,8 @@ func _ready() -> void:
 	club.setup(self)
 	add_child(bobik_panel)
 	bobik_panel.setup(self)
+	add_child(leaf_panel)
+	leaf_panel.setup(self)
 	resized.connect(_fit_room)
 	sheet.minimum_size_changed.connect(_fit_sheet_contents, CONNECT_DEFERRED)
 	header.minimum_size_changed.connect(_fit_header_contents, CONNECT_DEFERRED)
@@ -251,7 +254,8 @@ func _ready() -> void:
 	session.social_visit_requested.connect(func(who: String): open_activity("visit_" + who))
 	session.ball_aim_requested.connect(_aim_ball)
 	session.touch_game_opened.connect(_show_touch_game)
-	session.touch_game_closed.connect(func(): play_dialog.hide())
+	session.touch_game_closed.connect(play_dialog.hide)
+	session.touch_game_closed.connect(leaf_panel.dismiss)
 	session.cuddle_opened.connect(_show_cuddle)
 	session.cuddle_closed.connect(func(): cuddle_dialog.hide())
 	var path := "user://pet.json"
@@ -1429,6 +1433,7 @@ func _build_play_dialogs() -> void:
 		if not play_dialog.visible: session.cancel_touch_game())
 
 func _dialog_open() -> bool:
+	if leaf_panel.visible and leaf_panel.is_inside_tree(): return true
 	if bobik_panel.visible and bobik_panel.is_inside_tree(): return true
 	if club.visible and club.is_inside_tree(): return true
 	if is_instance_valid(settings_dialog) and settings_dialog.visible: return true
@@ -1438,7 +1443,7 @@ func _dialog_open() -> bool:
 	return false
 
 func _update_attention() -> void:
-	if is_instance_valid(modal_shade): modal_shade.visible = _dialog_open() and not club.visible and not bobik_panel.visible
+	if is_instance_valid(modal_shade): modal_shade.visible = _dialog_open() and not club.visible and not bobik_panel.visible and not leaf_panel.visible
 	session.set_training_view(selected_tab == "training")
 	session.emotional_foreground = app_foreground
 	session.attention_available = app_foreground and selected_tab == "care" and not _dialog_open() and not room.overview and not yard_menu.visible
@@ -1653,6 +1658,9 @@ func _frisbee_controls() -> void:
 
 func _show_touch_game(kind: String) -> void:
 	play_menu.hide()
+	if kind == "leaves":
+		leaf_panel.open()
+		return
 	play_dialog.title = session.play.display_name()
 	play_hint.text = session.play.hint()
 	_prepare_card_dialog(play_dialog)
@@ -2066,6 +2074,10 @@ func _hide_settings() -> void:
 	settings_dialog.hide()
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if leaf_panel.visible and event.is_action_pressed("ui_cancel"):
+		leaf_panel.close()
+		get_viewport().set_input_as_handled()
+		return
 	if bobik_panel.visible and event.is_action_pressed("ui_cancel"):
 		bobik_panel.close()
 		get_viewport().set_input_as_handled()
@@ -2470,6 +2482,7 @@ func _notification(what: int) -> void:
 		haptics.backgrounded = true
 		if is_instance_valid(bath_dialog): bath_dialog.hide()
 		if is_instance_valid(gesture_dialog): gesture_dialog.hide()
+		leaf_panel.close()
 		bobik_panel.close()
 		club.close()
 		duet.close()
@@ -2488,6 +2501,7 @@ func _notification(what: int) -> void:
 			session.say("Próba przerwana. Opanowanie pozostaje bez zmian.")
 		if is_instance_valid(bath_dialog): bath_dialog.hide()
 		if is_instance_valid(gesture_dialog): gesture_dialog.hide()
+		leaf_panel.close()
 		bobik_panel.close()
 		club.close()
 		duet.close()

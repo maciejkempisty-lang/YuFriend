@@ -1225,7 +1225,7 @@ func _begin_touch_game(kind: String, options := {}) -> bool:
 		play.tug_demo_seen = record.seen or play.tug_demo_seen
 	_emotional_play_engaged = false
 	pregame_idle = 0
-	play.start(kind)
+	play.start(kind, options.get("layout", 0) if kind == "leaves" else 0)
 	if options.get("alternate", false): play.set_alternate()
 	if kind == "cups2" and options.has("level"):
 		var best := SkillRecords.read(storage.path, "cups2")
@@ -1302,6 +1302,8 @@ func play_release(point: Vector2, cancelled: bool = false) -> void:
 	play.release(point, cancelled)
 	if not cancelled:
 		match play.kind:
+			"leaves":
+				if held and play.leaves.phase == "rush": _emotional_play_engaged = true
 			"freestyle":
 				if play.dance_index > before_dance: _emotional_play_engaged = true
 			"cups2":
@@ -1338,7 +1340,9 @@ func _settle_touch_game() -> void:
 	# Accuracy and distance are distinct scores for the same favorite toy.
 	SharedActivities.record(pet, "ball" if kind == "passes" else kind)
 	var memory := SkillPlaySystem.memory_key(kind)
-	pet.social.games[memory] = mini(PetState.MAX_EVENT_COUNT, int(pet.social.games[memory]) + 1)
+	# Leaves have their own activity history, with no legacy toy counter.
+	if memory in pet.social.games:
+		pet.social.games[memory] = mini(PetState.MAX_EVENT_COUNT, int(pet.social.games[memory]) + 1)
 	var now := Time.get_unix_time_from_system()
 	var bonus := false
 	var fetch_origin := fetch.origin

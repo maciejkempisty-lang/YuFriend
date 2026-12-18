@@ -80,7 +80,7 @@ func _initialize() -> void:
 		# Three passes trains the same ball preference in v19. Its accuracy
 		# record is separate so older readers can still load the main save.
 		var activity: String = "ball" if kind == "passes" else kind
-		check(int(s.pet.social.get("activities", {}).get("counts", {}).get(activity, 0)) == 1, kind + " completion is learned")
+		check(SharedActivities.count(s.pet, activity) == 1, kind + " completion is learned")
 		var settled := s.pet.to_dict()
 		s._settle_touch_game()
 		check(s.pet.to_dict() == settled, kind + " duplicate callback grants nothing twice")

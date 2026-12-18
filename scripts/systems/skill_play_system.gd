@@ -1,9 +1,9 @@
 class_name SkillPlaySystem
 extends TouchPlaySystem
 
-const EXTRA := ["tag", "cups2", "frisbee", "freestyle", "bubbles", "passes"]
+const EXTRA := ["tag", "cups2", "frisbee", "freestyle", "bubbles", "passes", "leaves"]
 const VARIANTS := {"tug_alt": "tug", "tag_alt": "tag", "bubbles_alt": "bubbles"}
-const LABELS := {"passes": "Trzy podania", "tug_alt": "Psotna lina", "tag_alt": "Berek z nawrotem", "bubbles_alt": "Bańki na boki", "tag": "Berek z zabawką", "cups2": "Kubki · śledź smakołyk", "frisbee": "Frisbee", "freestyle": "Psi freestyle", "bubbles": "Bańki mydlane"}
+const LABELS := {"leaves": "Hop w liście!", "passes": "Trzy podania", "tug_alt": "Psotna lina", "tag_alt": "Berek z nawrotem", "bubbles_alt": "Bańki na boki", "tag": "Berek z zabawką", "cups2": "Kubki · śledź smakołyk", "frisbee": "Frisbee", "freestyle": "Psi freestyle", "bubbles": "Bańki mydlane"}
 const DANCE_CLIPS := {"sit": "sit_down", "paw": "give_paw", "lie": "lie_down", "bow": "play_bow", "spin": "spin", "roll": "roll"}
 const WARM_UP := {"tilt": "Przechyl głowę", "wag": "Zamerdaj"}
 var trail := preload("res://scripts/systems/scent_trail.gd").new()
@@ -16,6 +16,7 @@ var last_throw := {}
 var last_miss := {}
 var passes := preload("res://scripts/systems/three_passes.gd").new()
 var bubbles := BubblePlay.new()
+var leaves := preload("res://scripts/systems/leaf_play.gd").new()
 var dance_skills: Array[String] = []
 var dance_notes: Array[String] = []
 var dance_grades: Array[int] = []
@@ -168,7 +169,8 @@ func start(game: String, seed_value: int = 0) -> bool:
 	if game == "frisbee": wind *= 0.25
 	feint_next = false
 	tag_offers = 0
-	phase = {"passes": "aim", "tag": "run", "cups2": "show", "frisbee": "aim", "freestyle": "ready", "bubbles": "ready"}[game]
+	phase = {"leaves": "gather", "passes": "aim", "tag": "run", "cups2": "show", "frisbee": "aim", "freestyle": "ready", "bubbles": "ready"}[game]
+	if game == "leaves": leaves.start(seed_value if seed_value != 0 else _rng.randi_range(1, 2147483647))
 	if game == "bubbles": bubbles.start(wind)
 	if game == "passes": passes.start(_rng)
 	if game == "freestyle":
@@ -261,6 +263,14 @@ func repeat_throw(shot: Dictionary) -> void:
 
 func advance(delta: float) -> void:
 	if not is_finite(delta) or delta <= 0 or phase == "result": return
+	if kind == "leaves":
+		leaves.advance(delta)
+		if leaves.phase == "done":
+			rounds = leaves.earned.size()
+			stars = leaves.earned.count(true)
+			score = leaves.points
+			if rounds == 3: _finish(true)
+		return
 	if home_round and kind == "cups":
 		trail.advance(self, delta)
 		return
@@ -477,6 +487,11 @@ func cue() -> void:
 	elif kind not in EXTRA: super.cue()
 
 func press(point: Vector2) -> void:
+	if kind == "leaves":
+		if leaves.phase == "ready" and _valid_point(point):
+			held = true
+			leaves.begin(point)
+		return
 	if home_round and kind == "cups":
 		trail.press(self, point)
 		return
@@ -508,6 +523,9 @@ func press(point: Vector2) -> void:
 		_pressed_cup = cup_at(point)
 
 func move(point: Vector2) -> void:
+	if kind == "leaves":
+		if held: leaves.move(point)
+		return
 	if kind == "frisbee" and held:
 		if phase == "aim": _aim_disc(point)
 		elif not _valid_point(point) or point.distance_to(_press_point) >= 0.10: held = false
@@ -521,6 +539,10 @@ func move(point: Vector2) -> void:
 	if kind not in EXTRA: super.move(point)
 
 func release(point: Vector2, cancelled: bool = false) -> void:
+	if kind == "leaves":
+		if held: leaves.release(point, cancelled)
+		held = false
+		return
 	if home_round and kind == "cups":
 		trail.release(self, point, cancelled)
 		return
@@ -581,6 +603,9 @@ func _frisbee_hint() -> String:
 	return "Dotknij boiska lub „Skacz!”,\ngdy znacznik trafi na gwiazdkę."
 
 func hint() -> String:
+	if kind == "leaves":
+		if phase == "result": return "Hop w liście! %d pkt · gwiazdki %d/3." % [score, stars]
+		return "Zgarnij liście jednym ruchem i puść palec."
 	if home_round and kind == "cups": return trail.hint(phase)
 	if home_round and kind == "cups2":
 		if phase == "ready": return "Poziom %d/5 · zapamiętaj, pod którym kubkiem jest smakołyk." % (level + 1)

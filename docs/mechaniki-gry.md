@@ -26,7 +26,7 @@ Podczas nieobecności symulowane jest najwyżej 8 godzin. Zasady czasu i wznowie
 
 Karmienie, odpoczynek i zabawa zaczynają się od dojścia do przedmiotu. Pies idzie do miski, zanim dostanie sytość; do legowiska, zanim zacznie regenerować energię; goni toczącą się piłkę, zanim dostanie efekt zabawy. Po dojściu jedzenie i zabawa trwają 2 sekundy, a wtedy zaczyna się ich czas ponownego użycia. Animator kończy aktualne przejście przed zmianą klipu. Czesanie działa w miejscu przez 2 sekundy. Przejście aplikacji w tło anuluje niedokończone dojście bez naliczania efektów.
 
-Ikony opieki w zakładce Dom i dotknięcia przedmiotów korzystają z reguł sesji. „Pobaw się” otwiera trzy propozycje i przycisk „Wszystkie zabawy”. Krótkie stuknięcie piłki w pokoju zachowuje prosty pościg opisany w tabeli. Głaskanie od razu reaguje na kolejne dotknięcie, również podczas zwykłego spaceru lub zaproszenia psa. Przyrost bliskości, zabawy, więzi oraz zdarzenie w historii są naliczane najwyżej raz na 4 sekundy. Sama reakcja nie wymaga czekania na ten licznik; trening, posiłek i sen nadal mają pierwszeństwo.
+Ikony opieki w zakładce Dom i dotknięcia przedmiotów korzystają z reguł sesji. Przycisk „Pobaw się” otwiera listę pięciu gier w domu lub czterech na podwórku. Krótkie stuknięcie piłki w pokoju zachowuje prosty pościg opisany w tabeli. Głaskanie od razu reaguje na kolejne dotknięcie, również podczas zwykłego spaceru lub zaproszenia psa. Przyrost bliskości, zabawy, więzi oraz zdarzenie w historii są naliczane najwyżej raz na 4 sekundy. Sama reakcja nie wymaga czekania na ten licznik; trening, posiłek i sen nadal mają pierwszeństwo.
 
 | Działanie | Klucz | Efekt | Ponowne użycie |
 |---|---|---|---:|
@@ -64,7 +64,7 @@ W domu **Pobaw się** otwiera [pięć gier](wdrozenie-86.md). Kafelki zajmują s
 
 Ukończona udana runda zwiększa zabawę o 18, bliskość o 6 i więź o 0,35, zużywając 3 energii i 1 czystości. Przyrosty mają wspólny odstęp **30 sekund**, zachowywany po restarcie. W tym czasie można grać dalej i poprawiać rekordy. W Tropie smakołyka runda kończy się dopiero po pochwale. Zamknięcie lub wstrzymanie aplikacji anuluje niedokończoną zabawę. Drugi palec nie przejmuje gestu.
 
-Bezpośrednio w pokoju można nadal przeciągnąć piłkę i puścić ją po łuku. Poza piłką przeciągnięcie przesuwa kamerę. Na podwórku w menu **Pobaw się** pozostały trzy propozycje, **Wszystkie zabawy**, dodatkowe warianty i **Znajomi**. Klasyczne szukanie smakołyka pod kubkiem jest dostępne w katalogu na podwórku. Zapamiętany układ sztuczek otwiera **Trening → Pokaz**.
+Bezpośrednio w pokoju można nadal przeciągnąć piłkę i puścić ją po łuku. Poza piłką przeciągnięcie przesuwa kamerę. Na podwórku w menu **Pobaw się** znajdziesz **Frisbee**, **Tor na czas**, **Chowany z Bobikiem** i **[Hop w liście!](wdrozenie-99.md)**. Żeby zagrać w kubki albo przeciągnąć linę, wróć do pokoju i wybierz **Pobaw się**. Zapamiętany układ sztuczek otwiera **Trening → Pokaz**.
 
 Gloria sama zaprasza do piłki, liny, szukania smakołyka lub bliskości i zapamiętuje reakcje. Zasady wyboru i odstępów opisuje [własna inicjatywa](osobowosc.md#własna-inicjatywa-i-pamięć-reakcji--etap-2).
 

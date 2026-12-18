@@ -14,6 +14,8 @@ Zrzuty z Godota na Macu pokazują [odświeżony interfejs po wersji 86](docs/int
 
 ## Stan na 18 grudnia 2026
 
+**YuFriend 0.1.0 (99) · zapis v19.** Na podwórku wybierz **Pobaw się → [Hop w liście!](docs/wdrozenie-99.md)**. Przesuń palcem po liściach i puść, żeby Gloria wskoczyła w stertę. Ułóż trasę przez złoty liść, poczekaj na podmuch i spróbuj zdobyć trzy gwiazdki.
+
 **YuFriend 0.1.0 (98) · zapis v19.** W [chowanym](docs/wdrozenie-97.md) Bobik sięga teraz do około 38% wysokości stojącej Glorii. Uszy wystające z kryjówki pozostały powiększone. [Zobacz trzy rundy po zmianie](docs/images/build-98/chowany.webp).
 
 **YuFriend 0.1.0 (97) · zapis v19.** Wybierz **Podwórko → Pobaw się → [Chowany z Bobikiem](docs/wdrozenie-97.md)**. Wypatrz uszy, śledź skoki i rozpoznaj ślady. Pozostali sąsiedzi są chwilowo ukryci. Ich relacje i rekordy zostają w zapisie. [Obejrzyj krótką rozgrywkę](docs/images/build-97/chowany.webp).
@@ -112,7 +114,7 @@ Po co najmniej 30 minutach nieobecności pojawia się krótka relacja „Kiedy C
 
 Gloria sama zaprasza do piłki, liny, szukania smakołyka albo bliskości. Możesz odpowiedzieć, wybrać „Później” lub zająć się czymś innym. Zapamiętuje reakcje i częściej proponuje lubiane aktywności; karta psa pokazuje **Wasz rytm**. Odmowa nie zmniejsza więzi.
 
-W pokoju przycisk **Pobaw się** otwiera od razu pięć gier. Celuj do obręczy w **Trzech podaniach**, puść linę przy ukłonie Glorii, powtórz **Trop smakołyka** na poduszkach, śledź **Sprytne kubki** albo wystukaj **Psi freestyle**. Piłkę leżącą w pokoju wciąż można rzucić od ręki. Na podwórku pozostały propozycje, pełny katalog i spotkania ze znajomymi. [Sterowanie i zasady nagród](docs/mechaniki-gry.md#zabawy-dotykiem).
+W pokoju przycisk **Pobaw się** otwiera od razu pięć gier. Celuj do obręczy w **Trzech podaniach**, puść linę przy ukłonie Glorii, powtórz **Trop smakołyka** na poduszkach, śledź **Sprytne kubki** albo wystukaj **Psi freestyle**. Piłkę leżącą w pokoju wciąż można rzucić od ręki. Na podwórku ten sam przycisk otwiera **Frisbee**, **Tor na czas**, **Chowany z Bobikiem** i **Hop w liście!**. [Sterowanie i zasady nagród](docs/mechaniki-gry.md#zabawy-dotykiem).
 
 ## Grafika i sprite’y
 

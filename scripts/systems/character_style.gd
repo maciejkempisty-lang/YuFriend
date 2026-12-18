@@ -19,7 +19,7 @@ const PLAY := {
 const TO_STYLE := {
 	"cups":"explore","cups2":"explore","cuddle":"close","ball":"lead","training":"sport",
 	"tug":"joke","tag":"joke","frisbee":"sport","bubbles":"joke","freestyle":"lead",
-	"yard_course":"sport","timed_course":"sport",
+	"yard_course":"sport","timed_course":"sport","leaves":"joke",
 	"waterjet":"joke","sneak":"explore","balloon":"sport","detect":"explore","fort":"lead","coach":"care"
 }
 const SHOW := {"spin":"spin","roll":"roll","paw":"give_paw","bow":"play_bow","sit":"sit_down","lie":"lie_down","bark":"bark_stand"}

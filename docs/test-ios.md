@@ -1,5 +1,17 @@
 # Test YuFriend na iPhonie
 
+## Wersja 99 · Hop w liście!
+
+18 grudnia 2026 · [Zasady i nagranie](wdrozenie-99.md) · YuFriend 0.1.0 (99) · zapis v19
+
+**Przed aktualizacją** pobrano dwie identyczne kopie dokumentów z MagicPhone’a po świeżym zapisie wersji 98. Na odrębnej kopii wersja 99 przeszła 879 kontroli wczytywania i zapisu. Gra oraz widget zachowują identyfikatory, podpis zespołu i grupę danych. Wszystkie 128 skompilowanych skryptów gry było identycznych w obu pakietach.
+
+**Na iPhonie 15 Pro Max** wersja testowa przeszła 80 kontroli z symulowanym dotykiem w osobnym katalogu tymczasowym. Obejmowały m.in. wejście do kubków i liny w domu, uruchomienie zabawy w liście z menu podwórka, anulowanie, drugi palec, puszczenie poza planszą, trzy skoki, listek na głowie, powtórki i zapis rekordu. Pierwszy wynik wyniósł 23 pkt. W dodatkowej rozgrywce w czasie rzeczywistym Gloria zdobyła 22 pkt i trzy gwiazdki. Rekord 23 pkt pozostał w menu testowym.
+
+**Zwykła wersja 99** otworzyła główny zapis Glorii. Porównanie 49 sum SHA-256 bezpośrednio przed każdą instalacją i po niej potwierdziło zgodność plików. Między instalacjami odświeżyły się dwa pliki obsługi przypomnień. Kolejne autozapisy nastąpiły po 24,90 s i 25,02 s, a po ponownym uruchomieniu po 24,89 s. Za każdym razem poprzedni plik `pet.json` odpowiadał nowemu `pet.json.bak`. Zachowano tożsamość, więź, osiągnięcia, dziennik, zdjęcie, umiejętności, relacje, ogród i rekordy. Próba opieki jest nieaktywna. Kopie zapasowe zweryfikowano poza repozytorium.
+
+**Na Macu** przeszły 62 zestawy testów logiki, w tym 6533 sprawdzenia zasad nowej gry. Testy interfejsu objęły 222 kontrole liści i 723 kontrole pięciu zabaw domowych na trzech rozmiarach ekranu. Sprawdzono też chowanego, frisbee, tor na czas, pozostałe menu i klasyczne warianty gier. Pakiet wersji 98 odczytał wszystkie trzy zapisy testowe po rozegraniu nowej gry w wersji 99.
+
 ## Wersja 98 · Proporcje Bobika w chowanym
 
 18 grudnia 2026 · [Opis zmiany i nagranie z gry](wdrozenie-97.md) · YuFriend 0.1.0 (98) · zapis v19

@@ -3,8 +3,9 @@ extends RefCounted
 
 const Style := preload("res://scripts/systems/character_style.gd")
 const KEYS := ["ball", "tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles", "cuddle", "training", "yard_course", "timed_course", "waterjet", "sneak", "balloon", "detect", "fort", "coach"]
-const LABELS := {"ball": "piłka", "tug": "przeciąganie liny", "cups": "szukanie smakołyka", "tag": "berek", "cups2": "kubki", "frisbee": "frisbee", "freestyle": "taniec", "bubbles": "bańki", "cuddle": "przytulanie", "training": "trening", "yard_course": "tor przeszkód", "timed_course": "tor na czas", "waterjet": "wodne szaleństwo", "sneak": "skradanie", "balloon": "balonowa drużyna", "detect": "detektywi zapachów", "fort": "budowanie bazy", "coach": "trening Miki"}
-const GAMES := ["ball", "tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles", "timed_course"]
+const FAVORITES := KEYS + ["leaves"]
+const LABELS := {"ball": "piłka", "tug": "przeciąganie liny", "cups": "szukanie smakołyka", "tag": "berek", "cups2": "kubki", "frisbee": "frisbee", "freestyle": "taniec", "bubbles": "bańki", "cuddle": "przytulanie", "training": "trening", "yard_course": "tor przeszkód", "timed_course": "tor na czas", "waterjet": "wodne szaleństwo", "sneak": "skradanie", "balloon": "balonowa drużyna", "detect": "detektywi zapachów", "fort": "budowanie bazy", "coach": "trening Miki", "leaves": "skoki w liście"}
+const GAMES := ["ball", "tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles", "timed_course", "leaves"]
 const QUIET_SECONDS := 180.0
 const LEARN_INTERVAL := 30.0
 const RETURN_AFTER := 600.0
@@ -22,6 +23,10 @@ static func valid(value: Variant) -> bool:
 		if key not in KEYS or not PetState.valid_count(value.counts[key]): return false
 	for key in value.recent:
 		if key not in KEYS: return false
+	if value.has("leaves"):
+		var leaves: Variant = value.leaves
+		if not leaves is Dictionary or not PetState.valid_count(leaves.get("count")): return false
+		if not PetState.valid_number(leaves.get("at")) or leaves.at < 0: return false
 	if value.has("last_cuddle_at") and (not PetState.valid_number(value.last_cuddle_at) or value.last_cuddle_at < 0): return false
 	var counted: Variant = value.get("counted_at", {})
 	if not counted is Dictionary or counted.size() > KEYS.size(): return false
@@ -78,10 +83,20 @@ static func favorite_place(pet: PetState, before: float = INF) -> String:
 	return best
 
 static func record(pet: PetState, kind: String, now: float = -1, observe_style := true) -> void:
-	if kind not in KEYS: return
+	if kind not in FAVORITES: return
 	if now < 0: now = Time.get_unix_time_from_system()
 	if not is_finite(now): return
 	var memory: Dictionary = pet.social.get("activities", initial()).duplicate(true)
+	# Builds through 98 reject unfamiliar keys in counts, recent and counted_at.
+	# Keep this optional counter outside all three so the v19 save can go back.
+	if kind == "leaves":
+		var previous: Dictionary = memory.get("leaves", {"count":0, "at":-LEARN_INTERVAL})
+		if now - float(previous.at) >= LEARN_INTERVAL:
+			if observe_style: Style.note(pet, Style.TO_STYLE[kind], "", PersonalitySystem.day_of(now))
+			memory.leaves = {"count":mini(PetState.MAX_EVENT_COUNT, int(previous.count) + 1), "at":now}
+		memory.quiet_until = maxf(memory.quiet_until, now + QUIET_SECONDS)
+		pet.social.activities = memory
+		return
 	# An old save has only the last completion. Seed that key lazily.
 	# Rewards are rate-limited separately by the game that settled the round.
 	var counted: Dictionary = memory.get("counted_at", {})
@@ -109,14 +124,19 @@ static func quiet(pet: PetState, now: float = -1) -> bool:
 	if now < 0: now = Time.get_unix_time_from_system()
 	return now < float(pet.social.get("activities", {}).get("quiet_until", 0))
 
-static func favorite(pet: PetState, choices: Array = KEYS) -> String:
-	var counts: Dictionary = pet.social.get("activities", {}).get("counts", {})
+static func count(pet: PetState, kind: String) -> int:
+	var memory: Dictionary = pet.social.get("activities", {})
+	if kind == "leaves": return int(memory.get("leaves", {}).get("count", 0))
+	return int(memory.get("counts", {}).get(kind, 0))
+
+static func favorite(pet: PetState, choices: Array = FAVORITES) -> String:
 	var best := ""
 	var most := 2 # Learn from repeated completed activity, never one accidental tap.
 	for key in choices:
-		if int(counts.get(key, 0)) > most:
+		var n := count(pet, key)
+		if n > most:
 			best = key
-			most = int(counts[key])
+			most = n
 	return best
 
 # An invitation and a completed activity can refer to the same game.
