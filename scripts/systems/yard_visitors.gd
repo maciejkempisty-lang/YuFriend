@@ -170,6 +170,7 @@ func advance(s: GameSession, delta: float) -> void:
 				return
 		if remaining <= 0: finish(s, "Gość rusza dalej. Znowu spokojne podwórko.")
 		return
+	if not s.friends_enabled: return
 	# A spontaneous stroll counts as watching. Arrival still waits for idle,
 	# preserving player actions, training, games and the sleep schedule.
 	if visits >= SESSION_LIMIT or not s.attention_available or not s.in_yard or s.suspended or not s.writable or s.is_sleeping() or s.busy() or s.training_view_active or s.outdoor_commands.phase != "" or float(s.pet.needs.energy) < 35 or DailyRhythm.phase(s.pet, s._local_now()) == "night": return

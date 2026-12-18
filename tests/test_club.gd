@@ -267,6 +267,7 @@ func interruptions() -> void:
 	check(s.suspended and not r.active() and not r.praise(s), "suspending cancels round")
 
 func _initialize() -> void:
+	s.friends_enabled = true
 	s.pet = PetState.create(77)
 	s.storage = SaveSystem.new(preload("res://tests/helper_paths.gd").data_root() + "/yuf-test-club-%s/pet.json"% Time.get_ticks_usec())
 	s.local_clock = func(): return day * 86400.0 + 12 * 3600

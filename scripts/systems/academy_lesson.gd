@@ -15,6 +15,17 @@ const TASKS := {
 }
 const ITEMS := ["piłkę", "patyk", "paczkę"]
 const CLIPS := {"together": "play_bow", "heel": "walk", "leave": "sit_down", "fetch": "run", "drop": "treat_take_stand", "find": "sniff", "bed": "lie_down", "five": "give_paw", "weave": "run", "sit": "sit_down", "come": "run", "stay": "sit_down", "spin": "spin", "roll": "roll", "paw": "give_paw", "bow": "play_bow", "lie": "lie_down", "bark": "bark_stand"}
+const SOLO := {
+	"together": "Połącz trzy łapki jednym ruchem.",
+	"sit": "Zanim otworzymy paczkę, usiądź przy mnie.",
+	"stay": "Piłka się toczy. Zaczekaj w miejscu.",
+	"paw": "Połóż łapkę na mojej dłoni.",
+	"lie": "Połóż się wygodnie na dywanie.",
+	"bow": "Zaproś mnie do zabawy ukłonem.",
+	"spin": "Zrób pełen obrót na czterech łapach.",
+	"roll": "Przeturlaj się po dywanie.",
+	"bark": "Daj mi znać głosem."
+}
 const CASES := {
 	"sit": "Listonosz prosi, żeby piesek usiadł przed odbiorem paczki.",
 	"come": "Wróćmy od płotu do opiekuna.",
@@ -32,6 +43,7 @@ const PAW := Vector2(0.45, 0.60)
 const BALL := Vector2(0.43, 0.70)
 const SAMPLE := Vector2(0.24, 0.44)
 const RADIUS := 0.105
+var solo := false
 var command := ""
 var key := ""
 var stage := 0
@@ -100,6 +112,7 @@ func prompt() -> String:
 	if key == "fetch": return "Przynieś %s. Wskaż przedmiot na planszy." % ITEMS[target]
 	if key == "find" and progress == 1: return "Który ślad pasuje do próbki?"
 	if key == "five" and elapsed >= 0.8: return "Teraz! Dotknij uniesionej łapki."
+	if solo and SOLO.has(key): return SOLO[key]
 	return str(TASKS.get(key, CASES.get(key, "")))
 
 func spot(i: int) -> Vector2:

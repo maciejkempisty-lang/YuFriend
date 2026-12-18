@@ -137,7 +137,7 @@ func run() -> void:
 					check(app.session.in_bath and app.bath_dialog.visible, "bath shortcut opens bathroom")
 				"hide":
 					await button(app.sniff_button, "hide shortcut")
-					check(app.club.visible and app.club.game == "seek" and app.club.page=="partner", "hide shortcut opens the partner chooser")
+					check(app.bobik_panel.garden.is_visible_in_tree() and not app.club.visible, "hide shortcut opens Bobik hide and seek")
 				"command":
 					await button(app.yard_command_button, "command shortcut")
 					check(dialog("Przyjdź w zabawie") != null, "command shortcut opens training choices")

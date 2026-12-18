@@ -114,6 +114,8 @@ var attention_available := true
 const BobikMemory := preload("res://scripts/systems/bobik_memory.gd")
 var bobik_acting := false
 var bobik_play := false
+# Presentation switch for the archived neighbourhood, never a save field.
+var friends_enabled := false
 # The top bubble may temporarily show a more urgent need instead of this offer.
 var invitation_presented := true
 var initiatives_enabled := true
@@ -1083,10 +1085,10 @@ func offer_initiative(kind: String = "", now: float = -1.0) -> bool:
 		var wants_contact := float(pet.needs.contact) < CompanionVoice.NEED_LIMIT
 		var would_play := float(pet.needs.play) < CompanionVoice.NEED_LIMIT or (wellbeing.misses_company() and not wants_contact)
 		var friend := Social.favorite(pet)
-		var may_visit: bool = not friend.is_empty() and not wants_contact and not quiet_hours and not DailyRhythm.should_sleep(pet,_local_now()) and pet.fatigue < 55 and pet.needs.energy >= 40
+		var may_visit: bool = friends_enabled and not friend.is_empty() and not wants_contact and not quiet_hours and not DailyRhythm.should_sleep(pet,_local_now()) and pet.fatigue < 55 and pet.needs.energy >= 40
 		kind = "friend" if may_visit and randf() < 0.30 else InitiativeSystem.choose(pet, -1, quiet_hours, would_play, now)
 	elif kind == "friend":
-		if quiet_hours or Social.favorite(pet).is_empty() or pet.fatigue >= 55 or pet.needs.energy < 40: return false
+		if not friends_enabled or quiet_hours or Social.favorite(pet).is_empty() or pet.fatigue >= 55 or pet.needs.energy < 40: return false
 	elif float(InitiativeSystem.weights(pet, quiet_hours, now).get(kind, 0)) <= 0:
 		return false
 	var previous_offer: float = pet.social.last_offer_at

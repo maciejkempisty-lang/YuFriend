@@ -25,6 +25,7 @@ var start_distance := 0.0
 var pulse := 0.0
 var ball := Vector2.INF
 var preview := ""
+var friends_enabled := true
 var other := ""
 var height_unit := 1.0
 
@@ -330,6 +331,10 @@ func _process(delta: float) -> void:
 	if playing and run.game == "lesson" and not outside and run.lesson.key not in Lesson.CASES and not lesson_group:
 		guest.hide()
 		if run.phase in ["praise", "result"]: g.x = 0.5
+	if not friends_enabled:
+		guest.hide()
+		buddy.hide()
+		cat.hide()
 	if playing and run.request_hint: clip = "head_tilt_stand"
 	guest.position = f * size
 	guest.posture = pose

@@ -4,8 +4,12 @@ extends RefCounted
 # Pure preflight shared by the room, Today, the games menu and doorway arrival.
 const HOME_GAMES := ["passes", "tug", "cups", "cups2", "freestyle"]
 const YARD_GAMES := ["frisbee", "agility", "seek", "detect", "balloon"]
+const BOBIK_YARD := ["frisbee", "agility", "seek"]
 const SOCIAL_GAMES := ["seek", "detect", "balloon"]
 const OUTSIDE := ["seek", "detect", "balloon", "club", "garden", "treasure", "tag", "frisbee", "bubbles", "agility", "agility_long", "tag_alt", "bubbles_alt"]
+
+static func yard_games(s: GameSession) -> Array:
+	return YARD_GAMES if s.friends_enabled else BOBIK_YARD
 
 static func doorway(s: GameSession, outside: bool) -> String:
 	if not s.writable: return "Najpierw trzeba odzyskać poprawny zapis."
@@ -29,7 +33,9 @@ static func requirement(pet: PetState, key: String) -> String:
 
 static func reason(s: GameSession, task: String) -> String:
 	task = task.trim_prefix("play/")
-	if task.begins_with("visit_") or task in SOCIAL_GAMES: task = "club"
+	if task.begins_with("visit_") or (task in SOCIAL_GAMES and (s.friends_enabled or task != "seek")): task = "club"
+	if task == "club" and not s.friends_enabled: return "Dziś na podwórku bawi się Bobik."
+	if task == "seek" and not s.friends_enabled and s.wellbeing.misses_company(): return "Najpierw spokojna chwila z pieskiem."
 	if task == "album" or task == "together": return ""
 	if not s.writable: return "Najpierw trzeba odzyskać poprawny zapis."
 	if task == "wake": return "" if s.is_sleeping() else "Piesek już nie śpi."

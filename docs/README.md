@@ -2,6 +2,14 @@
 
 YuFriend to gra o opiece nad szczeniakiem golden retrievera, budowaniu więzi i uczeniu komend. Ten zestaw opisuje działający prototyp Godot oraz kolejne kroki jego rozwoju. Wcześniejsze plany opisuje [historia rozwoju gry](rozwoj-projektu.md).
 
+## YuFriend 0.1.0 (98) · 18 grudnia 2026 · zapis v19
+
+[Bobik w chowanym](wdrozenie-97.md) zachowuje proporcje względem Glorii przy skokach, po odnalezieniu i podczas świętowania. [Podgląd gry](images/build-98/chowany.webp) pokazuje wszystkie trzy rundy.
+
+## YuFriend 0.1.0 (97) · 18 grudnia 2026 · zapis v19
+
+[Chowany z Bobikiem](wdrozenie-97.md) ma trzy rundy, dwa poziomy i sześć kryjówek. [Animacja z gry](images/build-97/chowany.webp) pokazuje całe podejście. Pozostali znajomi czekają na powrót.
+
 ## YuFriend 0.1.0 (96) · 18 grudnia 2026 · zapis v19
 
 [Bobik, frisbee i Tor na czas](wdrozenie-96.md) opisuje sterowanie na trzech etapach i ćwiczenie pojedynczej przeszkody. Zobacz [Bobika w wariancie B](images/build-96/bobik-i-gloria.png), [opis rzutów frisbee](frisbee.md) i [test na iPhonie](test-ios.md).

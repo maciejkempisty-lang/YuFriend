@@ -1117,12 +1117,14 @@ func _build_journal() -> VBoxContainer:
 	visitors_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	visitors_art.custom_minimum_size = Vector2(0, 160)
 	content.add_child(visitors_art)
+	visitors_art.visible = session.friends_enabled
 	visitor_album_toggle = _button("Znajomi przy płocie", _toggle_album_friends)
 	visitor_album_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	visitor_album_toggle.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	visitor_album_toggle.expand_icon = true
 	visitor_album_toggle.add_theme_constant_override("icon_max_width", 18)
 	content.add_child(visitor_album_toggle)
+	visitor_album_toggle.visible = session.friends_enabled
 	visitor_album_status = _label("", 14, INK)
 	visitor_album_status.add_theme_stylebox_override("normal", _style(Color("f6f3fa"), 16, 12))
 	visitor_album_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1142,7 +1144,7 @@ func _toggle_album_friends() -> void:
 	_set_album_friends(not visitor_album_status.visible)
 
 func _set_album_friends(expanded: bool) -> void:
-	visitor_album_status.visible = expanded
+	visitor_album_status.visible = expanded and session.friends_enabled
 	visitor_album_toggle.icon = GameIcons.texture("collapse" if expanded else "expand", ACCENT)
 	visitor_album_toggle.accessibility_name = ("Zwiń" if expanded else "Rozwiń") + " listę znajomych przy płocie"
 
@@ -1487,6 +1489,7 @@ func open_activity(kind: String) -> void:
 		yard_transition.start(true, kind)
 		return
 	if kind.begins_with("visit_"): club.open(false,kind.trim_prefix("visit_"))
+	elif kind == "seek" and not session.friends_enabled: bobik_panel.open("seek")
 	elif kind in ActivityAccess.SOCIAL_GAMES: club.open_game(kind)
 	elif kind == "club": club.open()
 	elif kind == "garden": _show_garden()
@@ -2063,6 +2066,10 @@ func _hide_settings() -> void:
 	settings_dialog.hide()
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if bobik_panel.visible and event.is_action_pressed("ui_cancel"):
+		bobik_panel.close()
+		get_viewport().set_input_as_handled()
+		return
 	if club.visible and event.is_action_pressed("ui_cancel"):
 		club.close()
 		get_viewport().set_input_as_handled()

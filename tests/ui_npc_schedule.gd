@@ -24,6 +24,7 @@ func run() -> void:
 		root.size = Vector2i(width, 844 if width == 390 else 680)
 		root.content_scale_size = root.size
 		app = load("res://scenes/Main.tscn").instantiate()
+		app.session.friends_enabled = true
 		app.save_path_override = preload("res://tests/helper_paths.gd").data_root() + "/yuf-auto-npc-%d-%d/pet.json" % [width, Time.get_ticks_usec()]
 		app.session.local_clock = func(): return 100 * 86400.0 + 12 * 3600
 		app.session.weather.override_kind = "sun"

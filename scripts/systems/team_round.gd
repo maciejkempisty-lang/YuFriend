@@ -269,6 +269,7 @@ func start(s: GameSession, what: String, who: String, gentle := true, command :=
 			for i in range(3, limit): sequence.append(OBSTACLES[rng.randi_range(0, 2)])
 			_enter("race")
 		"lesson":
+			lesson.solo = not s.friends_enabled
 			lesson.setup(s.pet, command, rng)
 			_enter("lesson")
 		"ritual":
@@ -683,7 +684,7 @@ func hint() -> String:
 	if offer_help(): return N.NAMES[guest] + " gubi rytm. Pomóż albo graj dalej."
 	if not feedback.is_empty() and not (phase in ["pull", "relax"] and tug_ready()) and not (phase == "race" and race_progress() >= 0.4): return feedback
 	if phase == "lesson":
-		if guest == "bird" and lesson.key == "stay" and lesson.hint.is_empty(): return "Ptak przysiadł na płocie. Zaczekajmy w miejscu."
+		if not lesson.solo and guest == "bird" and lesson.key == "stay" and lesson.hint.is_empty(): return "Ptak przysiadł na płocie. Zaczekajmy w miejscu."
 		return lesson.prompt()
 	if phase == "result": return result
 	if phase == "race": return "%s · %d/%d · %s" % ["Spokojnie" if calm else "W zielonym pasie", turn + 1, limit, {"jump": "Skocz!", "left": "W lewo", "right": "W prawo"}[sequence[turn]]]

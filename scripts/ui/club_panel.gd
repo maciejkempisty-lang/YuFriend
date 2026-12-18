@@ -151,6 +151,8 @@ func open_game(key: String) -> void:
 
 func open(academy := false, friend_id := "") -> void:
 	var s := app.session
+	if not academy and not s.friends_enabled: return
+	field.friends_enabled = s.friends_enabled
 	if visible or not s.active or s.busy(false) or s.suspended or app.duet.visible: return
 	var reason := Round.blocked(s)
 	if not reason.is_empty():

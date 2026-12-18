@@ -1,5 +1,27 @@
 # Test YuFriend na iPhonie
 
+## Wersja 98 · Proporcje Bobika w chowanym
+
+18 grudnia 2026 · [Opis zmiany i nagranie z gry](wdrozenie-97.md) · YuFriend 0.1.0 (98) · zapis v19
+
+**Przed aktualizacją** pobrano dwie identyczne kopie dokumentów po autozapisie wersji 97. Na odrębnej kopii przeszło 879 kontroli wczytywania i zapisu. Sprawdzono podpisy aplikacji i widgetu oraz zgodność wszystkich 124 skryptów gry w wersji testowej i zwykłej.
+
+**Na iPhonie 15 Pro Max** (1290 × 2796) przeszło 214 z 214 kontroli z symulowanym dotykiem na osobnym zapisie. Na obu poziomach sprawdzono wskazówkę z uszami oraz skalę postaci w trakcie skoków, po odnalezieniu i na ekranie wyniku. W tych samych pozach odniesienia wysokość Bobika z uszami wynosiła około 37,7% wysokości Glorii. Na zrzutach sprawdzono też pierwszy skok po zdobyciu trzeciej gwiazdki. Dodatkowa rozgrywka w czasie rzeczywistym zakończyła się wynikiem 3/3.
+
+**Zwykła wersja 98** uruchomiła się z głównym zapisem Glorii. Porównanie przed każdą aktualizacją i po niej potwierdziło zgodność wszystkich 49 sum SHA-256. Sprawdzono dwa kolejne autozapisy po 24,87 s i 25,02 s oraz trzeci po 24,91 s od ponownego uruchomienia gry. Za każdym razem zawartość `pet.json.bak` odpowiadała poprzedniemu `pet.json` w tej samej sesji. Po ponownym uruchomieniu potwierdzono tożsamość Glorii, więź, osiągnięcia, dziennik, zdjęcie, umiejętności, znajomych, ogród i rekordy. Próba opieki pozostała nieaktywna. Kopie zapasowe zweryfikowano poza repozytorium.
+
+## Wersja 97 · Chowany z Bobikiem
+
+18 grudnia 2026 · [Zasady i podgląd](wdrozenie-97.md) · YuFriend 0.1.0 (97) · zapis v19
+
+**Przed aktualizacją** pobrano dwie identyczne kopie dokumentów po autozapisie wersji 96. Na oddzielnej kopii wersja 97 przeszła 879 kontroli wczytywania i zapisu. Gra oraz widget zachowały identyfikatory, zespół podpisujący i grupę danych. Wszystkie 124 skompilowane skrypty gry w wersji testowej i zwykłej były identyczne.
+
+**Na iPhonie 15 Pro Max** (1290 × 2796) przeszły 202 z 202 kontroli z symulowanym dotykiem na tymczasowym zapisie. Sprawdzono trzy wejścia do gry, uszy, skoki, ślady, oba poziomy trudności, pomyłkę, pomoc Glorii, powtórkę, zapis rekordu, przerwanie gestu i wyjście z gry. Dodatkowa rozgrywka w czasie rzeczywistym zakończyła się wynikiem 3/3. Test nie zmienił zapisu Glorii. Usługa przypomnień odświeżyła dwa pliki pomocnicze.
+
+**W zwykłej wersji 97** sprawdzono dwa kolejne autozapisy po 24,91 s i po dalszych 25,01 s oraz kolejny po 24,96 s od ponownego uruchomienia gry. W każdym przypadku suma SHA-256 pliku `pet.json.bak` odpowiadała poprzedniemu `pet.json` w tej samej sesji. Bezpośrednio przed każdą instalacją i po niej zgadzało się 49 z 49 sum plików. Zachowały się tożsamość Glorii, więź, osiągnięcia, dziennik, zdjęcie, umiejętności, znajomi, ogród i rekordy. Próba opieki pozostała wyłączona. Kopie zapasowe zweryfikowano poza repozytorium.
+
+**Proporcje w chowanym** różnią się od tych w pokoju. Dla stojącej Glorii (`tail_wag_stand`) i Bobika w pozie 13 wysokość widocznej sylwetki królika z uszami wynosi około 34% wysokości Glorii w pokoju, 79% po odnalezieniu i 62% na ekranie wyniku. Pomiar wykorzystuje grafiki z wersji 97 oraz skale odczytane podczas testu na telefonie.
+
 ## Wersja 96 · Bobik w wariancie B, frisbee i Tor na czas
 
 18 grudnia 2026 · [Zasady i podgląd](wdrozenie-96.md) · YuFriend 0.1.0 (96) · zapis v19

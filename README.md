@@ -14,6 +14,10 @@ Zrzuty z Godota na Macu pokazują [odświeżony interfejs po wersji 86](docs/int
 
 ## Stan na 18 grudnia 2026
 
+**YuFriend 0.1.0 (98) · zapis v19.** W [chowanym](docs/wdrozenie-97.md) Bobik sięga teraz do około 38% wysokości stojącej Glorii. Uszy wystające z kryjówki pozostały powiększone. [Zobacz trzy rundy po zmianie](docs/images/build-98/chowany.webp).
+
+**YuFriend 0.1.0 (97) · zapis v19.** Wybierz **Podwórko → Pobaw się → [Chowany z Bobikiem](docs/wdrozenie-97.md)**. Wypatrz uszy, śledź skoki i rozpoznaj ślady. Pozostali sąsiedzi są chwilowo ukryci. Ich relacje i rekordy zostają w zapisie. [Obejrzyj krótką rozgrywkę](docs/images/build-97/chowany.webp).
+
 **YuFriend 0.1.0 (96) · zapis v19.** Na [Torze na czas](docs/wdrozenie-96.md) stuknij, gdy łapka trafi na złote pole. Po biegu przećwicz jeden odcinek albo ścigaj się z cieniem własnego rekordu. W [frisbee](docs/frisbee.md) możesz puścić dysk poza ramką. Wszystkie [36 klatek Bobika](docs/images/build-96/bobik-b.png) ma teraz wygląd z wariantu B.
 
 **YuFriend 0.1.0 (95) · zapis v19.** Gloria i Bobik rozpoznają prośbę o rewanż i chęć odpoczynku. Po spacerze sprawdź, dokąd trafił czerwony listek. Wybierz **Pobaw się → Bobik → Warianty**, żeby odebrać podanie, podążyć za wiatrem lub zagrać w duecie. Zobacz [pakiety 93–95](docs/wdrozenie-95.md) i [osiem nowych póz Bobika](docs/images/build-95/bobik-sprity.png).

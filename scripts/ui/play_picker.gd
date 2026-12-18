@@ -1,6 +1,6 @@
 extends AcceptDialog
 
-# Both locations keep their five touch targets in a stable order.
+# Keep the order of the available games stable.
 const HOME := {
 	"passes": ["Trzy podania", "Traf piłką do obręczy", "ball", "f7e6cc"],
 	"tug": ["Przeciąganie liny", "Puść na sygnał", "rope", "e2ecda"],
@@ -8,6 +8,7 @@ const HOME := {
 	"cups2": ["Sprytne kubki", "Śledź smakołyk", "cups", "dee9ee"],
 	"freestyle": ["Psi freestyle", "Zatańcz w rytm", "music", "ebe4f4"],
 }
+const BOBIK_SEEK := ["Chowany z Bobikiem", "Wypatrz uszy i ślady", "seek", "e4efcd"]
 const YARD := {
 	"frisbee": ["Frisbee", "Z Glorią · przeciągnij dysk", "disc", "ffebc5"],
 	"agility": ["Tor na czas", "Stuknij na złotym polu", "course", "d9f3e7"],
@@ -29,7 +30,14 @@ class GameRow extends HBoxContainer:
 		badge.custom_minimum_size = Vector2(44, 44)
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		badge.add_theme_stylebox_override("panel", ui._style(Color(color), 14, 7))
-		badge.add_child(_image(GameIcons.illustration(icon), 30))
+		var picture := _image(GameIcons.illustration(icon), 30)
+		if icon == "seek" and not ui.session.friends_enabled:
+			var atlas := AtlasTexture.new()
+			atlas.atlas = preload("res://assets/sprites/bobik/bobik.png")
+			atlas.region = Rect2(0,0,25,25)
+			picture.texture = atlas
+			picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		badge.add_child(picture)
 		add_child(badge)
 		var lines := VBoxContainer.new()
 		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,8 +99,8 @@ func setup(owner_app: GameUI) -> void:
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	choices.add_child(grid)
-	for key in ActivityAccess.YARD_GAMES:
-		var info: Array = YARD[key]
+	for key in ActivityAccess.yard_games(app.session):
+		var info: Array = _yard_info(key)
 		var button := app._button("", _choose.bind(key))
 		button.name = "Play_" + key
 		button.custom_minimum_size = Vector2(0, 60)
@@ -135,31 +143,37 @@ func open() -> void:
 	page = "yard" if app.session.in_yard else "home"
 	grid.columns = 1
 	grid.add_theme_constant_override("v_separation", 4 if app.session.in_yard and app.safe_rect.size.y < 670 else 8)
-	suggestions.assign(ActivityAccess.YARD_GAMES if app.session.in_yard else ActivityAccess.HOME_GAMES)
+	suggestions.assign(ActivityAccess.yard_games(app.session) if app.session.in_yard else ActivityAccess.HOME_GAMES)
 	for button in home_buttons.values(): button.hide()
 	for button in buttons.values(): button.hide()
-	friends.visible = app.session.in_yard
+	friends.visible = app.session.in_yard and app.session.friends_enabled
 	if app.session.in_yard: _render_yard()
 	else: _render_home()
 	popup()
 
 func _choose(key: String) -> void:
-	if key in (ActivityAccess.YARD_GAMES if app.session.in_yard else ActivityAccess.HOME_GAMES):
+	if key in (ActivityAccess.yard_games(app.session) if app.session.in_yard else ActivityAccess.HOME_GAMES):
 		app._choose_play(key)
+
+func _yard_info(key: String) -> Array:
+	return BOBIK_SEEK if key == "seek" and not app.session.friends_enabled else YARD[key]
 
 func _render_yard() -> void:
 	var pet := app.session.pet
 	var favorite := SharedActivities.favorite(pet, ["frisbee","timed_course"])
 	if favorite == "timed_course": favorite = "agility"
 	if pet.needs.energy < 45 or pet.fatigue >= 60: favorite = "detect"
-	if favorite.is_empty() or not ActivityAccess.requirement(pet, favorite).is_empty(): favorite = "seek"
-	hint.text = "Może „%s”?" % YARD[favorite][0]
-	for key in ActivityAccess.YARD_GAMES:
+	if favorite not in suggestions or not ActivityAccess.requirement(pet, favorite).is_empty(): favorite = "seek"
+	hint.text = "Może „%s”?" % _yard_info(favorite)[0]
+	for key in ActivityAccess.yard_games(app.session):
 		var button: Button = buttons[key]
 		var need := ActivityAccess.requirement(pet, key)
-		var detail: String = YARD[key][1] if need.is_empty() else "Ćwicz " + need + " → trening"
+		var detail: String = _yard_info(key)[1] if need.is_empty() else "Trening · " + need
+		if key == "seek" and not app.session.friends_enabled:
+			var best: int = SkillRecords.read(app.session.storage.path, "bobik_seek").score
+			if best in [1,2,3]: detail = "Rekord ★ %d/3 · Uszy i ślady" % best
 		_show_row(button, detail)
-		button.accessibility_name = YARD[key][0] + ". " + detail
+		button.accessibility_name = _yard_info(key)[0] + ". " + detail
 		var compact := app.safe_rect.size.y < 670
 		button.custom_minimum_size.y = 54 if compact else 60
 		var row: GameRow = rows[button]
@@ -168,7 +182,8 @@ func _render_yard() -> void:
 		row.caption.add_theme_font_size_override("font_size", 14 if app.safe_rect.size.x < 370 else 16)
 		button.show()
 	scroll.scroll_vertical = 0
-	app._position_dialog(self, Vector2i(374, 580))
+	var height := 354 if app.safe_rect.size.y < 670 else 382
+	app._position_dialog(self, Vector2i(374, 580 if app.session.friends_enabled else height))
 
 func _render_home() -> void:
 	var s := app.session

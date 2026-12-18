@@ -83,8 +83,8 @@ func run() -> void:
 	reset_action()
 	check(menu.offer("bush_0"), "bush menu can reopen")
 	menu.secondary.pressed.emit()
-	check(app.club.visible and app.club.page=="partner" and app.club.game=="seek" and not menu.visible, "bush opens the new partner chooser")
-	app.club.close()
+	check(app.bobik_panel.garden.is_visible_in_tree() and not app.club.visible and not menu.visible, "bush opens Bobik hide and seek")
+	app.bobik_panel.close()
 	await process_frame
 	reset_action()
 	app.session.pet.needs.hygiene = 85

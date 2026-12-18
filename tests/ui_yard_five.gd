@@ -76,6 +76,7 @@ func _run() -> void:
 		root.size = device
 		root.content_scale_size = device
 		app = load("res://scenes/Main.tscn").instantiate()
+		app.session.friends_enabled = true
 		app.save_path_override = root_dir.path_join("%d/pet.json" % device.x)
 		app.session.local_clock = func(): return 100 * 86400.0 + 12 * 3600
 		app.room.ambient_life.life.autoplay = false

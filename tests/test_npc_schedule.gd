@@ -9,6 +9,7 @@ func check(ok: bool, label: String) -> void:
 		push_error(label)
 func game(pet: PetState = null) -> GameSession:
 	var s := GameSession.new()
+	s.friends_enabled = true
 	s.pet = PetState.create(42) if pet == null else pet
 	s.storage = SaveSystem.new(directory.path_join("pet.json"))
 	s.active = true

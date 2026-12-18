@@ -6,6 +6,9 @@ const ICONS := {"tunnel":"ball","detective":"detect","music":"music"}
 var app: GameUI
 var run := Games.new()
 var field := preload("res://scripts/ui/bobik_field.gd").new()
+var garden := preload("res://scripts/ui/seek_garden.gd").new()
+var seek_revision := -1
+var seek_best := 0
 var card := PanelContainer.new()
 var rows := VBoxContainer.new()
 var actions := GridContainer.new()
@@ -61,6 +64,9 @@ func setup(ui: GameUI) -> void:
 	field.run=run
 	field.caption_font=app.bold_font
 	rows.add_child(field)
+	garden.caption_font = app.bold_font
+	garden.hide()
+	rows.add_child(garden)
 	ribbon=app._label("",14,app.ACCENT,true)
 	ribbon.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	rows.add_child(ribbon)
@@ -88,7 +94,10 @@ func _fit() -> void:
 	var safe:=app.safe_rect
 	last_safe=safe
 	var w:=minf(468,safe.size.x-16)
-	field.custom_minimum_size.y=clampf(minf((w-24)*0.74,safe.size.y-368),182,280)
+	var extra := 50 if buttons.has("seek") and buttons.has("photo") else 0
+	field.custom_minimum_size.y=clampf(minf((w-24)*0.74,safe.size.y-368-extra),130,280)
+	if garden.visible:
+		garden.custom_minimum_size.y = maxf(176,minf((w-24)*1.12,safe.size.y-224))
 	card.size=Vector2(w,0)
 	card.position=(safe.get_center()-card.size*0.5).round()
 
@@ -121,12 +130,15 @@ func open(key: String="") -> void:
 	offer.hide()
 	show()
 	app._update_attention()
-	if key in Games.TITLES: _start(key)
+	if key=="seek" and s.in_yard: _start_seek(false)
+	elif key in Games.TITLES: _start(key)
 	else: _home()
 
 func close() -> void:
 	if not visible: return
 	shot_token+=1
+	garden.stop()
+	field.show()
 	pending=false
 	field.reset_input()
 	run.game=""
@@ -177,13 +189,16 @@ func _action(id: String, text: String, primary:=false, icon:="") -> Button:
 	buttons[id]=btn
 	return btn
 
-func _render() -> void:
-	old_revision=run.rev
+func _clear_actions() -> void:
 	for child in actions.get_children():
 		actions.remove_child(child)
 		child.queue_free()
 	buttons.clear()
 	actions.columns=1
+
+func _render() -> void:
+	old_revision=run.rev
+	_clear_actions()
 	field.reset_input()
 	var pet:=app.session.pet
 	var home:=run.game.is_empty()
@@ -201,6 +216,8 @@ func _render() -> void:
 		for k in Memory.GAMES:
 			var btn:=_action(k,titles[k],false,ICONS[k])
 			btn.accessibility_name+=". "+(Games.TITLES[k] if variants else Games.INTRO[k])
+		if app.session.in_yard and not variants:
+			_action("seek","Chowany z Bobikiem",false,"seek")
 		if photo!=null and photo_owner==file and photo_pet==pet.pet_id and pet.photos.size()<KeepsakeSystem.MAX_PHOTOS:
 			_action("photo","Zachowaj zdjęcie",true)
 			hint.text=caption
@@ -256,10 +273,64 @@ func _music_buttons() -> void:
 		_action("echo","Zagraj").disabled=run.composition.length()<2
 	else: _action("listen","Powtórz").disabled=run.phase!="repeat"
 
+func _start_seek(hard: bool) -> void:
+	field.hide()
+	switch_button.hide()
+	leave.text = "Wyjdź"
+	title.text = "Chowany z Bobikiem"
+	notice = ""
+	settled = false
+	garden.start(hard)
+	seek_best = mini(3,SkillRecords.read(file,garden.game.section()).score)
+	_render_seek()
+
+func _render_seek() -> void:
+	var game := garden.game
+	seek_revision = game.revision
+	run.rev += 1
+	_clear_actions()
+	hint.text = game.message()
+	ribbon.text = ["Wypatrz uszy", "Śledź skoki", "Rozpoznaj ślady"][game.stage]
+	if game.phase=="result":
+		if not settled:
+			settled = true
+			if not game.save_best(file): notice="Nie udało się zapisać wyniku."
+		ribbon.text = "★ %d/3  ·  Rekord %d/3" % [game.score(), seek_best]
+		if not notice.is_empty(): hint.text = notice
+		elif game.score()>seek_best: ribbon.text = "Nowy rekord!  ★ %d/3" % game.score()
+		actions.columns=2
+		_action("rematch","Jeszcze raz",true)
+		_action("level","Łatwiej" if game.hard else "Trudniej")
+	else:
+		if game.phase=="found": ribbon.text = "★ Za pierwszym razem" if game.marks.back() else "Razem się udało!"
+		elif game.phase=="miss": ribbon.text = "Inna kryjówka"
+		if game.stage>0:
+			actions.columns=2
+			_action("review","Powtórz skoki" if game.stage==1 else "Powtórz ślady").disabled=game.phase!="search"
+		_action("sniff","Dobry nos!" if game.helped else "Pomóż, Glorio!",true).disabled=game.phase!="search" or game.helped
+	_fit()
+	_fit.call_deferred()
+
+func _seek_action(id: String) -> void:
+	var game := garden.game
+	if game.revision!=seek_revision: return
+	if game.phase=="result" and id in ["rematch","level"]:
+		_start_seek(game.hard if id=="rematch" else not game.hard)
+		return
+	if id=="review": game.replay()
+	elif id=="sniff": game.sniff()
+	if game.revision!=seek_revision: _render_seek()
+
 func _pick(id: String, rev: int) -> void:
 	if not visible or rev!=run.rev or pending: return
 	if not _same_pet() or not _can_play():
 		close()
+		return
+	if garden.visible:
+		_seek_action(id)
+		return
+	if id=="seek" and run.game.is_empty() and app.session.in_yard:
+		_start_seek(false)
 		return
 	if id in Memory.GAMES:
 		_start(id)
@@ -378,6 +449,18 @@ func _process(delta: float) -> void:
 		close()
 		return
 	if app.safe_rect!=last_safe: _fit()
+	if garden.visible:
+		if not app.session.in_yard:
+			close()
+			return
+		var game := garden.game
+		game.advance(delta)
+		if not game.sound.is_empty():
+			app.session.sound_requested.emit(game.sound)
+			game.sound = ""
+		if game.revision!=seek_revision: _render_seek()
+		garden.update_view(delta)
+		return
 	if run.game.is_empty(): return
 	run.advance(delta)
 	if not run.sound.is_empty():

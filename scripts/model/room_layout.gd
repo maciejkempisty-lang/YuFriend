@@ -7,6 +7,7 @@ const SIZE := Vector2(1440, 360)
 const FLOOR_Y := 260.0
 const WALK_AREA := Rect2(95, 286, 1250, 42)
 const PUPPY_SCALE := 0.64
+const PUPPY_DISPLAY_SCALE := PUPPY_SCALE * 1.15
 const START := Vector2(670, 322)
 const YARD_STATIONS := {
 	"shade": {"label": "Cień", "icon": "moon", "point": Vector2(240, 205), "bounds": Rect2(195, 185, 110, 115)},
