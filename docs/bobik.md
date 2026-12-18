@@ -1,5 +1,7 @@
 # Bobik · mały domownik Glorii
 
+**Wydanie 92.** Zobacz [zachowanie i gry z Bobikiem](wdrozenie-92.md) oraz [dodatkowe pozy](images/build-92/bobik-sprity.png). W pokoju można dołączyć do zabawy, odłożyć piłkę na później lub zostawić zwierzakom czas dla siebie.
+
 **Wydanie 89.** Zobacz [zachowanie w grze](wdrozenie-89.md), [12 nowych klatek](images/build-89/bobik-sprity.png) i [scenę w pokoju](images/build-89/bobik.png). Poniżej pozostaje oryginalna koncepcja.
 
 **Pomysł na postać niezależną.** Bobik to królik miniaturowy, który mieszka z Glorią. Sam wychodzi z kryjówki, czasem szuka towarzystwa, a czasem ma ochotę zostać u siebie. Najważniejszą zmianę gracz zauważy w zachowaniu Glorii. Przy Bobiku nauczy się zwalniać, czekać na odpowiedź i zapraszać do wspólnej zabawy.

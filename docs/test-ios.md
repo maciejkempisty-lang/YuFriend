@@ -1,5 +1,21 @@
 # Test YuFriend na iPhonie
 
+## Wersja 92 · Gloria i Bobik
+
+18 grudnia 2026 · [Zasady gier i nowe klatki](wdrozenie-92.md) · YuFriend 0.1.0 (92) · zapis v19
+
+**Próba przed aktualizacją.** Podpis gry i widgetu zachowuje identyfikatory, zespół i grupę danych z wersji 89. Gra do prób na urządzeniu korzysta z osobnego katalogu tymczasowego. Porównanie pakietów potwierdziło zgodność wszystkich 118 skompilowanych skryptów gry.
+
+**Kopia z iPhone’a.** Zabezpieczono 49 plików i porównano sumy SHA-256. Na kopii roboczej z użyciem pakietu danych z wersji 92 przeszło 871 sprawdzeń, w tym dwa odczyty i symulowane autozapisy. W odrębnej próbie dopisano wspomnienia Bobika, w tym rytm i piłkę przy tunelu. Po odczycie zachowały się osiągnięcia, zdjęcie, więź, umiejętności, rekordy i pliki archiwalnej próby. Nowa relacja z nieobecności zastąpiła najstarszą zgodnie z limitem dziesięciu wpisów cyklicznych. Kopia sprzed testu pozostała niezmieniona.
+
+**Aktualizacja z 89 do 92 na iPhonie 15 Pro Max.** Po wznowieniu wersji 89 gra zapisała jedną nową relację o nieobecności. Zachowano obie kopie, sprzed wznowienia i bezpośrednio sprzed instalacji. Wariant testowy i zwykłą wersję 92 instalowano na miejscu, każdorazowo po porównaniu dokumentów z kopią. Przed pierwszym otwarciem po każdej z instalacji zgadzało się 49 z 49 sum SHA-256.
+
+**Próba trzech gier.** Na ekranie 1290 × 2796 przeszło 128 ze 128 sprawdzeń z symulowanym dotykiem i sterowanym czasem na oddzielnym zapisie. Obejmowały powitanie, piłkę, dotknięcie gitary, gry, ponawianie rund, zdjęcie, przerwanie gry i odczyt wspomnień. Zapis główny i zapasowy Glorii pozostawały podczas próby identyczne. Usługa przypomnień odświeżyła dwa pliki pomocnicze. Ustawienia się nie zmieniły. [Podglądy na urządzeniu](wdrozenie-92.md) pokazują wyłącznie zapis testowy.
+
+**Zwykła wersja 92.** Po otwarciu głównego zapisu potwierdzono dwa kolejne autozapisy po 24,93 i 25,01 s. Po ponownym uruchomieniu potwierdzono jeszcze dwa po 24,89 i 25,00 s. W każdym z czterech przypadków suma SHA-256 pliku `pet.json.bak` odpowiadała poprzedniemu `pet.json` w tej samej sesji. Po restarcie gra odnowiła oba pliki. Ich dane o postępach odpowiadały drugiemu autozapisowi, a czas, potrzeby, emocje i rytm dnia były już aktualne.
+
+We wszystkich kontrolach zachowały się identyfikator Glorii, więź 224,5, 100 osiągnięć, wszystkie 110 wpisów w Albumie z chwili instalacji, zdjęcie, 9 umiejętności, znajomi, ogród, liczniki i rekordy. Próba opieki pozostała wyłączona, a jej archiwum bez zmian. Bobik położył się obok śpiącej Glorii i gra zapisała pierwsze wspomnienie. Po restarcie królik ponownie podszedł do legowiska. Wewnętrzny licznik spotkań przy drzemce rejestruje oba podejścia, nawet podczas tego samego snu. Nie zmienia to potrzeb ani więzi.
+
 ## Wersja 89 · Bobik i pięć gier na podwórku
 
 18 grudnia 2026 · [Gry, sterowanie i zrzuty ekranów](wdrozenie-89.md) · YuFriend 0.1.0 (89) · zapis v19

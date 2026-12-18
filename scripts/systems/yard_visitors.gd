@@ -61,7 +61,7 @@ static func reaction_for(traits: Dictionary, guest: String, familiarity: int = 0
 	return "curious" if float(traits.curiosity) >= 0.5 else "calm"
 
 func available(s: GameSession) -> bool:
-	return s.activity == "idle" and s.in_yard and s.writable and not s.suspended and not s.is_sleeping() and not s.busy() and not s.training_view_active and s.outdoor_commands.phase.is_empty() and float(s.pet.needs.energy) >= 35 and DailyRhythm.phase(s.pet, s._local_now()) != "night"
+	return not s.bobik_play and s.activity == "idle" and s.in_yard and s.writable and not s.suspended and not s.is_sleeping() and not s.busy() and not s.training_view_active and s.outdoor_commands.phase.is_empty() and float(s.pet.needs.energy) >= 35 and DailyRhythm.phase(s.pet, s._local_now()) != "night"
 
 func start(s: GameSession, guest: String, scheduled := false) -> bool:
 	if guest not in Neighbors.ALL or visits >= SESSION_LIMIT or not available(s): return false

@@ -58,7 +58,7 @@ const TAIL := ["..xxx", ".xvvwx", "xcwwwvx", "xwwwwvx", "xcwwvcx", "xcvvcmx", ".
 const PAW := ["..xmmmfbx","..xfhhfbx",".xccyyfbx","xvvvcchbx","xcycyhmbx",".xxxxxxx"]
 const LEG := ["...xmmbx","...xhmbx","..xfhmfx","..xfhmfx",".xfmmbx","xvvychx","xccyhmx",".xxxxx"]
 const TILE := 44
-var sheet := Image.create(TILE * 12,TILE,false,Image.FORMAT_RGBA8)
+var sheet := Image.create(TILE * 24,TILE,false,Image.FORMAT_RGBA8)
 var frame := 0
 
 func paint(ox: int, oy: int, rows: Array) -> void:
@@ -108,9 +108,97 @@ func rabbit(pose: String) -> void:
 	if lie: paint(27,38,["fmflhmsbd","mbhmbfbbd","xxxxxxxx"])
 	frame += 1
 
+# Second row of the contact sheet. Use the same pigments, fur and light as
+# the first twelve cels. Foot contact and the ear roots stay on the grid.
+const FOOT := ["....xxxxxxx","..xxhlllymfxx",".xhccvvvccchbx","xvvvvvccchhmbx","xcycyhmmffbbx",".xxxxxxxxxxx"]
+const TUFT := [".....xxx","...xxvvwx","..xvvwwwx",".xchyycvx","xmmhcyyx","xbfhmbx",".xxxxx"]
+func extra(pose: String) -> void:
+	var washing := pose in ["lick","wash"]
+	var thump := pose in ["lift","stamp"]
+	var jump := pose in ["twist","binky"]
+	var reach := pose in ["reach","stretch","nestle"]
+	var face := Vector2i(1,15)
+	match pose:
+		"peek":
+			# The rim of the tunnel hides the body.
+			paint(20,12,FAR)
+			paint(14,22,FACE)
+			paint(12,31,MUZZLE)
+			paint(26,17,EAR)
+			paint(25,34,PAW)
+			frame+=1
+			return
+		"kiss": face=Vector2i(0,15)
+		"lift": face=Vector2i(4,12)
+		"stamp": face=Vector2i(2,16)
+		"twist": face=Vector2i(4,10)
+		"binky": face=Vector2i(3,8)
+		"lick": face=Vector2i(5,16)
+		"wash": face=Vector2i(5,14)
+		"reach": face=Vector2i(0,18)
+		"stretch": face=Vector2i(0,21)
+		"nestle": face=Vector2i(0,22)
+		"yawn": face=Vector2i(2,11)
+	var hip := Vector2i(17,17)
+	if jump: hip = Vector2i(17,8 if pose=="binky" else 12)
+	elif reach: hip = Vector2i(18,21 if pose=="nestle" else 17)
+	elif washing: hip.x=18
+	elif pose=="lift": hip.y-=2
+	paint(hip.x+16,hip.y+8,TAIL)
+	if not jump:
+		paint(9,34,PAW)
+		paint(22,33,PAW)
+	else:
+		paint(9,23,LEG)
+		paint(33,23,LEG)
+	paint(hip.x,hip.y,RUMP)
+	paint(hip.x+10,hip.y+10,["mmfssmb","htsttss","sssuuus","gsssttu"])
+	var chest := Vector2i(12 if not washing else 14,21)
+	if reach: chest = Vector2i(10,23)
+	if jump: chest = Vector2i(12,hip.y+2)
+	if pose == "lift" or pose=="yawn": chest.y=18
+	paint(chest.x,chest.y,CHEST)
+	paint(hip.x+9,hip.y+9,HAUNCH)
+	if jump:
+		paint(10,hip.y+14 if pose=="twist" else 19,LEG)
+		paint(28,hip.y+15 if pose=="twist" else 17,LEG)
+	elif thump:
+		paint(12,32,LEG)
+		if pose=="lift":
+			paint(23,28,["..xxx","xxhmmxx","xcvvyhmxx","xvwwvcyhmx",".xvccyhmfx","..xxxxxxx"])
+		else: paint(19,34,FOOT)
+	else:
+		paint(24,34,PAW)
+		if reach: paint(3 if pose=="stretch" else 7,34,FOOT)
+		elif not washing: paint(13,32,LEG)
+		else: paint(14,34,PAW)
+	if jump:
+		paint(face.x+7,face.y-6,BACK if pose=="binky" else EAR)
+	elif reach:
+		paint(face.x+7,face.y-6,EAR)
+	else: paint(face.x+8,face.y-11,FAR)
+	paint(face.x+2,face.y,FACE)
+	if pose in ["kiss","binky","wash","stretch","nestle","yawn"]: paint(face.x+7,face.y+6,SHUT)
+	paint(face.x,face.y+9,MUZZLE)
+	if pose=="yawn":
+		paint(5,25,["xxxxxxxx","xrdkkkdx","xrdkkkdx",".xpaapx",".xppprx","..xvvx","...xx"])
+	if reach or jump or pose in ["stamp","kiss"]:
+		paint(face.x+14,face.y-3 if pose!="nestle" else face.y+1,BACK)
+	elif thump or pose=="wash": paint(face.x+14,face.y-11,UP)
+	else: paint(face.x+14,face.y-7,EAR)
+	if washing:
+		paint(6,27,TUFT)
+		paint(12,21 if pose=="wash" else 26,TUFT)
+		paint(12,27 if pose=="wash" else 31,["..xhmmfx",".xhhyhmx",".xcyyhmx",".xvcyhbx","..xxxx"])
+	if pose=="nestle": paint(19,38,[".xstttmmmmmfbx","..xxxxxxxxxxx"])
+	frame+=1
+
 func _initialize() -> void:
 	sheet.fill(Color.TRANSPARENT)
 	for pose in ["idle","blink","listen","turn","nose","sniff","push","land","rise","fly","rest","doze"]:
 		rabbit(pose)
+	for pose in ["peek","kiss","lift","stamp","twist","binky","lick","wash","reach","stretch","nestle","yawn"]:
+		extra(pose)
+	assert(frame == 24)
 	assert(sheet.save_png("res://assets/sprites/bobik/bobik.png")==OK)
 	quit()

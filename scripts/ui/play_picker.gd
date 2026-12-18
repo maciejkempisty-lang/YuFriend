@@ -68,6 +68,13 @@ func setup(owner_app: GameUI) -> void:
 	app = owner_app
 	title = "Pobawmy się"
 	ok_button_text = "Zamknij"
+	var rabbit:=add_button("Bobik",true)
+	rabbit.name="BobikShortcut"
+	rabbit.custom_minimum_size=Vector2(88,44)
+	rabbit.accessibility_name="Wspólne zabawy z Bobikiem"
+	rabbit.pressed.connect(func():
+		hide()
+		app.bobik_panel.open())
 	for state in ["normal", "hover", "pressed"]:
 		var color := app.ACCENT if state == "pressed" else app.SOFT
 		get_ok_button().add_theme_stylebox_override(state, app._style(color, 12, 14))

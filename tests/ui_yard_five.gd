@@ -131,7 +131,7 @@ func companion() -> void:
 		room._process(0.05)
 		if i==46: await shot("nose")
 	await shot("bobik")
-	check(b.visible and b.waiting and b.sprite.hframes==12,"Bobik pushed the ball")
+	check(b.visible and b.waiting and b.sprite.hframes==24,"Bobik pushed the ball")
 	var rect := b.touch_rect(room)
 	check(room.render_rect.encloses(rect),"Bobik fits during the exchange")
 	check(rect.size.x>=44 and rect.size.y>=44 and room.action_at(room.ball_center())=="play","ball priority and target size")

@@ -72,6 +72,7 @@ var gesture_dialog: AcceptDialog
 var duet := preload("res://scripts/ui/duet_stage.gd").new()
 var duet_button: Button
 const Neighbors := preload("res://scripts/systems/neighborhood.gd")
+var bobik_panel := preload("res://scripts/ui/bobik_panel.gd").new()
 var club := preload("res://scripts/ui/club_panel.gd").new()
 var academy_button: Button
 var tab_buttons: Dictionary = {}
@@ -206,6 +207,8 @@ func _ready() -> void:
 	duet.setup(self)
 	add_child(club)
 	club.setup(self)
+	add_child(bobik_panel)
+	bobik_panel.setup(self)
 	resized.connect(_fit_room)
 	sheet.minimum_size_changed.connect(_fit_sheet_contents, CONNECT_DEFERRED)
 	header.minimum_size_changed.connect(_fit_header_contents, CONNECT_DEFERRED)
@@ -1422,6 +1425,7 @@ func _build_play_dialogs() -> void:
 		if not play_dialog.visible: session.cancel_touch_game())
 
 func _dialog_open() -> bool:
+	if bobik_panel.visible and bobik_panel.is_inside_tree(): return true
 	if club.visible and club.is_inside_tree(): return true
 	if is_instance_valid(settings_dialog) and settings_dialog.visible: return true
 	if is_instance_valid(trial_dialog) and trial_dialog.visible: return true
@@ -1430,7 +1434,7 @@ func _dialog_open() -> bool:
 	return false
 
 func _update_attention() -> void:
-	if is_instance_valid(modal_shade): modal_shade.visible = _dialog_open() and not club.visible
+	if is_instance_valid(modal_shade): modal_shade.visible = _dialog_open() and not club.visible and not bobik_panel.visible
 	session.set_training_view(selected_tab == "training")
 	session.emotional_foreground = app_foreground
 	session.attention_available = app_foreground and selected_tab == "care" and not _dialog_open() and not room.overview and not yard_menu.visible
@@ -2419,6 +2423,7 @@ func _notification(what: int) -> void:
 		haptics.backgrounded = true
 		if is_instance_valid(bath_dialog): bath_dialog.hide()
 		if is_instance_valid(gesture_dialog): gesture_dialog.hide()
+		bobik_panel.close()
 		club.close()
 		duet.close()
 		session.suspend_session()
@@ -2436,6 +2441,7 @@ func _notification(what: int) -> void:
 			session.say("Próba przerwana. Opanowanie pozostaje bez zmian.")
 		if is_instance_valid(bath_dialog): bath_dialog.hide()
 		if is_instance_valid(gesture_dialog): gesture_dialog.hide()
+		bobik_panel.close()
 		club.close()
 		duet.close()
 		session.cancel_cuddle()
@@ -2845,6 +2851,7 @@ func _capture_photo(heart_frame: bool) -> void:
 		session.say("Album mieści 24 zdjęcia. Twoje fotografie pozostają zachowane.")
 		return
 	taking_photo = true
+	room.bobik.include_in_photo()
 	var outside := session.in_yard
 	await RenderingServer.frame_post_draw
 	if session.suspended or session.in_bath or not room.visible or outside != session.in_yard:

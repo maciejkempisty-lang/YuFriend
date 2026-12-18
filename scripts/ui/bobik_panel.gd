@@ -1,0 +1,330 @@
+extends Control
+
+const Games := preload("res://scripts/systems/bobik_games.gd")
+const Memory := preload("res://scripts/systems/bobik_memory.gd")
+const ICONS := {"tunnel":"ball","detective":"detect","music":"music"}
+var app: GameUI
+var run := Games.new()
+var field := preload("res://scripts/ui/bobik_field.gd").new()
+var card := PanelContainer.new()
+var rows := VBoxContainer.new()
+var actions := GridContainer.new()
+var title: Label
+var ribbon: Label
+var hint: Label
+var leave: Button
+var buttons := {}
+var last_safe := Rect2()
+var owner_id := ""
+var file := ""
+var settled := false
+var old_revision := -1
+var photo: Image
+var caption := ""
+var moment := ""
+var photo_owner := ""
+var photo_pet := ""
+var pending := false
+var shot_token := 0
+var offer: Button
+var notice := ""
+var last_notice := ""
+var notice_left := 0.0
+
+func setup(ui: GameUI) -> void:
+	app=ui
+	hide()
+	mouse_filter=MOUSE_FILTER_STOP
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(card)
+	card.add_theme_stylebox_override("panel",app._surface(24,12))
+	card.add_child(rows)
+	card.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
+	rows.add_theme_constant_override("separation",7)
+	var head := HBoxContainer.new()
+	rows.add_child(head)
+	title=app._label("",18,app.INK,true)
+	title.size_flags_horizontal=SIZE_EXPAND_FILL
+	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	head.add_child(title)
+	leave=app._button("Wróć",_back)
+	leave.size_flags_horizontal=SIZE_SHRINK_END
+	head.add_child(leave)
+	field.run=run
+	field.caption_font=app.bold_font
+	rows.add_child(field)
+	ribbon=app._label("",14,app.ACCENT,true)
+	ribbon.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	rows.add_child(ribbon)
+	hint=app._label("",14)
+	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	hint.custom_minimum_size.y=41
+	rows.add_child(hint)
+	actions.add_theme_constant_override("h_separation",6)
+	actions.add_theme_constant_override("v_separation",6)
+	rows.add_child(actions)
+	offer=app._button("",_accept_offer)
+	offer.hide()
+	offer.add_theme_font_size_override("font_size",13)
+	app.add_child(offer)
+	app.room.bobik.asked.connect(open)
+	app.room.bobik.moment.connect(_remember_scene)
+	app.resized.connect(_fit,CONNECT_DEFERRED)
+
+func _draw() -> void:
+	draw_rect(Rect2(Vector2.ZERO,size),Color("241e3b91"))
+
+func _fit() -> void:
+	if not visible: return
+	var safe:=app.safe_rect
+	last_safe=safe
+	var w:=minf(468,safe.size.x-16)
+	field.custom_minimum_size.y=clampf(minf((w-24)*0.74,safe.size.y-368),182,280)
+	card.size=Vector2(w,0)
+	card.position=(safe.get_center()-card.size*0.5).round()
+
+func _can_play() -> bool:
+	var s:=app.session
+	return app.app_foreground and app.selected_tab=="care" and s.active and s.pet!=null and s.writable and not s.suspended and not s.is_sleeping() and not s.busy() and not s.in_bath and not s.wellbeing.misses_company() and CareEpisode.priority(s.pet).is_empty() and not DailyRhythm.should_sleep(s.pet,s._local_now())
+
+func _same_pet() -> bool:
+	var s:=app.session
+	return s.pet!=null and s.pet.pet_id==owner_id and s.storage.path==file
+
+func open(key: String="") -> void:
+	var s:=app.session
+	if visible or app._dialog_open() or not _can_play():
+		if s.active and s.pet!=null and not s.suspended:
+			var reason:=CareEpisode.play_issue(s.pet)
+			s.say(reason if not reason.is_empty() else "Najpierw spokojna chwila z pieskiem.")
+		return
+	app.yard_menu.close()
+	s.player_activity()
+	s._cancel_invitation()
+	owner_id=s.pet.pet_id
+	file=s.storage.path
+	s.bobik_play=true
+	field.outside=s.in_yard
+	app.room.bobik.invitation_left=0
+	offer.hide()
+	show()
+	app._update_attention()
+	if key in Games.TITLES: _start(key)
+	else: _home()
+
+func close() -> void:
+	if not visible: return
+	shot_token+=1
+	pending=false
+	field.reset_input()
+	run.game=""
+	run.phase=""
+	hide()
+	app.session.bobik_play=false
+	app._update_attention()
+
+func _back() -> void:
+	if run.game.is_empty(): close()
+	else: _home()
+
+func _home() -> void:
+	field.reset_input()
+	run.game=""
+	run.phase=""
+	run.rev+=1
+	notice=""
+	_render()
+
+func _start(key: String) -> void:
+	if not _same_pet() or not _can_play():
+		close()
+		return
+	field.reset_input()
+	settled=false
+	notice=""
+	run.begin(key,Memory.of(app.session.pet).get("rhythm",""))
+	_render()
+
+func _action(id: String, text: String, primary:=false, icon:="") -> Button:
+	var btn:=app._button(text,_pick.bind(id,run.rev),primary)
+	btn.add_theme_font_size_override("font_size",14)
+	btn.accessibility_name=text
+	btn.name="Bobik_"+id
+	if not icon.is_empty():
+		btn.icon=GameIcons.illustration(icon)
+		btn.expand_icon=true
+		btn.add_theme_constant_override("icon_max_width",27)
+		btn.add_theme_constant_override("h_separation",8)
+		btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	actions.add_child(btn)
+	buttons[id]=btn
+	return btn
+
+func _render() -> void:
+	old_revision=run.rev
+	for child in actions.get_children():
+		actions.remove_child(child)
+		child.queue_free()
+	buttons.clear()
+	actions.columns=1
+	field.reset_input()
+	var pet:=app.session.pet
+	var home:=run.game.is_empty()
+	title.text="Z Bobikiem" if home else Games.TITLES[run.game]
+	leave.text="Zamknij" if home else "Wróć"
+	if home:
+		var favorite:=Memory.favourite(pet)
+		ribbon.text=pet.pet_name+" i Bobik"
+		hint.text="Wybierz wspólną zabawę. Możesz ją przerwać w każdej chwili." if favorite.is_empty() else "Lubimy razem grać w „%s”." % Games.TITLES[favorite]
+		for k in Memory.GAMES:
+			var btn:=_action(k,Games.TITLES[k],false,ICONS[k])
+			btn.accessibility_name+=". "+Games.INTRO[k]
+		if photo!=null and photo_owner==file and photo_pet==pet.pet_id and pet.photos.size()<KeepsakeSystem.MAX_PHOTOS:
+			_action("photo","Zachowaj zdjęcie",true)
+			hint.text=caption
+	elif run.phase=="result":
+		ribbon.text="Brawo, cała trójka!" if run.clean else "Udało się razem!"
+		hint.text=run.message
+		_action("again","Jeszcze raz",true)
+		if settled and not run.game in Memory.of(pet).get("pictures",[]) and pet.photos.size()<KeepsakeSystem.MAX_PHOTOS:
+			_action("picture","Zachowaj zdjęcie")
+	else:
+		ribbon.text=("Wasz rytm" if run.step==3 else "Runda  %d / 3" % (run.step+1))
+		hint.text=run.message
+		match run.game:
+			"tunnel":
+				_action("assist","Delikatne podanie").disabled=run.phase!="aim"
+			"detective":
+				actions.columns=2
+				for i in 4:
+					_action(str(i),["Lewo · daleko","Prawo · daleko","Lewo · blisko","Prawo · blisko"][i]).disabled=run.phase!="search"
+			"music":
+				actions.columns=2
+				for key in ["p","b"]:
+					_action(key,"Łapka" if key=="p" else "Tup",true).disabled=run.phase not in ["repeat","compose"]
+				if run.phase=="compose":
+					_action("reset","Od nowa").disabled=run.composition.is_empty()
+					_action("echo","Zagraj").disabled=run.composition.length()<2
+				else: _action("listen","Powtórz").disabled=run.phase!="repeat"
+	if not notice.is_empty(): hint.text=notice
+	_fit()
+	_fit.call_deferred()
+
+func _pick(id: String, rev: int) -> void:
+	if not visible or rev!=run.rev or pending: return
+	if not _same_pet() or not _can_play():
+		close()
+		return
+	if id in Memory.GAMES:
+		_start(id)
+		return
+	match id:
+		"again": _start(run.game)
+		"p","b": run.beat(id)
+		"echo": run.play_custom()
+		"reset":
+			run.composition=""
+			run.rev+=1
+		"listen": run._play_sequence(false)
+		"assist":
+			run.down(run.origin(),Vector2.ONE*0.1)
+			run.up(run.gate(),false)
+		"photo": _store(moment,photo,caption)
+		"picture": _capture_result()
+		_: run.choose(int(id))
+	if visible and run.rev!=old_revision: _render()
+
+func _capture_result() -> void:
+	if run.phase!="result" or pending or app.taking_photo: return
+	pending=true
+	var stamp:=shot_token
+	var key:=run.game
+	var rev:=run.rev
+	await RenderingServer.frame_post_draw
+	if stamp!=shot_token: return
+	pending=false
+	if not visible or run.rev!=rev or not _same_pet() or not _can_play(): return
+	var texture:=get_viewport().get_texture().get_image()
+	if texture==null: return
+	var scale_px:=Vector2(texture.get_size())/get_viewport().get_visible_rect().size
+	var area:=field.get_global_rect()
+	_store(key,texture.get_region(Rect2i(area.position*scale_px,area.size*scale_px)),Games.CAPTION[key])
+
+func _store(key: String, image: Image, text: String) -> void:
+	var s:=app.session
+	if image==null or s.pet.photos.size()>=KeepsakeSystem.MAX_PHOTOS or key not in Memory.MOMENTS: return
+	var m:=Memory.ensure(s.pet)
+	if key in m.get("pictures",[]): return
+	var had:=m.has("pictures")
+	if not had: m.pictures=[]
+	m.pictures.append(key)
+	if KeepsakeSystem.save_photo(s,image,text):
+		notice="Zdjęcie czeka w Albumie."
+		if key==moment:
+			photo=null
+			notice_left=0
+	else:
+		m.pictures.erase(key)
+		if not had: m.erase("pictures")
+		notice="Nie udało się zapisać. Spróbuj ponownie."
+	_render()
+
+func _remember_scene(id: String, text: String) -> void:
+	var s:=app.session
+	if visible or not app.app_foreground or s.suspended or not s.writable or s.pet.photos.size()>=KeepsakeSystem.MAX_PHOTOS or id in Memory.of(s.pet).get("pictures",[]): return
+	var room:=app.room
+	if not room.render_rect.has_point(room.world_to_screen(room.bobik.position)) or not room.render_rect.has_point(room.world_to_screen(room.pet_world)): return
+	if DisplayServer.get_name()=="headless": return
+	var src:=s.storage.path
+	var pet_id:=s.pet.pet_id
+	room.bobik.include_in_photo()
+	await RenderingServer.frame_post_draw
+	if not is_inside_tree() or not app.app_foreground or visible or s.suspended or src!=s.storage.path or s.pet==null or s.pet.pet_id!=pet_id or not room.bobik.visible: return
+	var image:=room.viewport.get_texture().get_image()
+	if image==null or image.is_empty(): return
+	photo=image
+	photo_owner=src
+	photo_pet=pet_id
+	caption=text
+	moment=id
+	notice_left=7.0
+
+func _accept_offer() -> void:
+	if offer.visible: open("music" if last_notice=="music" else "")
+
+func _offer(delta: float) -> bool:
+	var s:=app.session
+	notice_left=maxf(0,notice_left-delta)
+	if not s.active or s.pet==null: return false
+	if photo!=null and (photo_owner!=s.storage.path or photo_pet!=s.pet.pet_id):
+		photo=null
+		notice_left=0
+	var b:=app.room.bobik
+	var song:=b.invitation_left>0 and b.invitation=="music"
+	if not song and (notice_left<=0 or photo==null): return false
+	if not _can_play() or app._dialog_open() or app.yard_menu.visible or app.room.overview or app.room.camera_manual or app.room._pointer_id!=-1: return false
+	if app.companion_card.visible and app.companion_card.modulate.a>0: return false
+	last_notice="music" if song else "scene"
+	offer.text="Zagraj z Bobikiem" if song else "Wspólne zdjęcie"
+	offer.size=Vector2(148,44)
+	offer.position=Vector2(app.safe_rect.end.x-158,app.room.global_position.y+app.room.hud_bottom+6)
+	return offer.get_rect().end.y<app.sheet.global_position.y
+
+func _process(delta: float) -> void:
+	if not visible:
+		offer.visible=_offer(delta)
+		return
+	if not _same_pet() or not _can_play():
+		close()
+		return
+	if app.safe_rect!=last_safe: _fit()
+	if run.game.is_empty(): return
+	run.advance(delta)
+	if not run.sound.is_empty():
+		app.effects.play_effect(run.sound)
+		run.sound=""
+	if run.phase=="result" and not settled and notice.is_empty():
+		settled=Memory.finish(app.session,run.game,run.composition)
+		if not settled: notice="Zabawa skończona. Nie udało się zapisać wspomnienia."
+	if run.rev!=old_revision: _render()

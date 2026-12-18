@@ -111,6 +111,8 @@ var _discovery_message: String = ""
 var _pending_discovery: String = ""
 var invitation: Dictionary = {}
 var attention_available := true
+var bobik_acting := false
+var bobik_play := false
 # The top bubble may temporarily show a more urgent need instead of this offer.
 var invitation_presented := true
 var initiatives_enabled := true
@@ -422,11 +424,12 @@ func reunion_greeting(away: float) -> Dictionary:
 
 # Samodzielna decyzja psa: odpoczynek, zachowanie wynikające z nawyku albo spacer.
 func _spontaneous(roll: float = -1.0) -> void:
-	if portal_active: return
+	if portal_active or bobik_play: return
 	if not writable or suspended or training_view_active or is_sleeping(): return
 	if not CareEpisode.kind(pet).is_empty():
 		episode.present(self)
 		return
+	if bobik_acting and care_before_company().is_empty(): return
 	if in_yard:
 		if _return_tired(): return
 		move_to(RoomLayout.random_walk_point(), false)
@@ -1040,6 +1043,7 @@ func care_before_company() -> String:
 	return CareEpisode.urgent(pet)
 
 func _tick_invitations(delta: float) -> void:
+	if bobik_acting and invitation.is_empty(): return
 	if not attention_available or is_sleeping() or busy(): return
 	if not invitation.is_empty():
 		if not invitation_presented or sleep_warning or not care_before_company().is_empty(): return

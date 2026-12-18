@@ -14,6 +14,8 @@ Zrzuty z Godota na Macu pokazują [odświeżony interfejs po wersji 86](docs/int
 
 ## Stan na 18 grudnia 2026
 
+**YuFriend 0.1.0 (92) · zapis v19.** Dotknij Bobika, kiedy ma ochotę na zabawę, albo wybierz **Pobaw się → Bobik**. Do wyboru są [trzy wspólne gry](docs/wdrozenie-92.md). Zobacz, kto pierwszy przyniesie piłeczkę, jak zwierzaki witają się po powrocie do domu i czy powtórzą Twój rytm. [Nowe pozy Bobika](docs/images/build-92/bobik-sprity.png) pokazują m.in. powitanie noskiem, tupnięcie i przeciąganie.
+
 **YuFriend 0.1.0 (89) · zapis v19.** [Bobik](docs/bobik.md) sam dba o siebie. Poczekaj chwilę przy piłce na dywanie i zobacz, jak zaprasza Glorię do zabawy. Wybierz **Podwórko → Pobaw się**, żeby wypróbować [pięć gier z pakietów 87–89](docs/wdrozenie-89.md). Starsze rekordy pozostają w zapisie.
 
 **YuFriend 0.1.0 (86) · zapis v19.** [Pięć gier domowych](docs/wdrozenie-86.md) znajdziesz pod przyciskiem **Dom → Pobaw się**. Każda gra ma własny wynik, powtórkę i krótką instrukcję. Zapamiętany pokaz jest dostępny w Treningu.
