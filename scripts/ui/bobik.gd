@@ -13,7 +13,12 @@ const WINDOW := Vector2(789,298)
 const BED := Vector2(326,322)
 const HOP := 0.39
 const NOSE := 39.0
-const SCALE := 1.23
+# One Bobik pixel is five device pixels next to Gloria's seven at 3x.
+# 22 painted columns, with the feet just above the bottom margin.
+const SCALE := 3.0 * 5.0 / 7.0
+const OFFSET := Vector2(0.5, -11.5)
+const FEET := Vector2(12, 24)
+var story:=preload("res://scripts/ui/bobik_story.gd").new()
 var sprite := Sprite2D.new()
 var detail := Sprite2D.new()
 var photo_pending := false
@@ -55,16 +60,20 @@ var watched_ball := Vector2.ZERO
 var contact := false
 var paw_action := false
 var walking_away := Vector2.INF
+var shared_once:=false
+var encore:=false
+var touches:=0
+var cautious:=false
 
 func _ready() -> void:
 	sprite.texture = STRIP
-	sprite.hframes = 24
-	sprite.offset = Vector2(0,-18)
+	sprite.hframes = STRIP.get_width() / STRIP.get_height()
+	sprite.offset = OFFSET
 	sprite.scale = Vector2.ONE*SCALE
 	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	add_child(sprite)
 	detail.texture = STRIP
-	detail.hframes = 24
+	detail.hframes = sprite.hframes
 	detail.offset = sprite.offset
 	detail.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	detail.hide()
@@ -83,20 +92,19 @@ func _photo_done() -> void:
 	photo_pending=false
 
 # The room rasterizes at one pixel per 3 world units. On retina displays draw
-# the whole 44 px cel after that pass, except when we need depth sorting.
+# the original cel after that pass, except when we need depth sorting.
 func present(room: RoomView) -> void:
 	detail.hide()
 	sprite.show()
 	if photo_pending or not visible or not detail.is_inside_tree() or not room.render_rect.has_area(): return
-	if sprite.frame<12 and not sharing() and pause<=0 and song<=0 and state!="paw": return
 	var feet := room.world_to_screen(position+sprite.position)
-	var span := 44.0*sprite.scale*room.screen_scale()
-	var bounds := Rect2(feet-span*Vector2(0.5,0.91),span)
+	var pixel := sprite.scale * room.screen_scale()
+	var bounds := Rect2(feet - FEET * pixel, Vector2.ONE * STRIP.get_height() * pixel)
 	if not room.render_rect.encloses(bounds) or room.pet_screen_bounds().intersects(bounds): return
 	if not outside and position.y<316 and position.x>1010: return
 	detail.frame = sprite.frame
 	detail.flip_h = sprite.flip_h
-	detail.scale = span/44.0
+	detail.scale = pixel
 	detail.position = feet
 	detail.modulate = room.world.modulate
 	sprite.hide()
@@ -122,7 +130,11 @@ func _draw() -> void:
 			draw_rect(Rect2(at+Vector2(-w,-5*k-5),Vector2(w*2,5)),Color("573331") if k>0 else Color("8c5743"))
 
 func _reset(pet_id: String, yard: bool) -> void:
+	story.reset()
 	walking_away=Vector2.INF
+	shared_once=false
+	encore=false
+	cautious=false
 	welcome = pet_key==pet_id and outside and not yard
 	if pet_key!=pet_id:
 		once.clear()
@@ -181,9 +193,25 @@ func _pose(frame: int) -> void:
 		sprite.frame = frame
 		sprite.position.y = 0
 
+# Use visible time at the bedside. The ear stirs during the pause after
+# an exhale, alternately three and four breaths apart.
+func _sleep_pose() -> int:
+	if not napped_together or age < 1.8: return 30
+	var elapsed := age - 1.8
+	var breath := 3.2
+	var phase := fmod(elapsed, breath)
+	if phase < 0.3: return 31
+	if phase < 0.7: return 32
+	if phase < 1.4: return 33
+	if phase < 2.2: return 32
+	if floori(elapsed / breath) % 7 in [1, 5]:
+		if phase >= 2.55 and phase < 2.73: return 35
+		if phase >= 2.45 and phase < 2.9: return 34
+	return 31
+
 func touch_rect(room: RoomView) -> Rect2:
-	var span := (room.screen_scale()*Vector2(40,38)*SCALE).max(Vector2(44,44))
-	return Rect2(room.world_to_screen(position+Vector2(0,-18*SCALE)+sprite.position)-span*0.5,span)
+	var span := (room.screen_scale()*Vector2(23,22)*SCALE).max(Vector2(44,44))
+	return Rect2(room.world_to_screen(position+Vector2(0,-11*SCALE)+sprite.position)-span*0.5,span)
 
 func tap() -> void:
 	if not can_interact: return
@@ -191,11 +219,12 @@ func tap() -> void:
 	asked.emit(invitation if invitation_left>0 else "")
 
 func yield_focus() -> void:
-	if not outside and state in ["peek","invite","bring","approach","offer","receive","return","paw_pass"]:
+	if not outside and state in ["peek","invite","bring","approach","offer","receive","return","paw_pass","again","enough","pause_ball"]:
 		_rest(22)
 
 func sharing() -> bool:
-	return can_interact and not outside and state in ["peek","invite","bring","approach","offer","receive","return","paw_pass"] and clock>=0.65
+	if story.scene in ["choose","den","placed"]: return true
+	return can_interact and not outside and state in ["peek","invite","bring","approach","offer","receive","return","paw_pass","again","enough","pause_ball"] and clock>=0.65
 
 func music(seconds: float) -> void:
 	if visible:
@@ -203,10 +232,32 @@ func music(seconds: float) -> void:
 		tune=""
 		beat_at=-1
 
+func rolling_to_gloria() -> bool:
+	return can_interact and not outside and state=="return" and not round_trip
+
+func stop_pass(room: RoomView) -> bool:
+	if not rolling_to_gloria() or room.ball_world.is_equal_approx(room.ball_target): return false
+	room.ball_target=room.ball_world
+	return_spot=room.ball_world
+	_pause_ball(room)
+	return true
+
+func _pause_ball(room: RoomView) -> void:
+	_enter_state("pause_ball")
+	cautious=true
+	_respond(room,"idle_lie")
+	invitation_left=0
+
 func gentle_return(room: RoomView, target: Vector2) -> bool:
 	if not can_interact or not waiting or outside or state!="return": return false
 	var dx := target.x-room.ball_world.x
-	if dx < 12 or dx > 144 or position.x < room.ball_world.x+35: return false
+	if position.x<room.ball_world.x+35: return false
+	# A quick pass just beyond the nose startles Bobik. Longer throws
+	# still go straight to the regular fetch game.
+	if dx>144 and dx<200 and not cautious:
+		_pause_ball(room)
+		return true
+	if dx<12 or dx>144: return false
 	room.ball_target = Vector2(position.x-NOSE,room.ball_world.y)
 	round_trip = true
 	reply="player"
@@ -268,7 +319,7 @@ func _ritual(room: RoomView, s: GameSession, delta: float) -> void:
 		var t:=fmod(age,0.46)/0.46
 		_pose(16 if t<0.55 else 17)
 		sprite.position.y=-roundf(sin(t*PI)*11)
-	else: _pose(5 if state=="paw" else 13)
+	else: _pose((28 if m.get("paw",0)>0 else 5) if state=="paw" else 13)
 	if age>1.3 and last_scene!=state:
 		Memory.note(s.pet,state)
 		last_scene=state
@@ -304,7 +355,7 @@ func _paw_pass(room: RoomView) -> void:
 		age=0
 		room.animator.remaining=0
 		room.animator.request_clip("idle")
-		if character=="feint": _respond(room,"play_bow")
+		if character=="feint" and encore: _respond(room,"play_bow")
 	var wait_time:=1.0 if character=="feint" else (0.85 if character=="gentle" else 0.3)
 	if not paw_action and age>wait_time:
 		paw_action=true
@@ -313,9 +364,10 @@ func _paw_pass(room: RoomView) -> void:
 		contact=true
 	if contact and age>wait_time+0.9:
 		room.ball_target=Vector2(position.x-NOSE,room.ball_world.y)
+		if cautious: room.ball_target.x=lerpf(room.ball_world.x,room.ball_target.x,0.55)
 		round_trip=true
 		reply="paw"
-		_enter_state("receive")
+		_enter_state("approach" if cautious else "receive")
 	elif age>wait_time+4: _rest()
 
 func _bring(room: RoomView, s: GameSession, delta: float) -> void:
@@ -364,6 +416,9 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 	var same := s.pet!=null and pet_key==s.pet.pet_id
 	if s.active and s.pet!=null and (not same or outside!=s.in_yard):
 		_reset(s.pet.pet_id,s.in_yard)
+		if outside and room.pet_world.x<340:
+			position=Vector2(210,315)
+			goal=position
 	can_interact=false
 	s.bobik_acting=false
 	if walking_away!=Vector2.INF:
@@ -373,6 +428,7 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 			if room.animator.current=="walk": room.animator.request_clip("idle")
 			walking_away=Vector2.INF
 	if not visible:
+		story.interrupt(room)
 		if state not in ["peek","garden","rest"]: _rest(16)
 		song=0
 		pause=0
@@ -397,17 +453,26 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 	invitation_left=maxf(0,invitation_left-delta)
 	var idle:=1 if fmod(clock,4.2)<0.13 else (3 if fmod(clock,3.8)<0.5 else 0)
 	if room.camera_manual: yield_focus()
-	if state=="paw_pass" and not room.camera_manual and not room._drag_ball and s.activity=="idle" and not sleeping and not lonely and s.invitation.is_empty() and s.writable and not s.busy() and CareEpisode.priority(s.pet).is_empty():
+	if not sleeping and s.writable and memory.get("asleep",false): Memory.wake(s.pet)
+	if sleeping and napped_together and s.writable and not memory.get("asleep",false):
+		napped_together=false
+	var free:=not room.camera_manual and not room._drag_ball and s.activity=="idle" and not sleeping and not lonely and s.invitation.is_empty() and s.writable and not s.busy() and CareEpisode.priority(s.pet).is_empty()
+	if state=="paw_pass" and free:
 		s.bobik_acting=true
 		_paw_pass(room)
 		return
-	if state=="bring" and not room.camera_manual and not room._drag_ball and s.activity=="idle" and not sleeping and not lonely and s.invitation.is_empty() and s.writable and not s.busy() and CareEpisode.priority(s.pet).is_empty():
+	if state=="bring" and free:
 		s.bobik_acting=true
 		_bring(room,s,delta)
 		return
 	if room._drag_ball and state=="return" and not lonely and not sleeping and not s.busy() and CareEpisode.priority(s.pet).is_empty():
 		can_interact=true
 		return
+	if story.walking!=Vector2.INF and story.walking==room.target_world and free:
+		s.bobik_acting=story.advance(self,room,s,delta)
+		return
+	if not free or not calm or song>0 or pause>0:
+		story.interrupt(room)
 	if not calm or lonely or sleeping:
 		if sleeping or lonely: stay_pending=false
 		if not room._drag_ball:
@@ -422,13 +487,17 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 			var to:=GARDEN if outside else (beside if lonely or sleeping else DEN)
 			_travel(to,delta)
 			_pose(22 if age>1.5 and (sleeping or lonely) else (11 if age>1 else 10))
+			if lonely and not sleeping: story.rest_with_leaf(self,room,s)
 			if not outside and position.distance_to(to)<2 and calm_or_rest(s):
 				sprite.flip_h=position.x<room.pet_world.x
-				if sleeping and not napped_together and room.pet_world.distance_to(position)<165:
-					napped_together=true
-					snoozing=true
-					if s.writable: Memory.note(s.pet,"nap")
-					_moment("nap","Nasza pierwsza wspólna drzemka")
+				if sleeping and room.pet_world.distance_to(position)<165:
+					if not napped_together:
+						napped_together=true
+						snoozing=true
+						age=0
+						if s.writable and Memory.share_nap(s.pet):
+							_moment("nap","Nasza pierwsza wspólna drzemka")
+					_pose(_sleep_pose())
 				elif lonely and not sleeping and age<4 and not waiting and s.activity=="idle":
 					waiting=true
 					_respond(room,"head_tilt_stand")
@@ -461,8 +530,12 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 	if not tune.is_empty():
 		_rhythm(room,delta)
 		return
+	if free and not stay_pending and not welcome and state in ["rest","garden","peek","invite"] and story.advance(self,room,s,delta):
+		s.bobik_acting=true
+		return
 	if outside:
-		_travel(GARDEN+Vector2(12 if fmod(clock,12)<5 else -23,0),delta)
+		var at_gate:=clock<3 and room.pet_world.x<340 and s.weather.kind(s)!="sun"
+		_travel(Vector2(190,315) if at_gate else GARDEN+Vector2(12 if fmod(clock,12)<5 else -23,0),delta)
 		_pose(5 if fmod(clock,6)<2 else idle)
 		var butterfly:bool=room.ambient_life.visible and room.ambient_life.sprites.butterfly.visible
 		if butterfly and room.pet_world.distance_to(position)<280:
@@ -483,7 +556,14 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 		s.bobik_acting=true
 		_ritual(room,s,delta)
 		return
+	if state in ["again","enough","pause_ball"]:
+		s.bobik_acting=true
+		_follow_up(room,s,delta)
+		return
 	if state in ["peek","invite"]:
+		shared_once=false
+		encore=false
+		cautious=Memory.familiar(s.pet)
 		if room.pet_world.x<565 or room.pet_world.x>room.ball_world.x-95 or room.animator.pose=="sleep":
 			_rest(18)
 			return
@@ -502,10 +582,10 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 			round_trip=false
 			_enter_state("approach")
 		return
-	if state in ["approach","offer","receive","return","paw_pass"]:
+	if state in ["approach","offer","receive","return","paw_pass","again","enough","pause_ball"]:
 		s.bobik_acting=true
 	if state=="approach":
-		if reply=="nose" and not room.ball_world.is_equal_approx(room.ball_target):
+		if round_trip and not room.ball_world.is_equal_approx(room.ball_target):
 			_pose(2)
 			return
 		if room.ball_world.x<580 or room.ball_world.x>943 or room.pet_world.distance_to(room.ball_world)<88:
@@ -527,20 +607,31 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 				Memory.offer(s.pet,"bobik")
 				memory.erase("left")
 				return_spot=RoomLayout.clamp_walk(room.ball_world-Vector2(61,0))
-				if memory.get("rounds",0)>=2: return_spot.y-=12
+				if cautious:
+					return_spot.y-=8
+					return_spot.x+=16
 				_suggest("tunnel")
 				_moment("ball","Dziś to on mnie zaprosił.")
-			else:
+			elif not shared_once:
 				Memory.answer(s.pet,reply)
+				shared_once=true
 			room.ball_target=return_spot
 			_enter_state("return")
 		return
 	if state=="return":
-		_travel(Vector2(room.ball_target.x+122,position.y),delta)
+		_travel(Vector2(room.ball_target.x+(95 if cautious else 122),position.y),delta)
 		if hop<=0 and position.is_equal_approx(goal):
 			sprite.flip_h=false
 			_pose(idle)
 			waiting=true
+		if waiting and round_trip and age>1.85 and not encore and (s.pet.needs.energy<45 or Memory.familiar(s.pet)):
+			touches=0
+			encore=true
+			if s.pet.needs.energy<45:
+				_respond(room,"idle_lie")
+				_enter_state("enough")
+			else: _enter_state("again")
+			return
 		if age>4:
 			if not round_trip and room.pet_world.x<room.ball_world.x and not room.camera_manual:
 				character=Memory.approach(s.pet)
@@ -576,3 +667,65 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 		_moment("window","Nasze miejsce przy oknie")
 	if clock>=next_meeting and not room.camera_manual and room.ball_world.x>=660 and room.ball_world.x<944 and room.pet_world.x>=565 and room.pet_world.x<room.ball_world.x-95:
 		_enter_state("invite" if Memory.invites(s.pet,randf()) else "peek")
+
+# Only actual contact changes the ball target. A retreat never earns credit.
+func _follow_up(room: RoomView, s: GameSession, delta: float) -> void:
+	if age>10 or room.ball_motion.running:
+		_rest()
+		return
+	if state=="pause_ball":
+		var retreat:=RoomLayout.clamp_walk(room.ball_world+Vector2(156,0))
+		_travel(retreat if age<1.6 else room.ball_world+Vector2(96,0),delta)
+		_pose(24 if age<1.6 else 25)
+		sprite.flip_h=false
+		if age>3:
+			round_trip=false
+			_enter_state("return")
+		return
+	if state=="enough":
+		invitation_left=0
+		if touches==0:
+			var nose:=room.ball_world-Vector2(NOSE,0)
+			_travel(nose,delta)
+			if not position.is_equal_approx(nose): return
+			sprite.flip_h=true
+			_pose(6)
+			if not waiting:
+				waiting=true
+				age=0
+			elif age>0.5:
+				room.ball_target=RoomLayout.clamp_walk(room.ball_world+Vector2(94,0))
+				touches=1
+				age=0
+		else:
+			_travel(_close_to(room),delta)
+			sprite.flip_h=false
+			_pose(30)
+			if age>4: _rest(80)
+		return
+	if touches<2:
+		var to:=room.ball_world+Vector2(NOSE,0)
+		_travel(to,delta)
+		if not position.is_equal_approx(to): return
+		sprite.flip_h=false
+		if not waiting:
+			waiting=true
+			age=0
+		_pose(6 if age>0.24 else 4)
+		if age>0.39:
+			room.ball_target=RoomLayout.clamp_walk(room.ball_world-Vector2(13,0))
+			touches+=1
+			waiting=false
+			age=0
+	else:
+		return_spot=room.ball_target
+		_travel(return_spot+Vector2(94,0),delta)
+		if age<1.3 and hop>0: sprite.frame=29
+		if not waiting and age>0.7:
+			waiting=true
+			_respond(room,"play_bow")
+			_suggest("tunnel")
+		if age>1.4:
+			cautious=true
+			round_trip=false
+			_enter_state("return")

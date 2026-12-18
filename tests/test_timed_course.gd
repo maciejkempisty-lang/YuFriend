@@ -38,6 +38,11 @@ func route(s: GameSession, errors := 0) -> void:
  command(s, errors > 2)
  t.advance(s, 0.7)
 func _initialize() -> void:
+ for target in TimedCourse.TARGETS:
+  check(is_equal_approx(TimedCourse.launch_time(target,target),target), 'centre is fastest')
+  check(is_equal_approx(TimedCourse.launch_time(target,target-0.18),TimedCourse.launch_time(target,target+0.18)), 'symmetric scoring')
+  check(is_equal_approx(TimedCourse.launch_time(target,target-0.35),target+0.35), 'boundary accepted')
+  check(TimedCourse.launch_time(target,0)>target+1.5, 'miss includes penalty')
  var s := game()
  var skills := s.pet.skills.duplicate(true)
  var energy: float = s.pet.needs.energy

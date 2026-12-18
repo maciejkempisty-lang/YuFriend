@@ -107,6 +107,8 @@ func _run() -> void:
 			check(saved.get(game,0)==1,"one memory "+game)
 		if DisplayServer.get_name()!="headless":
 			check(loaded.pet.photos.size()==1 and saved.get("pictures",[]).has("tunnel"),"optional keepsake persists")
+		await variants()
+		await visits()
 		await preload("res://tests/helper_scene.gd").close(app)
 	print("BOBIK UI ",passed," passed, ",failed," failed")
 	quit(1 if failed else 0)
@@ -122,7 +124,7 @@ func together() -> void:
 	var room:=app.room
 	var b:=room.bobik
 	live(4.0)
-	check(b.state=="return" and b.waiting and b.sprite.hframes==24,"Bobik offers a ball")
+	check(b.state=="return" and b.waiting and b.sprite.hframes==36,"Bobik offers a ball")
 	if DisplayServer.get_name()!="headless":
 		b.include_in_photo()
 		room._sync_layers()
@@ -270,3 +272,140 @@ func play() -> void:
 		app._notification(NOTIFICATION_APPLICATION_FOCUS_OUT)
 		check(not panel.visible and not s.bobik_play and Memory.of(s.pet).tunnel==1,"interruption has no result")
 		app._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+
+func variants() -> void:
+	panel.open()
+	await frames()
+	if not panel.visible:
+		check(false,"reopen menu for variations")
+		return
+	await tap(panel.switch_button)
+	check(panel.variants and panel.buttons.has("tunnel"),"variant switch")
+	await shot("variants")
+	for game in Memory.GAMES:
+		await press(game)
+		var r:=panel.run
+		var field:=panel.field
+		var box:=field.get_global_rect()
+		check(r.variant and r.game==game,"opened variant "+game)
+		if r.game!=game: return
+		match game:
+			"tunnel":
+				for i in 3:
+					await press("assist")
+					await advance(1.7)
+					check(r.phase=="catch","await paw")
+					var hit:=box.position+box.size*r.spot(r.lane)
+					if i==0:
+						await shot("catch")
+						finger(root,hit,true)
+						finger(root,hit,false,0,true)
+						check(r.phase=="catch","cancel catch")
+						await press("lane"+str(1-r.lane))
+						await advance(2.1)
+						check(r.phase=="catch" and r.coached and r.step==0,"slower return")
+					var at:=box.position+box.size*Vector2(0.24,0.70)
+					finger(root,at,true)
+					finger(root,hit,true,1)
+					finger(root,hit,false,1)
+					drag(root,hit)
+					finger(root,hit,false)
+					check(r.phase=="caught","drag paw")
+					await advance(2.1)
+			"detective":
+				for i in 3:
+					await advance(3.55)
+					check(r.phase=="wind" and r.wind().length_squared()==1,"adjacent tuft")
+					if i==0: await shot("wind")
+					await advance(1.4)
+					if i==0:
+						var target:=r.target
+						await press(str(r.start_patch))
+						check(r.phase=="wind" and r.target==target,"retry same gust")
+						await advance(2)
+						await press("wind")
+						await advance(2)
+						await press("help")
+						await shot("leaf-help")
+					await press(str(r.target))
+					check(r.phase=="found","leaf found")
+					await advance(1.9)
+			"music":
+				await press("rabbit")
+				check(r.score=="bp" and r.role=="b","whole saved rhythm")
+				await advance(2.4)
+				check(r.phase=="solo","my beat")
+				await press("p")
+				check(r.entered.is_empty(),"wrong note holds place")
+				await press("help")
+				await shot("duet")
+				await press("b")
+				await advance(5.5)
+		check(r.phase=="result" and panel.settled,"variant complete "+game)
+		check(app.safe_rect.grow(1).encloses(panel.card.get_global_rect()),"variant result fits")
+		if r.phase!="result": return
+		if game=="music":
+			await press("again")
+			await advance(3.4)
+			check(r.role=="p" and r.phase=="solo" and r.entered=="b","partner starts on swap")
+			await press("p")
+			await advance(5.5)
+			check(r.phase=="result","replay duet")
+		await tap(panel.leave)
+	await tap(panel.leave)
+	var saved:=Memory.of(s.storage.load_pet().pet)
+	check(saved.rhythm=="bp" and saved.recent==["tunnel","detective","music","tunnel","detective","music"],"replays keep one vote per visit and preserve rhythm")
+
+func visits() -> void:
+	var room:=app.room
+	var story:=room.bobik.story
+	s.weather.override_kind="sun"
+	app._toggle_yard(false)
+	live(5.1)
+	await shot("found")
+	live(3)
+	check(Memory.of(s.pet).get("story")=="leaf","yard leaf found")
+	app._toggle_yard(false)
+	live(7.5)
+	check(story.scene=="choose","choose destination "+story.scene)
+	await shot("choose")
+	var pt:=room.world_to_screen(story.PLACE)
+	var to:=room.world_to_screen(story.SILL)
+	check(room.render_rect.has_point(to) and room.render_rect.has_point(room.world_to_screen(story.TUNNEL)),"both choices in view")
+	room._pointer_down(pt,0)
+	room._pointer_move(to,0)
+	room._pointer_up(to,0,true)
+	check(not story.dragging and story.scene=="choose","cancel leaf")
+	room._pointer_down(pt,0)
+	room._pointer_down(to,1)
+	room._pointer_up(to,1)
+	check(story.dragging and story.scene=="choose","single leaf touch")
+	room._pointer_move(to,0)
+	room._pointer_up(to,0)
+	live(2)
+	check(s.flush() and Memory.of(s.storage.load_pet().pet).get("story")=="sill","choice persisted")
+	app._toggle_yard(false)
+	live(4)
+	app._toggle_yard(false)
+	live(7.0)
+	check(story.scene=="sill","shadow on next visit")
+	await shot("sill")
+	live(7)
+	check(not Memory.of(s.pet).has("story"),"story finished")
+	s.weather.override_kind="after_rain"
+	app._toggle_yard()
+	for i in 720:
+		if app.yard_transition.phase.is_empty(): break
+		live(0.025)
+		app.yard_transition._process(0.025)
+	check(s.in_yard and not s.portal_active,"entered through gate")
+	live(7.5)
+	await shot("rain")
+	live(15)
+	check(Memory.of(s.pet).get("story")=="wet","puddle route %s %d %s" % [story.scene,story.step,room.pet_world])
+	app._toggle_yard(false)
+	live(7.6)
+	check(story.tracks>0,"two kinds of tracks")
+	await shot("tracks")
+	live(7)
+	check(not Memory.of(s.pet).has("story") and story.tracks==0,"tracks fade")

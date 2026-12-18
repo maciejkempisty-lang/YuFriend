@@ -95,7 +95,16 @@ var swap_duration := 0.7
 var tag_x := 0.5
 var tag_from := 0.5
 var tag_target := 0.8
+const DISC_PERFECT := 0.08
+const DISC_CATCH := 0.18
+const JUMP_PEAK := 0.30
+const MIN_THROW := 0.12
+const MAX_POWER := 0.85
+const THROW_FROM := Vector2(0.18, 0.435)
 var disk_power := 0.5
+var disk_loft := 0.0
+var throws: Array[int] = []
+var prior_tap := -1.0
 var throw_preview := false
 var jumped := false
 var jump_at := 0.0
@@ -109,10 +118,20 @@ var feint_next := false
 var tag_offers := 0
 var best_record: Dictionary = {}
 
-func catch_progress() -> float: return clampf(0.68 + wind * 0.10, 0.5, 0.85)
+func catch_progress() -> float: return 0.68 + wind * 0.085
+
 func disk_position_at(t: float) -> Vector2:
-	var arc := sin(t*PI)
-	return Vector2(lerpf(0.18, 0.63 + 0.30 * disk_power, t) + wind * 0.10 * arc, lerpf(0.40,0.65,t) - (0.18+0.15*disk_power)*arc)
+	# A gliding disc loses lift towards the end. Preview, flight and practice
+	# all use the same normalized trajectory, independent of the frame rate.
+	t = clampf(t, 0, 1)
+	var arc := sin(t * PI)
+	# Reserve room above a high catch for the head and the score strip.
+	var lift := 0.065 + 0.046 * disk_power + 0.052 * disk_loft
+	return Vector2(
+		lerpf(THROW_FROM.x, 0.55 + 0.40 * disk_power, t) + wind * 0.07 * arc,
+		THROW_FROM.y - lift * arc + 0.365 * pow(t, 6)
+	)
+
 func disk_attached() -> bool:
 	return caught and phase in ["flight", "land", "result"]
 
@@ -146,6 +165,7 @@ func start(game: String, seed_value: int = 0) -> bool:
 	result_time = 0
 	caught = false
 	wind = _rng.randf_range(-1, 1)
+	if game == "frisbee": wind *= 0.25
 	feint_next = false
 	tag_offers = 0
 	phase = {"passes": "aim", "tag": "run", "cups2": "show", "frisbee": "aim", "freestyle": "ready", "bubbles": "ready"}[game]
@@ -190,15 +210,38 @@ func small_hint() -> void:
 	held = false
 
 func jump_target() -> float:
-	return flight_duration() * catch_progress() - 0.3
+	return flight_duration() * catch_progress() - JUMP_PEAK
+
+func jump_grade(at: float) -> int:
+	var error := absf(at - jump_target()) / flight_duration()
+	return 2 if error <= DISC_PERFECT else (1 if error <= DISC_CATCH else 0)
+
+func _aim_disc(point: Vector2) -> void:
+	var drag := point - _press_point
+	throw_preview = point.is_finite() and drag.length() >= MIN_THROW
+	if throw_preview:
+		disk_power = clampf(drag.length(), 0.15, MAX_POWER)
+		disk_loft = clampf(-drag.y / 0.45, -1.0, 1.0)
+
+func _release_disc(point: Vector2, cancelled: bool) -> void:
+	# Only a press on the field arms a throw. Track the captured finger even
+	# outside the dialog, but never turn an OS cancellation into a throw.
+	if not cancelled and point.is_finite():
+		if phase == "aim" and point.distance_to(_press_point) >= MIN_THROW:
+			if not throw_preview: _aim_disc(point)
+			_begin_flight()
+		elif phase == "flight" and _valid_point(point) and point.distance_to(_press_point) < 0.10:
+			cue()
+	throw_preview = false
 
 func jump_hint() -> String:
-	if not jumped: return "Dotknij Skacz przed znacznikiem."
+	if not jumped: return "Spróbuj skoczyć. Dotknij boiska lub „Skacz!”"
 	if shot_score == 2: return "Idealny chwyt!"
 	if shot_score == 1: return "Złapany! Spróbuj odrobinę " + ("później." if jump_at < jump_target() else "wcześniej.")
 	return "Za wcześnie. Zaczekaj chwilę." if jump_at < jump_target() else "Za późno. Skocz wcześniej."
 
 func _begin_flight() -> void:
+	held = false
 	jumped = false
 	jump_at = 0.0
 	shot_score = 0
@@ -212,6 +255,8 @@ func repeat_throw(shot: Dictionary) -> void:
 	drill = true
 	wind = shot.wind
 	disk_power = shot.power
+	disk_loft = shot.get("loft", 0.0)
+	prior_tap = shot.get("tap", -1.0)
 	phase = "practice"
 
 func advance(delta: float) -> void:
@@ -291,12 +336,14 @@ func advance(delta: float) -> void:
 				phase = "guess"
 				elapsed = 0
 		elif kind == "frisbee":
-			if phase == "flight" and jumped and shot_score > 0 and not caught and elapsed >= jump_at + 0.3:
+			if phase == "flight" and jumped and shot_score > 0 and not caught and elapsed >= jump_at + JUMP_PEAK:
 				caught = true
-				catch_at = elapsed
+				catch_at = jump_at + JUMP_PEAK
 			if phase == "flight" and elapsed >= flight_duration():
 				feedback = jump_hint()
-				last_throw = {"wind": wind, "power": disk_power}
+				held = false
+				throws.append(shot_score)
+				last_throw = {"wind": wind, "power": disk_power, "loft": disk_loft, "tap": jump_at if jumped else -1.0}
 				if shot_score == 0: last_miss = last_throw
 				streak = streak + 1 if shot_score > 0 else 0
 				best_streak = maxi(best_streak, streak)
@@ -312,10 +359,14 @@ func advance(delta: float) -> void:
 				else:
 					phase = "aim"
 					caught = false
-					wind = _rng.randf_range(-1, 1)
+					jumped = false
+					disk_loft = 0.0
+					disk_power = 0.5
+					wind = _rng.randf_range(-1, 1) * minf(1, 0.25 * (rounds + 1))
 					elapsed = 0
 		# A forgotten open round never runs indefinitely.
 		if total >= 90 and phase != "result":
+			throw_preview = false
 			stars = 0
 			_finish(false)
 
@@ -358,16 +409,21 @@ func dog_point() -> Vector2:
 	if kind == "cups2":
 		return Vector2(cup_point(treat_cup).x if phase == "hint" or (phase == "guess" and assisted) else 0.5, 0.91)
 	if kind == "frisbee":
-		var t := clampf(elapsed / flight_duration(), 0, 1) if phase == "flight" else (1.0 if phase in ["land", "result"] else 0.0)
-		var lift := sin(clampf((elapsed - jump_at) / 0.6, 0, 1) * PI) * 0.24 if jumped and phase == "flight" else 0.0
-		var crouch := 0.035 if phase=="flight" and not jumped and absf(elapsed-jump_target()) < 0.22 else 0.0
-		return Vector2(disk_position_at(t).x - 0.04, 0.78 - lift + crouch)
+		var t := 0.0
+		if phase == "flight": t = minf(elapsed / flight_duration(), 1)
+		elif phase in ["land", "result"]: t = 1.0
+		if disk_attached(): t = minf(t, catch_at / flight_duration() + 0.08)
+		return Vector2(disk_position_at(t).x - 0.075, 0.81)
 	return super.dog_point()
 
-func flight_duration() -> float: return 1.8 + disk_power * 1.2
+func returning_disc() -> bool:
+	return phase == "land" and not drill and rounds < 5 and elapsed > 0.28
+
+func flight_duration() -> float: return 1.8 + disk_power * 1.2 + disk_loft * 0.16
 
 func disk_point() -> Vector2:
-	if phase == "aim": return Vector2(0.18, 0.40)
+	if phase in ["aim", "practice"]: return disk_position_at(0.0)
+	if phase in ["land", "result"]: return disk_position_at(1.0)
 	var t := clampf(elapsed / flight_duration(), 0, 1)
 	return disk_position_at(t)
 
@@ -414,11 +470,10 @@ func cue() -> void:
 		phase = "hint"
 		elapsed = 0
 	elif kind == "frisbee" and phase == "flight" and not jumped:
+		held = false
 		jumped = true
 		jump_at = elapsed
-		# The jump peaks 0.3 seconds after the player's tap.
-		var error := absf((elapsed + 0.3) / flight_duration() - catch_progress())
-		shot_score = 2 if error <= 0.08 else (1 if error <= 0.18 else 0)
+		shot_score = jump_grade(elapsed)
 	elif kind not in EXTRA: super.cue()
 
 func press(point: Vector2) -> void:
@@ -442,15 +497,20 @@ func press(point: Vector2) -> void:
 		super.press(point)
 		return
 	if held or not _valid_point(point) or phase == "result": return
-	if (kind == "tag" and phase in ["run", "bow", "feint"]) or (kind == "cups2" and phase == "guess") or (kind == "frisbee" and phase == "aim"):
+	if kind == "frisbee":
+		if phase == "aim" or (phase == "flight" and not jumped):
+			held = true
+			_press_point = point
+		return
+	if (kind == "tag" and phase in ["run", "bow", "feint"]) or (kind == "cups2" and phase == "guess"):
 		held = true
 		_press_point = point
 		_pressed_cup = cup_at(point)
 
 func move(point: Vector2) -> void:
-	if kind == "frisbee" and phase == "aim" and held and _valid_point(point):
-		throw_preview = point.distance_to(_press_point) >= 0.12
-		if throw_preview: disk_power = clampf(point.distance_to(_press_point), 0.15, 0.85)
+	if kind == "frisbee" and held:
+		if phase == "aim": _aim_disc(point)
+		elif not _valid_point(point) or point.distance_to(_press_point) >= 0.10: held = false
 		return
 	if home_round and kind == "cups":
 		trail.move(self, point)
@@ -477,9 +537,10 @@ func release(point: Vector2, cancelled: bool = false) -> void:
 		return
 	if not held: return
 	held = false
-	if cancelled or not _valid_point(point):
-		throw_preview = false
+	if kind == "frisbee":
+		_release_disc(point, cancelled)
 		return
+	if cancelled or not _valid_point(point): return
 	if kind == "passes" and point.distance_to(passes.ORIGIN) > 0.09:
 		passes.launch(point)
 		phase = "return"
@@ -501,12 +562,23 @@ func release(point: Vector2, cancelled: bool = false) -> void:
 		selected_cup = _pressed_cup
 		stars = (2 if assisted or eliminated >= 0 else 3) if selected_cup == treat_cup else 0
 		_finish(stars > 0)
-	elif kind == "frisbee" and phase == "aim":
-		if not throw_preview:
-			if point.distance_to(_press_point) < 0.12: return
-			disk_power = clampf(point.distance_to(_press_point), 0.15, 0.85)
-		throw_preview = false
-		_begin_flight()
+
+func _frisbee_hint() -> String:
+	if phase == "practice":
+		if prior_tap >= 0: return "Ten sam tor i wiatr.\nKreska pokazuje poprzedni skok."
+		return "Ten sam tor i wiatr.\nĆwicz bez zmiany rekordu."
+	if phase == "result":
+		if drill: return "Trening · " + feedback
+		if rounds < 5: return "Czas minął. Spróbujemy jeszcze raz?"
+		return "Wynik %d/10 pkt · rekord %d/10\nZłapane dyski · %d/5" % [score, int(best_record.get("score", 0)), rounds - throws.count(0)]
+	if phase == "land": return feedback
+	if phase == "aim":
+		if throw_preview: return "Puść, żeby rzucić.\nCofnij palec, żeby anulować."
+		return "Przeciągnij i puść.\nRuch w górę podnosi tor lotu."
+	if jumped: return jump_hint() if caught or elapsed >= jump_at + JUMP_PEAK else "Gloria leci po dysk!"
+	if jump_grade(elapsed) == 2: return "Teraz! Dotknij boiska lub „Skacz!”"
+	if elapsed > jump_target(): return "Jeszcze zdążysz!" if jump_grade(elapsed) > 0 else "Dysk już minął cel."
+	return "Dotknij boiska lub „Skacz!”,\ngdy znacznik trafi na gwiazdkę."
 
 func hint() -> String:
 	if home_round and kind == "cups": return trail.hint(phase)
@@ -525,10 +597,7 @@ func hint() -> String:
 			return "Celne rzuty %d/3 · rekord %d/3" % [score, int(best_record.get("score", 0))]
 		if phase == "return": return passes.tip if passes.elapsed >= passes.FLIGHT else "Już biegnę!"
 		return "Przeciągnij piłkę do obręczy i puść." if rounds == 0 else "Obręcz się rusza. Puść piłkę nad celem."
-	if kind == "frisbee" and drill:
-		if phase == "practice": return "Ten sam wiatr i siła. Przećwicz skok bez zmiany rekordu."
-		if phase in ["land", "result"]: return "Próba · " + feedback
-		return "Dotknij Skacz, zanim dysk doleci do celu." if not jumped else "Skok!"
+	if kind == "frisbee": return _frisbee_hint()
 	if kind == "bubbles":
 		if alternate and phase == "ready": return "Przytrzymaj przez chwilę i puść w obręczy. Cel zmienia stronę po każdej bańce."
 		if alternate and phase != "result":
@@ -546,22 +615,26 @@ func hint() -> String:
 		return "%s · %s · seria %d · %d s" % [next, feedback, dance_combo, ceili(dance_duration() - total)]
 	if kind not in EXTRA: return super.hint()
 	if phase == "result":
-		var detail := "Złapania: %d/3" % score if kind == "tag" else ("Chwyty: %d/10 pkt" % score if kind == "frisbee" else ("Dobry kubek!" if success else "Smakołyk był pod innym kubkiem."))
+		var detail := "Złapania: %d/3" % score if kind == "tag" else ("Dobry kubek!" if success else "Smakołyk był pod innym kubkiem.")
 		var record_detail := ""
 		if kind == "tag" and float(best_record.get("seconds", 0)) > 0: record_detail = " · %.1f s" % best_record.seconds
-		elif kind == "frisbee": record_detail = " · %d/10 pkt. Seria %d." % [int(best_record.get("score", 0)), best_streak]
 		elif kind == "cups2": record_detail = " · poziom %d" % int(best_record.get("score", 0))
 		return "%s · %d/3 gwiazdki. Rekord: %d/3%s." % [detail, stars, int(best_record.get("stars", 0)), record_detail]
 	if kind == "tag" and phase == "run" and elapsed < 1.1 and not feedback.is_empty(): return feedback
 	if kind == "cups2" and phase == "guess" and eliminated >= 0 and not assisted: return "Przekreślony jest pusty. Wybierz z dwóch lub poproś o nos."
 	if kind == "tag": return "%d s · %d/3. %s" % [ceili(clock_left), score, "TERAZ! Dotknij pieska w ukłonie." if phase == "bow" else ("Zmyłka — poczekaj na napis TERAZ!" if phase == "feint" else "Poczekaj na pełny ukłon i napis TERAZ!")]
 	if kind == "cups2": return {"show": "Zapamiętaj kubek ze smakołykiem.", "shuffle": "Śledź kubek podczas tasowania…", "guess": "Wskaż kubek lub poproś o podpowiedź (2 zamiast 3 gwiazdek).", "hint": "Piesek węszy przy właściwym kubku."}.get(phase, "")
-	if phase=="flight" and not jumped and absf(elapsed-jump_target()) < 0.20: return "Teraz! Dotknij Skacz!"
-	return "Rzut %d/5 · Wiatr %s %d%% · %s" % [mini(rounds + 1, 5), "→" if wind >= 0 else "←", roundi(absf(wind) * 100), {"aim": "Przeciągnij i puść, żeby rzucić dyskiem.", "flight": "Złapany! Lądujemy z dyskiem." if caught else ("Skok!" if jumped else "Dotknij Skacz, zanim dysk dotrze do znacznika!"), "land": feedback}.get(phase, "")]
+	return ""
 
 func reset() -> void:
 	super.reset()
 	throw_preview = false
+	throws.clear()
+	prior_tap = -1.0
+	caught = false
+	catch_at = 0.0
+	disk_power = 0.5
+	disk_loft = 0.0
 	best_record = {}
 	score = 0
 	rounds = 0

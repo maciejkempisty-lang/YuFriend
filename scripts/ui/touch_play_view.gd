@@ -10,6 +10,8 @@ var rhythm_enabled := true
 var rhythm_player := AudioStreamPlayer.new()
 var _last_pad := -1
 var _returning := false
+var _frisbee := preload("res://scripts/ui/frisbee_field.gd").new()
+var _disc_caught := false
 var _last_beat := -1
 var _last_dance_index := -1
 var _last_dance_clip := ""
@@ -48,20 +50,31 @@ func _ready() -> void:
 	click.data = samples
 	rhythm_player.stream = click
 	add_child(puppy)
-	RenderingServer.frame_pre_draw.connect(_sync_bubble_mouth)
+	RenderingServer.frame_pre_draw.connect(_sync_mouth)
 	add_child(prop_layer)
 	prop_layer.z_index = 5
 	prop_layer.draw.connect(_draw_disk)
 	puppy.set_skin(load("res://data/skins/puppy_pixel.tres"))
 	puppy.request_clip("play_bow")
 	gui_input.connect(_on_input)
+	resized.connect(_cancel_disc_gesture)
 	visibility_changed.connect(func():
 		if not is_visible_in_tree():
 			rhythm_player.stop()
 			_pointer = -1
 			if model != null: model.release(Vector2.ZERO, true))
 
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED]:
+		_cancel_disc_gesture()
+
+func _cancel_disc_gesture() -> void:
+	if model == null or model.kind != "frisbee" or _pointer == -1: return
+	_pointer = -1
+	model.release(Vector2.ZERO, true)
+
 func begin_round() -> void:
+	_disc_caught = false
 	_pointer = -1
 	_last_pad = -1
 	_last_phase = ""
@@ -76,7 +89,7 @@ func begin_round() -> void:
 
 func _process(delta: float) -> void:
 	if model == null or not is_visible_in_tree() or model.kind.is_empty(): return
-	clip_contents = model.kind == "bubbles" or model.home_round
+	clip_contents = model.kind in ["bubbles", "frisbee"] or model.home_round
 	puppy.modulate = Color("d4d7f0") if night and model.kind in ["bubbles", "tag", "frisbee"] else Color.WHITE
 	puppy.visible = model.kind in ["tug", "cups", "cups2", "tag", "frisbee", "freestyle", "bubbles", "passes"]
 	puppy.scale = Vector2.ONE * minf(size.x / 640.0, 0.55)
@@ -146,14 +159,23 @@ func _process(delta: float) -> void:
 				clip = "walk"
 				point = puppy.position.move_toward(point, delta * size.x * 0.9)
 		puppy.position = point
-	elif model.kind in ["tag", "frisbee"]:
+	elif model.kind == "tag":
 		var game := model as SkillPlaySystem
 		puppy.scale *= 0.85
 		var point := game.dog_point() * size
 		if absf(point.x - puppy.position.x) > 0.1: puppy.facing_left = point.x < puppy.position.x
 		puppy.position = point
-		if game.kind == "frisbee": puppy.facing_left = false
-		clip = "head_tilt_stand" if game.phase == "feint" else "play_bow" if game.phase == "bow" else ("run" if game.phase in ["run", "flight"] else "idle")
+		clip = "head_tilt_stand" if game.phase == "feint" else "play_bow" if game.phase == "bow" else "run"
+	elif model.kind == "frisbee":
+		var disc := model as SkillPlaySystem
+		puppy.scale *= 0.85
+		puppy.facing_left = disc.returning_disc()
+		if disc.phase == "flight" and _last_phase != "flight": effect.emit("disc")
+		if disc.disk_attached() and not _disc_caught: effect.emit("happy")
+		_disc_caught = disc.disk_attached()
+		if disc.phase == "aim": clip = "play_bow" if disc.held else "idle"
+		elif disc.phase == "flight": clip = "run"
+		else: clip = "head_tilt_stand"
 	else:
 		puppy.facing_left = false
 		puppy.position = Vector2(size.x * (0.19 + (model.tug_handle.x - 0.60) * 0.16), size.y * 0.67)
@@ -162,15 +184,16 @@ func _process(delta: float) -> void:
 	if model.phase == "result": clip = "tail_wag_stand" if model.success else "head_tilt_stand"
 	if model.kind == "frisbee":
 		var disc := model as SkillPlaySystem
-		if disc.disk_attached(): clip = "treat_take_stand"
-		elif disc.phase == "flight" and not disc.jumped and absf(disc.elapsed-disc.jump_target()) < 0.22: clip = "play_bow"
+		if disc.returning_disc(): clip = "run"
+		elif disc.disk_attached(): clip = "treat_take_stand"
+		elif disc.phase == "flight" and not disc.jumped and disc.jump_grade(disc.elapsed) == 2: clip = "play_bow"
 	if _last_phase != model.phase or _last_kind != model.kind or (clip != _last_dance_clip if model.kind == "freestyle" else (puppy.current != clip and puppy.pending != clip)):
 		_last_dance_clip = clip
 		_last_phase = model.phase
 		_last_kind = model.kind
 		if model.kind in ["tag", "frisbee", "bubbles", "tug", "passes"]: puppy.remaining = 0
 		puppy.request_clip(clip)
-	_sync_bubble_mouth()
+	_sync_mouth()
 	queue_redraw()
 	prop_layer.queue_redraw()
 
@@ -185,7 +208,7 @@ func _on_input(event: InputEvent) -> void:
 		accept_event()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed: _down(event.position, -2)
-		else: _up(event.position, -2)
+		else: _up(event.position, -2, event.canceled)
 		accept_event()
 	elif event is InputEventMouseMotion and _pointer == -2:
 		_move(event.position, -2)
@@ -430,25 +453,8 @@ func _draw_yard_game() -> void:
 		draw_circle(center + Vector2(25, -22), 8, Color("d78952"))
 		if game.phase == "bow": draw_string(font, Vector2(12, 28), "TERAZ!", HORIZONTAL_ALIGNMENT_CENTER, size.x - 24, 20, Color("fff5d8") if night else Color("244f3d"))
 	elif game.kind == "frisbee":
-		var preview := game.phase == "aim" and game.held and game.throw_preview
-		if preview or game.phase in ["practice", "flight", "land", "result"]:
-			for i in range(1,21):
-				var dot := game.disk_position_at(i/21.0)*size
-				draw_circle(dot,3,Color("3a5249"))
-				draw_circle(dot,2,Color("fff1c8"))
-			if game.phase == "flight" and not game.disk_attached():
-				var floor_point := Vector2(game.disk_point().x*size.x,0.84*size.y)
-				draw_line(floor_point-Vector2(12,0),floor_point+Vector2(12,0),Color("27483b88"),5)
-				var remaining := game.jump_target() - game.elapsed
-				if not game.jumped and absf(remaining)<0.20:
-					draw_arc(game.dog_point()*size-Vector2(0,20),37,0,TAU,32,Color("fffad4"),4,true)
-		if game.phase in ["land", "result"] and game.jumped:
-			var spot := game.disk_position_at(clampf((game.jump_at + 0.3) / game.flight_duration(), 0, 1)) * size
-			draw_circle(spot, 8, Color("794021"))
-			draw_circle(spot, 5, Color("ffce7e"))
-		if preview or game.phase in ["flight", "land", "result", "practice"]:
-			var target := game.disk_position_at(game.catch_progress()) * size
-			draw_arc(target, 22, 0, TAU, 32, Color("f7f3ce"), 3, true)
+		_frisbee.draw_field(self, game, puppy, night)
+		return
 	if game.phase == "result" and not game.drill:
 		draw_style_box(_mat, Rect2(8, 8, size.x - 16, 42))
 		draw_string(font, Vector2(12, 36), "%d / 3 gwiazdki" % game.stars, HORIZONTAL_ALIGNMENT_CENTER, size.x - 24, 20, Color("315d49"))
@@ -497,18 +503,7 @@ func _draw_disk() -> void:
 		return
 	if model == null or model.kind != "frisbee": return
 	var game := model as SkillPlaySystem
-	var point := game.disk_point() * size
-	if game.disk_attached():
-		point = puppy.transform * puppy.mouth_point()
-		if game.phase == "flight":
-			var contact := game.disk_position_at(game.catch_at / game.flight_duration()) * size
-			point = contact.lerp(point, clampf((game.elapsed - game.catch_at) / 0.10, 0, 1))
-	elif game.phase in ["land", "result"]:
-		point = Vector2(game.disk_position_at(1.0).x, 0.82) * size
-	prop_layer.draw_set_transform(point, 0.12 if game.disk_attached() else game.elapsed * 3, Vector2(1, 0.4))
-	prop_layer.draw_circle(Vector2.ZERO, 15, Color("f3c565"))
-	prop_layer.draw_arc(Vector2.ZERO, 11, 0, TAU, 32, Color("9a613b"), 3, true)
-	prop_layer.draw_set_transform(Vector2.ZERO)
+	_frisbee.draw_disc(prop_layer, size, game, puppy)
 
 func _draw_dance() -> void:
 	var game := model as SkillPlaySystem
@@ -578,7 +573,10 @@ func _bubble_circle(point: Vector2, radius_value: float, gold: bool) -> void:
 	prop_layer.draw_arc(point, radius_value, 0, TAU, 40, Color("f5d16d") if gold else Color("e1f7fb"), 2, true)
 	prop_layer.draw_arc(point, radius_value - 4, PI * 1.1, PI * 1.6, 12, Color.WHITE, 2, true)
 
-func _sync_bubble_mouth() -> void:
+func _sync_mouth() -> void:
+	if model != null and model.kind == "frisbee" and is_visible_in_tree():
+		_frisbee.position_dog(size, model as SkillPlaySystem, puppy)
+		return
 	if model == null or model.kind != "bubbles": return
 	# Sprite animation advances after the parent UI tick. Align again before
 	# drawing, so collision and the visible mouth share the same frame.

@@ -46,6 +46,7 @@ var water_splash_button: Button
 var water_big_button: Button
 var yard_rest_stop: Button
 var course_meter: CourseTimingView
+var _golden_cue := false
 var course_action: Button
 var course_stop: Button
 var water_shake_button: Button
@@ -455,7 +456,7 @@ func _sync_yard_actions() -> void:
 		_fit_room()
 	var occupied := session.in_yard and (session.busy() or not session.invitation.is_empty() or session.visitors.active() or YardRoutines.has_mess(session))
 	care_actions.visible = not occupied and not yard_menu.visible
-	var layout_key := "%s|%s|%s" % [care_actions.visible, session.in_yard and session.visitors.active(), yard_menu.visible]
+	var layout_key := "%s|%s|%s|%s" % [care_actions.visible, session.in_yard and session.visitors.active(), yard_menu.visible, session.timed_course.active()]
 	if layout_key != _yard_layout_key:
 		_yard_layout_key = layout_key
 		_fit_room()
@@ -952,6 +953,7 @@ func _build_care() -> VBoxContainer:
 	course_meter = CourseTimingView.new()
 	course_meter.model = session.timed_course
 	course_meter.session = session
+	course_meter.attach(room, bold_font)
 	box.add_child(course_meter)
 	course_meter.hide()
 	var actions := HBoxContainer.new()
@@ -1415,7 +1417,7 @@ func _build_play_dialogs() -> void:
 	var actions := HBoxContainer.new()
 	actions.custom_minimum_size.y = 44
 	content.add_child(actions)
-	play_cue = _button("Szukaj!", session.play_cue, true)
+	play_cue = _button("Szukaj!", _play_cue_pressed, true)
 	play_again = _button("Jeszcze raz", _play_again, true)
 	play_option = _button("", _play_option)
 	for button in [play_cue, play_again, play_option]:
@@ -1568,7 +1570,8 @@ func _play_choices() -> void:
 	play_again.visible = done
 	play_again.text = "Jeszcze raz"
 	play_again.disabled = not done or (session.busy() and session.activity != "happy")
-	play_option.visible = false
+	# Hiding and immediately showing a held button drops its pending release.
+	if not done: play_option.hide()
 	dance_options.visible = game.kind == "freestyle" and game.phase == "ready" and game.dance_skills.size() > 1 and "wag" not in game.dance_skills
 	if dance_options.visible:
 		dance_length.visible = game.max_steps() > 4
@@ -1576,9 +1579,6 @@ func _play_choices() -> void:
 		dance_length.accessibility_name = "Zmień czas układu, obecnie %d sekund" % int(game.dance_duration())
 		dance_finale.text = "Finał · " + game.dance_label(game.dance_notes[-1])
 		dance_finale.accessibility_name = "Zmień zakończenie. " + dance_finale.text
-	if game.kind == "frisbee" and game.phase == "practice":
-		play_cue.show()
-		play_cue.text = "Powtórz rzut"
 	if game.home_round and game.kind == "cups2" and game.phase == "ready":
 		play_cue.show()
 		play_cue.text = "Tasuj"
@@ -1597,6 +1597,7 @@ func _play_choices() -> void:
 		var issue := CareEpisode.play_issue(session.pet)
 		if not issue.is_empty():
 			play_again.hide()
+			play_option.hide()
 			play_hint.text = issue
 			return
 	var label := ""
@@ -1618,6 +1619,34 @@ func _play_choices() -> void:
 	if game.home_round and not _repeat_option(game): label = "Zmień grę"
 	play_option.visible = not label.is_empty()
 	play_option.text = label
+
+func _play_cue_pressed() -> void:
+	var game := session.play
+	if game.kind == "frisbee" and game.held: return
+	if game.kind == "frisbee" and game.phase == "aim":
+		# A stationary option for one-handed play uses the regular throw path.
+		session.play_press(SkillPlaySystem.THROW_FROM)
+		session.play_release(SkillPlaySystem.THROW_FROM + Vector2(0.5, 0))
+	else:
+		session.play_cue()
+
+func _frisbee_controls() -> void:
+	var game := session.play
+	if session.pregame_idle < GameSession.PREGAME_WARNING:
+		var hint := game.hint()
+		if play_hint.text != hint: play_hint.text = hint
+	play_cue.visible = game.phase != "result"
+	play_cue.disabled = game.held or game.phase == "land" or (game.phase == "flight" and game.jumped)
+	var label := "Skacz!"
+	match game.phase:
+		"aim": label = "Rzuć prosto"
+		"practice": label = "Powtórz rzut"
+		"land":
+			label = "+%d pkt" % game.shot_score if game.caught else "Pudło"
+			if game.streak >= 2: label += " · Seria %d" % game.streak
+		"flight":
+			if game.jumped: label = "Skok!" if not game.caught else "+%d pkt" % game.shot_score
+	if play_cue.text != label: play_cue.text = label
 
 func _show_touch_game(kind: String) -> void:
 	play_menu.hide()
@@ -1687,7 +1716,7 @@ func _fit_room() -> void:
 	var warning_space := 46.0 if footer_label.visible else 0.0
 	# Outdoors the panel holds instructions and context actions; it shrinks when
 	# an activity hides the care buttons instead of leaving an empty card.
-	var yard_height := 152.0 if session.timed_course.active() else (192.0 if care_actions.visible or yard_menu.visible else (160.0 if session.visitors.active() else 112.0))
+	var yard_height := 190.0 if session.timed_course.active() else (192.0 if care_actions.visible or yard_menu.visible else (160.0 if session.visitors.active() else 112.0))
 	# Keep the camera stable when a message moves between the card and the panel.
 	var panel_height := (yard_height if session.in_yard else 192.0) if selected_tab == "care" else 274.0
 	if selected_tab == "care" and reunion_link.visible: panel_height += 14
@@ -2113,20 +2142,24 @@ func _refresh() -> void:
 	play_hint.text = session.play.hint()
 	if session.pregame_idle >= GameSession.PREGAME_WARNING:
 		play_hint.text = "Czas na sen. Za chwilę wrócę do legowiska. Zabawę możemy zacząć po pobudce."
-	play_cue.disabled = false
-	play_cue.visible = (session.play.kind == "cups" and session.play.phase in ["ready", "found"]) or (session.play.kind == "tug" and session.play.phase == "demo_done")
-	play_cue.text = "Zagraj rundę" if session.play.kind == "tug" else ("Brawo!" if session.play.phase == "found" else "Szukaj!")
-	if session.play.kind in SkillPlaySystem.EXTRA:
-		play_cue.visible = (session.play.kind == "cups2" and session.play.phase == "guess" and not session.play.assisted) or (session.play.kind == "frisbee" and session.play.phase == "flight" and not session.play.jumped)
-		play_cue.text = "Podpowiedz" if session.play.kind == "cups2" else "Skacz!"
-		if session.play.kind == "freestyle":
-			play_cue.visible = session.play.phase in ["ready", "dance"]
-			play_cue.text = "Zaczynamy!" if session.play.phase == "ready" else "W rytm!"
-			play_cue.disabled = session.play.phase == "dance" and not session.play.dance_listening()
-		else: play_cue.disabled = false
-		if session.play.kind == "bubbles":
-			play_cue.visible = session.play.phase == "ready"
-			play_cue.text = "Puszczamy bańki!"
+	# Keep the touch target alive across the session's periodic refresh.
+	if session.play.kind == "frisbee":
+		_frisbee_controls()
+	else:
+		play_cue.disabled = false
+		play_cue.visible = (session.play.kind == "cups" and session.play.phase in ["ready", "found"]) or (session.play.kind == "tug" and session.play.phase == "demo_done")
+		play_cue.text = "Zagraj rundę" if session.play.kind == "tug" else ("Brawo!" if session.play.phase == "found" else "Szukaj!")
+		if session.play.kind in SkillPlaySystem.EXTRA:
+			play_cue.visible = session.play.kind == "cups2" and session.play.phase == "guess" and not session.play.assisted
+			play_cue.text = "Podpowiedz"
+			if session.play.kind == "freestyle":
+				play_cue.visible = session.play.phase in ["ready", "dance"]
+				play_cue.text = "Zaczynamy!" if session.play.phase == "ready" else "W rytm!"
+				play_cue.disabled = session.play.phase == "dance" and not session.play.dance_listening()
+			else: play_cue.disabled = false
+			if session.play.kind == "bubbles":
+				play_cue.visible = session.play.phase == "ready"
+				play_cue.text = "Puszczamy bańki!"
 	practice_back.disabled = session.training.phase != "idle" or session.busy(false)
 	_play_choices()
 	room.mood_walk_speed = session.walk_speed()
@@ -2247,7 +2280,16 @@ func _refresh() -> void:
 		yard_invite_accept.disabled = not YardInvitations.options(session).has(session.invitation.kind)
 	var timed := session.timed_course.active()
 	var on_course := session.in_yard and (session.course.active() or timed)
-	course_meter.visible = timed and session.timed_course.phase == "cue"
+	if course_meter.visible != timed:
+		if not timed and _golden_cue: _course_signal(false)
+		if timed and (room.overview or room.camera_manual): room.focus_pet()
+		room.overview_button.visible = not timed
+		room.timed_run = timed
+		room._update_room_hint()
+		care_status.add_theme_font_size_override("font_size", 14 if timed else 12)
+		course_action.size_flags_stretch_ratio = 1.65 if timed else 1.0
+		course_meter.visible = timed
+	yard_button.visible = not timed
 	room.yard_course.playing = on_course
 	room.yard_course.queue_redraw()
 	course_action.visible = on_course
@@ -2256,13 +2298,11 @@ func _refresh() -> void:
 		sniff_button.hide()
 		yard_bath_button.hide()
 		yard_command_button.hide()
-		care_status.text = session.course.hint()
-		course_action.text = "Pochwal" if session.course.phase == "praise" else ("Zostań" if session.course.phase in ["stay_ready", "stay"] else "Skacz")
-		course_action.disabled = session.course.phase not in ["jump_ready", "stay_ready", "praise"]
-		if timed:
-			care_status.text = session.timed_course.hint()
-			course_action.text = TimedCourse.COMMANDS[session.timed_course.segment]
-			course_action.disabled = not session.timed_course.can_cue()
+		if timed: _timing_prompt()
+		else:
+			care_status.text = session.course.hint()
+			course_action.text = "Pochwal" if session.course.phase == "praise" else ("Zostań" if session.course.phase in ["stay_ready", "stay"] else "Skacz")
+			course_action.disabled = session.course.phase not in ["jump_ready", "stay_ready", "praise"]
 	var resting_outside := session.in_yard and session.yard_rest.active()
 	if session.yard_rest.phase == "drink": room.animator.facing_left = false
 	room.yard_rest.drinking = session.yard_rest.phase == "drink" and session.yard_rest.drink_stage == 1
@@ -2540,10 +2580,12 @@ func _process(delta: float) -> void:
 	var dancing := session.play.kind == "freestyle" and session.play.phase == "dance"
 	play_view.rhythm_enabled = music.enabled and app_foreground and not session.suspended
 	if dancing: play_cue.disabled = not session.play.dance_listening()
+	if play_dialog.visible and session.play.kind == "frisbee": _frisbee_controls()
 	var quiet_music := not app_foreground or dancing
 	if music.backgrounded != quiet_music: music.set_backgrounded(quiet_music)
 	yard_menu.sync()
 	room.yard_course.pace(session.timed_course,room.animator)
+	if session.timed_course.active(): _timing_prompt()
 	room.bobik.update(room,session,delta,app_foreground and room.visible and selected_tab == "care" and not _dialog_open() and not room.overview)
 	if first_meeting != null and first_meeting.visible: _position_dialog(first_meeting, Vector2i(340, 330))
 	reminder_poll -= delta
@@ -2634,7 +2676,7 @@ func _position_feedback() -> void:
 		card_shown and (companion_data.get("kind") == "invitation" or message_label.text == companion_label.text))
 	bubble.visible = (not yard_instruction and not _dialog_open() and not session.portal_active and bubble_left > 0
 		and on_screen and not session.fetch.catching and not session.hide_game.active() and not card_feedback)
-	gain_label.visible = not _dialog_open() and gain_left > 0 and on_screen and not session.hide_game.active()
+	gain_label.visible = not _dialog_open() and not session.timed_course.active() and gain_left > 0 and on_screen and not session.hide_game.active()
 	var pet_bounds := room.pet_screen_bounds()
 	var head := Vector2(pet_bounds.get_center().x, pet_bounds.position.y)
 	var obstacles: Array[Rect2] = [pet_bounds.grow(12)]
@@ -2736,6 +2778,26 @@ func _toggle_yard(animated: bool = true) -> void:
 		gain_left = 0
 		gain_label.hide()
 		if room.in_yard != session.in_yard: room.set_yard(session.in_yard)
+
+func _course_signal(on: bool) -> void:
+	_golden_cue = on
+	course_action.add_theme_stylebox_override("normal", _style(Color("ffce59") if on else SOFT, 14, 10))
+	course_action.add_theme_stylebox_override("hover", _style(Color("ffe28a") if on else Color("e5dff9"), 14, 10))
+
+func _timing_prompt() -> void:
+	var game := session.timed_course
+	var label: String = game.COMMANDS[game.segment]
+	if game.phase == "countdown": label = "Start za %d" % maxi(1, ceili(3 - game.phase_time))
+	elif game.phase == "approach": label = "Na start…"
+	elif game.in_target(): label = "Teraz · " + label
+	elif game.phase == "penalty": label = "Wracamy…"
+	elif game.judged: label = "Pudło" if game.missed else game.feedback
+	if course_action.text != label: course_action.text = label
+	if game.in_target() != _golden_cue:
+		_course_signal(game.in_target())
+	course_action.disabled = not game.can_cue()
+	var line := game.hint()
+	if care_status.text != line: care_status.text = line
 
 func _course_action() -> void:
 	if session.timed_course.active():
@@ -3133,26 +3195,53 @@ func _stop_course() -> void:
 
 func _show_timed_course_result(message: String) -> void:
 	var result := AcceptDialog.new()
-	result.title = "Tor na czas"
-	result.dialog_autowrap = true
-	result.dialog_text = message
+	var game := session.timed_course
+	var extended := game.longer
+	result.title = "Długi slalom" if extended else "Tor na czas"
 	result.ok_button_text = "Gotowe"
-	var extended := session.timed_course.longer
-	var replay := result.add_button("Jeszcze raz", true)
-	if extended: result.title = "Długi slalom"
-	replay.custom_minimum_size.y = 46
-	replay.pressed.connect(func():
-		result.hide()
-		result.queue_free()
-		session.timed_course.start(session, extended))
 	add_child(result)
+	var card := VBoxContainer.new()
+	card.add_theme_constant_override("separation", 7)
+	result.add_child(card)
+	if game.stars > 0:
+		var record := game.record_saved and (game.prior_best == 0 or game.record_time < game.prior_best)
+		var heading := "Nowy rekord!" if record and game.prior_best > 0 else ("Czysty bieg!" if game.stars == 3 else "Meta!")
+		var score := _label("%s   %.2f s" % [heading, game.elapsed], 21, ACCENT, true)
+		card.add_child(score)
+		var detail := "Rekord %.2f s" % game.record_time if game.record_saved else "Nie zapisano rekordu"
+		if record and game.prior_best > 0: detail = "Poprawa o %.2f s" % (game.prior_best - game.elapsed)
+		card.add_child(_label("★".repeat(game.stars) + "☆".repeat(3-game.stars) + "    " + detail, 15, INK, true))
+		for i in 3:
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 4)
+			var title := _label(game.STATIONS[i], 14, INK, true)
+			title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			row.add_child(title)
+			var grade := game.grades[i]
+			var grade_text: String = ["+1,5 s", "Dobrze", "Idealnie"][grade]
+			row.add_child(_label(grade_text, 14, Color("a54431") if grade == 0 else Color("286557"), true))
+			var split := _label("%.2f s" % game.splits[i], 14, INK, true)
+			split.custom_minimum_size.x = 68
+			split.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			row.add_child(split)
+			card.add_child(row)
+	else:
+		var summary := _label(message, 16, INK, true)
+		summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		summary.custom_minimum_size = Vector2(220, 92)
+		card.add_child(summary)
+	var replay := _button("Jeszcze raz", _run_again.bind(result, extended, -1), true)
+	card.add_child(replay)
+	var drill := _button("Poćwicz · " + game.STATIONS[game.hardest], _run_again.bind(result, extended, game.hardest))
+	card.add_child(drill)
+	card.add_child(_button("Krótki tor" if extended else "Dłuższy slalom", _run_again.bind(result, not extended, -1)))
 	result.confirmed.connect(result.queue_free)
 	result.canceled.connect(result.queue_free)
-	var training := result.add_button("Ćwicz",true)
-	training.custom_minimum_size.y = 46
-	training.pressed.connect(func():
-		result.hide()
-		result.queue_free()
-		session.timed_course.start(session, extended, session.timed_course.hardest))
-	result.popup_centered(Vector2i(300, 340))
-	_position_dialog(result, Vector2i(370, 395))
+	_prepare_card_dialog(result)
+	result.popup()
+	_position_dialog(result, Vector2i(348, 444 if game.stars else 404))
+
+func _run_again(dialog: AcceptDialog, extended: bool, drill: int) -> void:
+	dialog.hide()
+	dialog.queue_free()
+	session.timed_course.start(session, extended, drill)

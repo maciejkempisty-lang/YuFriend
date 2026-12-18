@@ -13,6 +13,10 @@ var title: Label
 var ribbon: Label
 var hint: Label
 var leave: Button
+var switch_button: Button
+var variants:=false
+var turn:=-1
+var chosen: Array=[]
 var buttons := {}
 var last_safe := Rect2()
 var owner_id := ""
@@ -47,6 +51,10 @@ func setup(ui: GameUI) -> void:
 	title.size_flags_horizontal=SIZE_EXPAND_FILL
 	title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	head.add_child(title)
+	switch_button=app._button("Warianty",_switch,true)
+	switch_button.add_theme_font_size_override("font_size",13)
+	switch_button.size_flags_horizontal=SIZE_SHRINK_END
+	head.add_child(switch_button)
 	leave=app._button("Wróć",_back)
 	leave.size_flags_horizontal=SIZE_SHRINK_END
 	head.add_child(leave)
@@ -105,6 +113,9 @@ func open(key: String="") -> void:
 	owner_id=s.pet.pet_id
 	file=s.storage.path
 	s.bobik_play=true
+	variants=false
+	turn+=1
+	chosen.clear()
 	field.outside=s.in_yard
 	app.room.bobik.invitation_left=0
 	offer.hide()
@@ -128,6 +139,11 @@ func _back() -> void:
 	if run.game.is_empty(): close()
 	else: _home()
 
+func _switch() -> void:
+	if not visible or pending or not run.game.is_empty(): return
+	variants=not variants
+	_home()
+
 func _home() -> void:
 	field.reset_input()
 	run.game=""
@@ -143,7 +159,7 @@ func _start(key: String) -> void:
 	field.reset_input()
 	settled=false
 	notice=""
-	run.begin(key,Memory.of(app.session.pet).get("rhythm",""))
+	run.begin(key,Memory.of(app.session.pet).get("rhythm",""),variants)
 	_render()
 
 func _action(id: String, text: String, primary:=false, icon:="") -> Button:
@@ -171,45 +187,74 @@ func _render() -> void:
 	field.reset_input()
 	var pet:=app.session.pet
 	var home:=run.game.is_empty()
-	title.text="Z Bobikiem" if home else Games.TITLES[run.game]
+	var titles:=Games.VARIANTS if variants else Games.TITLES
+	switch_button.visible=home
+	switch_button.text="Klasyczne" if variants else "Warianty"
+	switch_button.accessibility_name="Pokaż klasyczne zabawy" if variants else "Pokaż nowe warianty zabaw"
+	title.text="Z Bobikiem" if home else titles[run.game]
 	leave.text="Zamknij" if home else "Wróć"
 	if home:
-		var favorite:=Memory.favourite(pet)
+		var favorite:=Memory.favourite(pet,turn)
 		ribbon.text=pet.pet_name+" i Bobik"
 		hint.text="Wybierz wspólną zabawę. Możesz ją przerwać w każdej chwili." if favorite.is_empty() else "Lubimy razem grać w „%s”." % Games.TITLES[favorite]
+		if variants: hint.text="Odbierz piłkę, złap listek lub zagraj drugą część rytmu."
 		for k in Memory.GAMES:
-			var btn:=_action(k,Games.TITLES[k],false,ICONS[k])
-			btn.accessibility_name+=". "+Games.INTRO[k]
+			var btn:=_action(k,titles[k],false,ICONS[k])
+			btn.accessibility_name+=". "+(Games.TITLES[k] if variants else Games.INTRO[k])
 		if photo!=null and photo_owner==file and photo_pet==pet.pet_id and pet.photos.size()<KeepsakeSystem.MAX_PHOTOS:
 			_action("photo","Zachowaj zdjęcie",true)
 			hint.text=caption
 	elif run.phase=="result":
 		ribbon.text="Brawo, cała trójka!" if run.clean else "Udało się razem!"
 		hint.text=run.message
-		_action("again","Jeszcze raz",true)
+		_action("again","Zamień role" if variants and run.game=="music" else "Jeszcze raz",true)
+		if not variants: _action("variant",Games.VARIANTS[run.game])
 		if settled and not run.game in Memory.of(pet).get("pictures",[]) and pet.photos.size()<KeepsakeSystem.MAX_PHOTOS:
 			_action("picture","Zachowaj zdjęcie")
 	else:
 		ribbon.text=("Wasz rytm" if run.step==3 else "Runda  %d / 3" % (run.step+1))
 		hint.text=run.message
+		if variants and run.game=="detective" and run.phase=="show" and run.step==0 and Memory.of(pet).get("leaf_seen",false):
+			hint.text="Nasz listek! Ucho wskazuje stronę, nos wskazuje rząd."
 		match run.game:
 			"tunnel":
-				_action("assist","Delikatne podanie").disabled=run.phase!="aim"
+				if run.phase in ["catch","caught","miss"]:
+					actions.columns=2
+					for i in 2:
+						_action("lane"+str(i),"Górą" if i==0 else "Dołem",run.coached and run.lane==i).disabled=run.phase!="catch"
+				else: _action("assist","Delikatne podanie").disabled=run.phase!="aim"
 			"detective":
 				actions.columns=2
 				for i in 4:
 					_action(str(i),["Lewo · daleko","Prawo · daleko","Lewo · blisko","Prawo · blisko"][i]).disabled=run.phase!="search"
+				if variants:
+					_action("wind","Powtórz wiatr").disabled=run.phase!="search"
+					_action("help","Pokaż trop").disabled=run.phase!="search"
 			"music":
 				actions.columns=2
-				for key in ["p","b"]:
-					_action(key,"Łapka" if key=="p" else "Tup",true).disabled=run.phase not in ["repeat","compose"]
-				if run.phase=="compose":
-					_action("reset","Od nowa").disabled=run.composition.is_empty()
-					_action("echo","Zagraj").disabled=run.composition.length()<2
-				else: _action("listen","Powtórz").disabled=run.phase!="repeat"
+				if variants:
+					ribbon.text="Wybierz rolę" if run.role.is_empty() else ("Grasz z Glorią" if run.role=="p" else "Grasz z Bobikiem")
+					if run.phase=="part":
+						_action("gloria","Z Glorią",true,"ball")
+						_action("rabbit","Z Bobikiem",true,"music")
+					else:
+						for key in ["p","b"]:
+							_action(key,"Łapka" if key=="p" else "Tup",true).disabled=run.phase!="solo"
+						_action("listen","Od początku").disabled=run.phase!="solo"
+						_action("help","Podpowiedź").disabled=run.phase!="solo"
+				else:
+					_music_buttons()
 	if not notice.is_empty(): hint.text=notice
 	_fit()
 	_fit.call_deferred()
+
+func _music_buttons() -> void:
+	for key in ["p","b"]:
+		_action(key,"Łapka" if key=="p" else "Tup",true).disabled=run.phase not in ["repeat","compose"]
+	if run.phase=="compose":
+		_action("reset","Od nowa").disabled=run.composition.is_empty()
+		_action("echo","Zagraj").disabled=run.composition.length()<2
+	else: _action("listen","Powtórz").disabled=run.phase!="repeat"
 
 func _pick(id: String, rev: int) -> void:
 	if not visible or rev!=run.rev or pending: return
@@ -220,7 +265,21 @@ func _pick(id: String, rev: int) -> void:
 		_start(id)
 		return
 	match id:
-		"again": _start(run.game)
+		"variant":
+			variants=true
+			_start(run.game)
+		"again":
+			var swap:=variants and run.game=="music"
+			var next_role:="b" if run.role=="p" else "p"
+			_start(run.game)
+			if visible and swap: run.pick_role(next_role)
+		"lane0","lane1": run.catch_lane(0 if id=="lane0" else 1)
+		"wind": run.replay_wind()
+		"gloria","rabbit": run.pick_role("p" if id=="gloria" else "b")
+		"help":
+			run.coached=true
+			run.message="Poszukaj listka w oznaczonej kępce." if run.game=="detective" else ("Łapka Glorii" if run.score[run.entered.length()]=="p" else "Tupnięcie Bobika")
+			run.rev+=1
 		"p","b": run.beat(id)
 		"echo": run.play_custom()
 		"reset":
@@ -249,7 +308,7 @@ func _capture_result() -> void:
 	if texture==null: return
 	var scale_px:=Vector2(texture.get_size())/get_viewport().get_visible_rect().size
 	var area:=field.get_global_rect()
-	_store(key,texture.get_region(Rect2i(area.position*scale_px,area.size*scale_px)),Games.CAPTION[key])
+	_store(key,texture.get_region(Rect2i(area.position*scale_px,area.size*scale_px)),run.message)
 
 func _store(key: String, image: Image, text: String) -> void:
 	var s:=app.session
@@ -325,6 +384,7 @@ func _process(delta: float) -> void:
 		app.effects.play_effect(run.sound)
 		run.sound=""
 	if run.phase=="result" and not settled and notice.is_empty():
-		settled=Memory.finish(app.session,run.game,run.composition)
+		settled=Memory.finish(app.session,run.game,run.composition,run.game not in chosen,run.variant)
+		if settled and run.game not in chosen: chosen.append(run.game)
 		if not settled: notice="Zabawa skończona. Nie udało się zapisać wspomnienia."
 	if run.rev!=old_revision: _render()

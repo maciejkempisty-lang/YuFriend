@@ -265,7 +265,9 @@ static func props(f: Control, a: A, result: bool) -> void:
 				if a.index == 2 and a.rabbit_listens:
 					var here := Vector2(s.x*0.50,s.y*0.44)
 					var cel := 2 if next.y < fork.y else 4
-					c.draw_texture_rect_region(preload("res://assets/sprites/bobik/bobik.png"), Rect2(here-Vector2(16,16),Vector2(32,32)),Rect2(cel*44,0,44,44))
+					var strip := preload("res://assets/sprites/bobik/bobik.png")
+					var side := strip.get_height()
+					c.draw_texture_rect_region(strip, Rect2(here-Vector2(16,16),Vector2(32,32)),Rect2(cel*side,0,side,side))
 				for option in [fork,next]:
 					c.draw_dashed_line(s*a.track[a.index],option,Color("fff0caab"),2,3)
 				_track_mark(f,c,next,a.mark_at(a.clue_color))

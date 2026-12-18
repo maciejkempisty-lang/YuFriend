@@ -1,5 +1,6 @@
 extends SceneTree
 const N := preload("res://scripts/systems/neighborhood.gd")
+const Rabbit := preload("res://scripts/systems/bobik_memory.gd")
 const Trip := preload("res://scripts/systems/yard_adventure.gd")
 const ClubScreen := preload("res://scripts/ui/club_panel.gd")
 var s := GameSession.new()
@@ -15,6 +16,7 @@ func check(ok: bool, message: String) -> void:
 
 func ready_round() -> void:
 	r.abort(s)
+	Rabbit.set_story(s.pet,"")
 	s.pet.fatigue = 0
 	for key in s.pet.needs: s.pet.needs[key] = 92
 
@@ -58,6 +60,7 @@ func _initialize() -> void:
 					r.touch("down",hit)
 					r.touch("up",hit)
 			finish("seek")
+			check((Rabbit.of(s.pet).get("story")=="trick")==(guest=="figa"),"show after finding Figa")
 			check(guest in r.hiding_memory,"remembers last hiding place")
 		for pair in ClubScreen.TEAMS:
 			for game in ["detect","balloon"]:
@@ -82,6 +85,7 @@ func _initialize() -> void:
 							else: r.choose(str(a.target))
 						r.advance(s,dt)
 					finish(game)
+					check((Rabbit.of(s.pet).get("story")=="trick")==("figa" in pair),"show after team with Figa")
 					if game=="balloon": check(a.longest==a.plan.size(),"entire exchange")
 	ready_round()
 	s.pet.needs.energy = 2

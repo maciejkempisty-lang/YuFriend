@@ -39,6 +39,7 @@ var ambient_life := AmbientLifeView.new()
 var bobik := preload("res://scripts/ui/bobik.gd").new()
 var yard_water := YardWaterView.new()
 var yard_weather := YardWeatherView.new()
+var timed_run := false
 var yard_course := YardCourseView.new()
 var yard_rest := YardRestView.new()
 var yard_potty := YardPottyView.new()
@@ -229,6 +230,8 @@ func _ready() -> void:
 	puppy.add_child(catch_ring)
 	catch_ring.hide()
 	actors.add_child(bobik)
+	actors.add_child(bobik.story)
+	bobik.story.z_index = 2
 	actors.add_child(puppy)
 	shadow.kind = "shadow"
 	puppy.add_child(shadow)
@@ -354,6 +357,7 @@ func _ready() -> void:
 	update_placement()
 
 func _on_input(event: InputEvent) -> void:
+	if timed_run: return
 	if event.device == InputEvent.DEVICE_ID_EMULATION: return
 	if event is InputEventScreenTouch:
 		if event.pressed: _pointer_down(event.position, event.index)
@@ -377,6 +381,7 @@ func _pointer_down(point: Vector2, id: int) -> void:
 	_press_camera = camera_center()
 	_press_zoom = screen_scale().x
 	_dragged = false
+	if bobik.story.down(self, point): return
 	_drag_ball = not overview and ball_throw_enabled and action_at(point) == "play"
 	_stroke_candidate = not overview and action_at(point) == "pet" and _hits_pet(screen_to_world(point))
 	_stroke_active = false
@@ -385,6 +390,9 @@ func _pointer_down(point: Vector2, id: int) -> void:
 
 func _pointer_move(point: Vector2, id: int) -> void:
 	if id != _pointer_id: return
+	if bobik.story.dragging:
+		bobik.story.move_leaf(self, point)
+		return
 	if _stroke_candidate:
 		if not _stroke_active and point.distance_to(_press_point) < 3: return
 		_dragged = true
@@ -422,6 +430,10 @@ func _pointer_move(point: Vector2, id: int) -> void:
 
 func _pointer_up(point: Vector2, id: int, cancelled: bool = false) -> void:
 	if id != _pointer_id: return
+	if bobik.story.dragging:
+		bobik.story.release(self, point, cancelled)
+		_pointer_id = -1
+		return
 	if not cancelled: _pointer_move(point, id)
 	_pointer_id = -1
 	throw_guide.hide()
@@ -433,6 +445,7 @@ func _pointer_up(point: Vector2, id: int, cancelled: bool = false) -> void:
 		return
 	_stroke_candidate = false
 	if cancelled: return
+	if ball_drag and not _dragged and bobik.stop_pass(self): return
 	if ball_drag and _dragged:
 		if bobik.gentle_return(self,_throw_target): return
 		if _throw_target.distance_to(ball_world) >= 40: ball_thrown.emit(_throw_target)
@@ -607,6 +620,7 @@ func station_point(action: String) -> Vector2:
 func update_placement() -> void:
 	if not is_inside_tree() or size.x <= 0: return
 	if not _dispatching_stroke:
+		bobik.story.clear_input()
 		_pointer_id = -1
 		_end_stroke()
 	_drag_ball = false
@@ -668,7 +682,7 @@ func update_placement() -> void:
 
 func _update_room_hint() -> void:
 	var can_pan := not pan_hint_dismissed and not camera_manual and not interaction_focus and focus_left <= 0
-	room_hint.visible = overview or can_pan
+	room_hint.visible = not timed_run and (overview or can_pan)
 
 func _layout_yard_map(stage_height: float) -> float:
 	var top := hud_bottom + 54
@@ -691,7 +705,7 @@ func _layout_yard_map(stage_height: float) -> float:
 	return top + ceilf(YARD_ORDER.size() / float(columns)) * (cell_height + gap)
 
 func _wanted_zoom() -> int:
-	if overview: return 1
+	if overview or bobik.story.scene=="choose": return 1
 	var focused := interaction_focus or focus_left > 0
 	var height_pixels := (content_bottom if content_bottom > 0 else size.y) * _output_transform.get_scale().y
 	# Keep the whole puppy visible on short screens, even during an interaction.
@@ -900,6 +914,7 @@ func cancel_activity() -> void:
 	walk_ready = false
 	ball_target = ball_world
 	if not _dispatching_stroke:
+		bobik.story.clear_input()
 		_pointer_id = -1
 		_end_stroke()
 	_drag_ball = false
@@ -992,7 +1007,9 @@ func _process(delta: float) -> void:
 		if not _ball_was_rolling: sound_requested.emit("ball_roll")
 		_ball_was_rolling = true
 		var before := ball_world.x
-		ball_world = ball_world.move_toward(ball_target, delta * 290)
+		var speed:=290.0
+		if bobik.rolling_to_gloria(): speed=65.0 if bobik.cautious else 92.0
+		ball_world = ball_world.move_toward(ball_target, delta * speed)
 		ball_art.roll_phase += (ball_world.x - before) / 12
 		ball_art.queue_redraw()
 	else:
@@ -1036,8 +1053,8 @@ func _drop_ball(roll: float) -> void:
 func _sync_layers() -> void:
 	bobik.present(self)
 	for id in yard_nodes:
-		# Keep the existing visibility of props while the course is unfolded.
-		yard_nodes[id].visible = in_yard and (id not in ["shade", "puddle", "sprinkler"] or not yard_course.playing)
+		yard_nodes[id].visible = in_yard and not timed_run and (id not in ["shade", "puddle", "sprinkler"] or not yard_course.playing)
+	ball_art.visible = not timed_run
 	var garden_art: RoomArtwork = yard_nodes.garden.art
 	if garden_art.garden_key != backdrop.garden_key:
 		garden_art.garden_key = backdrop.garden_key
@@ -1048,7 +1065,7 @@ func _sync_layers() -> void:
 	yard_course.visible = in_yard
 	var catch_t := 1.0 - ball_catch_left / 0.9
 	var catch_lift := sin(clampf(catch_t / 0.7, 0, 1) * PI) * (24 if ball_catch_precise else 8) if ball_catch_left > 0 else 0.0
-	animator.position.y = -roundf((jump_lift + catch_lift) / 3) * 3
+	animator.position.y = -roundf((jump_lift + catch_lift + bobik.story.lift) / 3) * 3
 	if ball_catch_left > 0: animator.rotation = sin(catch_t * PI) * (-0.06 if animator.facing_left else 0.06)
 	yard_weather.visible = in_yard
 	yard_water.wet = yard_weather.kind != "sun" or yard_water.kind == "puddle"
@@ -1085,7 +1102,7 @@ func _sync_layers() -> void:
 		marker.position = Vector2(bounds.get_center().x - 12, bounds.position.y - 28)
 		var limit := content_bottom if content_bottom > 0 else size.y
 		var badge := Rect2(marker.position, Vector2(24, 24))
-		marker.visible = not training_area.has_area() and (not in_yard or id == "ball") and not overview and (
+		marker.visible = not timed_run and not training_area.has_area() and (not in_yard or id == "ball") and not overview and (
 			badge.position.x >= 4 and badge.end.x <= size.x - 4
 			and badge.position.y >= hud_bottom + 44 and badge.end.y < limit
 			and not badge.intersects(dog_bounds))

@@ -1,204 +1,207 @@
 extends SceneTree
-# Original pixel cels. Every layer is drawn on the same integer grid.
-# Run with Godot --headless --path . -s tools/draw_bobik.gd to rebuild the strip.
+# Original B cels. Every row is drawn directly on the same 25 px grid.
+# Rebuild with godot --headless --path . --script tools/draw_bobik.gd.
 const COLORS := {
-	"x":"462820", "d":"603b30", "b":"805039", "f":"9e6741", "m":"bd7c46",
-	"h":"df9950", "y":"f6b868", "l":"ffcf88", "g":"60473f", "s":"806356",
-	"t":"997968", "u":"be9d83", "c":"f6c587", "v":"ffdfac", "w":"fff2d6",
-	"r":"a34f45", "p":"e98274", "a":"ffaf92", "k":"20171a", "o":"fffdf1"
+	"x":"482617", "s":"73422b", "m":"bf7742", "f":"995b34",
+	"h":"e99e54", "y":"ffca77", "u":"f6c68b", "t":"a2795d",
+	"g":"755241", "v":"fff0c8", "k":"261611", "w":"fffdf3",
+	"p":"ef8975", "r":"b8554e"
 }
-const FAR := [
-	".xxxx", "xppadx", "xpaaadx", "xraappx", "xrapprx", "xrapprdx",
-	"xdapprdx", ".xppprdx", ".xrprgdx", ".xdprgsx", "..xrggsx", "..xdgsbx", "...xgbbx", "...xxxx"
+const TILE := 25
+# Order is shared by the room, the adventures and the three games.
+const POSES := [
+	"idle","blink","listen","turn","nose","sniff","push","land","rise","fly","rest","doze",
+	"peek","kiss","lift","stamp","twist","binky","lick","wash","reach","stretch","nestle","yawn",
+	"back","ear","glance","leaf","pat","skip","lean","dream","inhale","full","flick","twitch"
 ]
-const EAR := [
-	"..........xxxx", "........xxymbdx", "......xxhmsggdx", ".....xhhmsgddx",
-	"....xyhftggxx", "...xhhstggx", "..xhmstggx", ".xhmstggx", "xhmstggx",
-	"xmsggdx", "xsgddx", ".xddx"
-]
-const UP := [
-	"....xxx", "...xymbx", "..xlhfbx", "..xhmgsx", ".xyftgsx", ".xhmgsdx", ".xhtggx",
-	"xymtggx", "xhmsgdx", "xftsgx", "xmsggx", "xsgddx", "xgddx", ".xxx"
-]
-const BACK := [
-	"..........xxxxx", "......xxxxhhffdx", "...xxxhyyhmstgdx", ".xxhmhmfttsgdxx",
-	"xhhmfttsggdxx", "xmstgggxxxx", "xggdxxx", ".xxx"
-]
-const FACE := [
-	"......xxxxxxx", "....xxhyyhhmmxx", "...xhylllyhhmmfx", "..xhhyyhhmmhmffbx",
-	".xmhmhmmmfffttffx", ".xfmtssttuuttssmbx", "xftsssgggstusstmbx",
-	"xsggggkkkgsstsfhfx", "xggdgkookkgssfmhfx", "xdgggkkkdkgssthmfx",
-	"xdgsgkkkkkgtstfmbx", "xggssgkkkgtuttsbx", "xvvggsttuutttsbx",
-	"xwwggsstttsssbx", "xwwvbgsssgssdx", ".xwwvvvtssddx", "..xxvcbbdxx", "....xxxx"
-]
-const MUZZLE := [
-	"..xvg", ".xwwv", "xraapc", "xppprw", ".xrrwwv", "..xxcvv", "....xxx"
-]
-const SHUT := ["gtsssst","sggggss","skgggks","tgkkkgt","sttutts","gtuuttt"]
-const CHEST := [
-	".....xxxxxx", "...xxhmmhhhbxx", "..xfmhyylhhmmmx", ".xbtmylyyhhmmffx",
-	"xgbmhllyhmmfttssx","xsmhlyhhmftttggsx","xfmyhmmhftggssgdx",
-	"xmhhyhmftssttbbbdx","xhcvyhmsttsttfmmfx","xcvvyhmssgffhmhhmx",
-	"xvwwvhyfmfhmhyhmmx","xvwwvchhhyyyhhmfbx","xwwwwvchyyhmmffbdx",
-	"xvwwwvchhfffbssgdx",".xcvvcmfbsssgggdx","..xbccbgsddddddx","...xxxxxxxxxxxx"
-]
-const RUMP := [
-	"......xxxxxxxx","....xxmhhhhhmbxx","..xxmhhhyhmfmffbx",".xfhhmhyhmftstffbx",
-	"xfhhmftmftsuutsmmbx","xhhmttssftuuttsfmfbx","xmfttsssmhtttsfhmtbx",
-	"xfttssssfhmmffhmstsbx","xsggssssfmhhhmftsutgx","xgssttstffmfftstuttgx",
-	"xbtutuffsbgsssttttsdx","xfsttmhfbggsttssffbdx",".xbhmhfbdgsttffhhmfbdx",
-	"..xbmfbdxgstfmhhyyhmbx","...xbbdxgssfmhymhhmfbdx","....xxxdgstfmhhmmftsgdx",
-	"......xdgsfmmfftstssbdx",".......xdggssttssggbdx","........xbddggggdbbdx",".........xxxxxxxxxxx"
-]
-const HAUNCH := [
-	"....sttttb", "..xstuuufbx", ".xstttsttmfx", ".xtstsfmhhmbx", "xstsfmhhhmfbx",
-	"xgsfmhhmfsssx", "xgsmhhmfttssx", "xgsmmfsttsgbx", "xdggssttsgbbx", ".xddggsgbbdx", "..xxxxxxxx"
-]
-const TAIL := ["..xxx", ".xvvwx", "xcwwwvx", "xwwwwvx", "xcwwvcx", "xcvvcmx", ".xcchx", "..xxx"]
-const PAW := ["..xmmmfbx","..xfhhfbx",".xccyyfbx","xvvvcchbx","xcycyhmbx",".xxxxxxx"]
-const LEG := ["...xmmbx","...xhmbx","..xfhmfx","..xfhmfx",".xfmmbx","xvvychx","xccyhmx",".xxxxx"]
-const TILE := 44
-var sheet := Image.create(TILE * 24,TILE,false,Image.FORMAT_RGBA8)
+var sheet := Image.create(TILE * POSES.size(), TILE, false, Image.FORMAT_RGBA8)
 var frame := 0
 
-func paint(ox: int, oy: int, rows: Array) -> void:
+# The hindquarters, soft bib and feet overlap behind the cheek.
+const BODY := [
+	".....xxxxx", "...xmyyhhmxx", "..xhhhhyyhhmx", ".xymmmhhmffhmx",
+	"xhyfhhffhmhmsx", "xvtusffhuummsxx", "xuvuuhsmmmhmsxvx",
+	"xuvvymsmmhmsxuvx", "xvvumsxfhmmfsxx", "uvhhmsxmmmssx",
+	"xusxuumxvuusx", "xxxxxxxxxxxxx"
+]
+const CHEEK := [
+	".....xxxxxx", "...xxhyyhhhsx", "..xhhhhyhhmsx", ".xhhmmmmmhmx",
+	".xfttgkkttm", ".xgtkwkkttm", ".xggkkkgttf", ".xxggssgtus",
+	"xpvuttttuv", ".xvvuutuv", "..xxvvs", "....xx"
+]
+const CLOSED := ["ttgtttt", "gtktgtt", "gggkkkt", "xggssgt"]
+const BLINK := ["ttgtttt", "gtttttt", "ggkkkkt", "xggssgt"]
+const LINING := ["..xxx", ".xuppx", ".xvppx", ".xvppx", "..xppx", "..xprx", "...xrs"]
+const PERK := ["......xxx", ".....xhhyx", "....xhyhmx", "...xhyhms", "..xhyhmsx",
+	".xhmfmsx", "xmhmfsx", "..ssx"]
+const HIGH := ["...xxx", "..xhyx", "..xyhmx", ".xhyhmx", ".xhhmsx", ".xhmmsx", "xhmfsx", "xmfsx", "xssx"]
+const SIDE := [".......xxxx","....xxxhhymx","..xxhyyhmsx",".xhmhmfsxx","xmffssxx",".sxxxx"]
+const FOLDED := ["......xxx","....xxhhmx","...xhhymx","..xmhfsx",".xmfsxx","..xxx"]
+const RELAXED := ["......xxxx", "...xxxhyyx", ".xxhhmmfsx", "xhmffssxx", "xxxxx"]
+const FOOT := ["...xxx","..xhmmx",".xvuhmx","xvvuusx",".xxxxx"]
+const TOE := ["..xx",".xmmx","xvuux",".xxx"]
+const LONG_PAW := [".....xxx","...xxhmx",".xxuvhmx","xvvvuux",".xxxxx"]
+const TUFT := ["..xx",".xvvx","xvuux","xmhx",".xx"]
+const SLEEP := [
+	"........xxx", "......xxhhmx", ".....xhhymx", "....xmhfsxxxxxxx",
+	"...xmfsxxhhhyhhmxx", "....xxxxxmhxxxhhhmx", "..xxhyyhhxxhymxxhmsx",
+	".xhmhhhmmhmmfsxxhmms", ".xmmhmmmxfsxxhhhmmmsx", ".xttgttttsxuhhmmhmsxvx",
+	".xstktttttmsxhhmmmsuvx", "xvvgtkkkttsxsmmhmsfxx", "xppvvuuufxuvxuvuusx",
+	".xxxssxxxxxxxxxxxx"
+]
+const BOUND := [
+	"......xxxxxxx", "....xxhhyyhhmxx", "..xxmhhhhhmmhhmx", ".xfhhmmhhmfhhmmsx",
+	"xvhyhmfhmhhuummsxx", "xvuhhmhsmmhhmmsxvx", "xvuhhmsxfmmhmsxuvx",
+	".xuuhmsxmhmmfsxx", "..xusxmmmmsxx", "...xxxxxxxx"
+]
+const LEAF := ["..r.r.", "r.rypr", "pryhrp", ".pyrp.", "..rr..", "...s.."]
+
+func paint(ox: int, oy: int, rows: Array, mirror_width := 0) -> void:
 	for y in rows.size():
-		for x in rows[y].length():
-			var letter: String = rows[y][x]
-			if letter == ".": continue
-			assert(ox+x >= 0 and ox+x < TILE and oy+y >= 0 and oy+y < TILE)
-			sheet.set_pixel(frame*TILE+ox+x, oy+y, Color(COLORS[letter]))
+		var row: String = rows[y]
+		for i in row.length():
+			var pigment := row[i]
+			if pigment == ".": continue
+			var x := ox + (mirror_width - 1 - i if mirror_width > 0 else i)
+			assert(x >= 0 and x < TILE and oy+y >= 0 and oy+y < TILE, POSES[frame])
+			sheet.set_pixel(frame*TILE+x, oy+y, Color(COLORS[pigment]))
 
-func rabbit(pose: String) -> void:
-	var low := pose in ["nose","sniff","push"]
-	var lie := pose in ["rest","doze"]
-	var leap := pose in ["rise","fly"]
-	var tuck := pose == "land"
-	var up := pose == "listen"
-	var y := 1 if tuck else (-2 if leap else 0)
-	var x := 1 if low or leap else 3
-	var head := 22 if lie else ((22 if pose == "sniff" else 19) if low else (12 if up else 14)+y)
-	paint(35,(31 if lie else 27)+y,TAIL)
-	if not lie:
-		paint(10 if not leap else 14,34 if not leap else 28,PAW)
-		paint(24,33 if not leap else 29,PAW)
-	paint(16,(20 if lie else 17)+y,RUMP)
-	paint(29,(27 if lie else 26)+y,["hmtstt","fsssttu","ssstuut","ggsttss"])
-	paint(13,(23 if lie else 20)+y,CHEST)
-	if not leap:
-		paint(26,29 if lie else 27 + y,HAUNCH)
-		paint(24,34,PAW)
-		paint(11 if lie else 15,34 if lie else 32,PAW if lie else LEG)
-		if not lie: paint(12,26+y,[".bvcvh","xwvvvhy","xwwwvchm",".xwwvchm","..xcchm","...xbb"])
+func face(x: int, y: int, pose: String) -> void:
+	if pose == "glance":
+		# Only the head looks over the shoulder. Keep the nose on the right.
+		paint(14, y-7, LINING)
+		paint(8, y, CHEEK, 13)
+		paint(4, y-5, SIDE, 12)
+		return
+	if pose in ["nose","sniff","rise","fly","twist","binky","skip","stretch","lean","nestle","reach"]:
+		paint(x+3, y-5, FOLDED)
 	else:
-		paint(25,25,HAUNCH)
-		paint(33 if pose=="fly" else 29,31,LEG)
-		paint(10 if pose=="fly" else 14,29,LEG)
-	# Behind the forehead the far ear shows its pink lining. Near ear pivots.
-	if lie: paint(x+10,head-5,BACK)
-	elif pose=="push": paint(x+8,head-11,FAR)
-	elif leap or low: paint(x+8,head-8,EAR)
-	else: paint(x+7,head-11,FAR)
-	paint(x+2, head, FACE)
-	if pose in ["doze","blink"]: paint(x+7,head+6,SHUT)
-	paint(x,head+(9 if pose in ["blink","nose"] else 10),MUZZLE)
-	if up: paint(x+13,head-11,UP)
-	elif low or lie or leap or pose=="turn": paint(x+14,head+(1 if lie else -3),BACK)
-	else: paint(x+14,head-7,EAR)
-	if lie: paint(27,38,["fmflhmsbd","mbhmbfbbd","xxxxxxxx"])
-	frame += 1
+		paint(x+2, y-7, LINING)
+	paint(x, y, CHEEK)
+	if pose == "blink": paint(x+2, y+4, BLINK)
+	elif pose in ["kiss","binky","wash","stretch","nestle","lean","yawn"]:
+		paint(x+2, y+4, CLOSED)
+	if pose in ["listen","lift","wash","back"]: paint(x+9, y-8, HIGH)
+	elif pose in ["turn","nose","sniff","push","land","stamp","kiss","skip","reach","twist","ear"]:
+		paint(x+9, y-3, SIDE)
+	elif pose in ["rise","fly","binky","stretch","nestle","lean"]:
+		paint(x+9, y-1, RELAXED)
+	else: paint(x+9, y-6, PERK)
 
-# Second row of the contact sheet. Use the same pigments, fur and light as
-# the first twelve cels. Foot contact and the ear roots stay on the grid.
-const FOOT := ["....xxxxxxx","..xxhlllymfxx",".xhccvvvccchbx","xvvvvvccchhmbx","xcycyhmmffbbx",".xxxxxxxxxxx"]
-const TUFT := [".....xxx","...xxvvwx","..xvvwwwx",".xchyycvx","xmmhcyyx","xbfhmbx",".xxxxx"]
-func extra(pose: String) -> void:
-	var washing := pose in ["lick","wash"]
-	var thump := pose in ["lift","stamp"]
-	var jump := pose in ["twist","binky"]
-	var reach := pose in ["reach","stretch","nestle"]
-	var face := Vector2i(1,15)
+func sleep_pose(pose: String) -> void:
+	# Leave the cheek, belly and paws planted even at the crest of a breath.
+	var rows := SLEEP.duplicate()
+	if pose in ["inhale","full"]:
+		rows[3] = "....xmhfsxx" + ("xxxxx" if pose == "full" else "xxxx")
+		rows[4] = "...xmfsxxhhyyhhhmxx"
+		rows[5] = "....xxxxxmhxxxhhhmx"
+		if pose == "full":
+			rows[2] = ".....xhhymxxxxx"
+			rows[3] = "....xmhfsxhhhyhmx"
+			rows[4] = "...xmfsxxhhmyyhhmx"
+	elif pose in ["flick","twitch"]:
+		rows[0] = ".......xhhmx" if pose == "flick" else ".......xhymx"
+		rows[1] = "......xhhymx" if pose == "flick" else "......xhhmx"
+		rows[2] = ".....xhmfmx"
+		paint(9,9,["xxx"] if pose == "flick" else ["xhx"])
+		if pose == "twitch": paint(9,8,["xx"])
+	elif pose in ["rest","doze"]:
+		rows[0] = ""
+		rows[1] = ".......xxxx"
+		rows[2] = ".....xxhhymx"
+		rows[3] = "....xhhmfsxxxxxx"
+		if pose == "rest":
+			rows[9] = ".xttgkktttsxuhhmmhmsxvx"
+			rows[10] = ".xstkwkkttmsxhhmmmsuvx"
+			rows[11] = "xvvgtkkgttsxsmmhmsfxx"
+		else: rows[10] = ".xstggggttmsxhhmmmsuvx"
+	paint(1,10,rows)
+
+func draw_pose(pose: String) -> void:
+	if pose in ["rest","doze","dream","inhale","full","flick","twitch"]:
+		sleep_pose(pose)
+		return
+	if pose == "peek":
+		# Forepaws on the near end of the tunnel.
+		paint(8,17,[".xxhmsx","xvvyhmxx","xuvuhmmx","xvhyhmmsx"])
+		paint(8,20,TOE)
+		paint(14,20,TOE)
+		face(5,10,pose)
+		return
+	if pose in ["rise","fly","twist","binky","skip"]:
+		var x := 1 if pose in ["fly","skip"] else 2
+		var y := 8 if pose in ["rise","fly"] else 6
+		if pose == "twist" or pose == "binky": x = 3
+		paint(6,y+1,BOUND)
+		if pose in ["fly","skip"]:
+			paint(2,y+7,LONG_PAW)
+			paint(16,y+6,LONG_PAW,8)
+		elif pose == "rise":
+			paint(7,y+7,TOE)
+			paint(15,y+9,FOOT)
+		else:
+			paint(6,y+7,TOE)
+			paint(15,y+6,FOOT,7)
+		face(x, y if pose != "binky" else y-1, pose)
+		if pose == "skip": paint(7,15,TOE)
+		if pose in ["twist","binky","rise"]: paint(21,y+5,["vvx","uvx","xx"])
+		return
+	var body := BODY.duplicate()
+	var y := 10
+	var x := 1
 	match pose:
-		"peek":
-			# The rim of the tunnel hides the body.
-			paint(20,12,FAR)
-			paint(14,22,FACE)
-			paint(12,31,MUZZLE)
-			paint(26,17,EAR)
-			paint(25,34,PAW)
-			frame+=1
-			return
-		"kiss": face=Vector2i(0,15)
-		"lift": face=Vector2i(4,12)
-		"stamp": face=Vector2i(2,16)
-		"twist": face=Vector2i(4,10)
-		"binky": face=Vector2i(3,8)
-		"lick": face=Vector2i(5,16)
-		"wash": face=Vector2i(5,14)
-		"reach": face=Vector2i(0,18)
-		"stretch": face=Vector2i(0,21)
-		"nestle": face=Vector2i(0,22)
-		"yawn": face=Vector2i(2,11)
-	var hip := Vector2i(17,17)
-	if jump: hip = Vector2i(17,8 if pose=="binky" else 12)
-	elif reach: hip = Vector2i(18,21 if pose=="nestle" else 17)
-	elif washing: hip.x=18
-	elif pose=="lift": hip.y-=2
-	paint(hip.x+16,hip.y+8,TAIL)
-	if not jump:
-		paint(9,34,PAW)
-		paint(22,33,PAW)
-	else:
-		paint(9,23,LEG)
-		paint(33,23,LEG)
-	paint(hip.x,hip.y,RUMP)
-	paint(hip.x+10,hip.y+10,["mmfssmb","htsttss","sssuuus","gsssttu"])
-	var chest := Vector2i(12 if not washing else 14,21)
-	if reach: chest = Vector2i(10,23)
-	if jump: chest = Vector2i(12,hip.y+2)
-	if pose == "lift" or pose=="yawn": chest.y=18
-	paint(chest.x,chest.y,CHEST)
-	paint(hip.x+9,hip.y+9,HAUNCH)
-	if jump:
-		paint(10,hip.y+14 if pose=="twist" else 19,LEG)
-		paint(28,hip.y+15 if pose=="twist" else 17,LEG)
-	elif thump:
-		paint(12,32,LEG)
-		if pose=="lift":
-			paint(23,28,["..xxx","xxhmmxx","xcvvyhmxx","xvwwvcyhmx",".xvccyhmfx","..xxxxxxx"])
-		else: paint(19,34,FOOT)
-	else:
-		paint(24,34,PAW)
-		if reach: paint(3 if pose=="stretch" else 7,34,FOOT)
-		elif not washing: paint(13,32,LEG)
-		else: paint(14,34,PAW)
-	if jump:
-		paint(face.x+7,face.y-6,BACK if pose=="binky" else EAR)
-	elif reach:
-		paint(face.x+7,face.y-6,EAR)
-	else: paint(face.x+8,face.y-11,FAR)
-	paint(face.x+2,face.y,FACE)
-	if pose in ["kiss","binky","wash","stretch","nestle","yawn"]: paint(face.x+7,face.y+6,SHUT)
-	paint(face.x,face.y+9,MUZZLE)
-	if pose=="yawn":
-		paint(5,25,["xxxxxxxx","xrdkkkdx","xrdkkkdx",".xpaapx",".xppprx","..xvvx","...xx"])
-	if reach or jump or pose in ["stamp","kiss"]:
-		paint(face.x+14,face.y-3 if pose!="nestle" else face.y+1,BACK)
-	elif thump or pose=="wash": paint(face.x+14,face.y-11,UP)
-	else: paint(face.x+14,face.y-7,EAR)
-	if washing:
-		paint(6,27,TUFT)
-		paint(12,21 if pose=="wash" else 26,TUFT)
-		paint(12,27 if pose=="wash" else 31,["..xhmmfx",".xhhyhmx",".xcyyhmx",".xvcyhbx","..xxxx"])
-	if pose=="nestle": paint(19,38,[".xstttmmmmmfbx","..xxxxxxxxxxx"])
-	frame+=1
+		"listen": y = 9
+		"nose","reach": y = 12
+		"sniff","push","stretch","lean": y = 12
+		"nestle": x = 2; y = 12
+		"land","stamp": y = 11
+		"back","lift": x = 3; y = 9
+		"lick","wash": x = 3
+		"leaf": x = 3; y = 12
+		"kiss","pat": x = 0
+		"glance":
+			body[0] = "....xxxxxxx"
+			body[1] = "..xxhyyhhmxx"
+		"ear": y = 9
+	if pose == "lift":
+		body[9] = "uvhhmsxmmssx"
+		body[10] = "xusxuumxxxx"
+		body[11] = "xxxxxxx"
+	if pose in ["land","stamp"]:
+		body.remove_at(1)
+	if pose == "back":
+		body.insert(2,"..xhmhyhhmmmfx")
+	paint(7,24-body.size(),body)
+	if pose == "lift": paint(19,18,["xvx","uvx","xx"])
+	if pose in ["sniff","nose","stretch","lean","nestle"]: paint(14,11,[".xxx","xhhmx"])
+	if pose in ["stretch","lean","nestle"]: paint(3,19,LONG_PAW)
+	if pose == "reach": paint(4,19,FOOT)
+	if pose == "lift": paint(13,17,FOOT)
+	if pose == "stamp": paint(10,19,LONG_PAW)
+	if pose == "back": paint(6,17,TOE)
+	if pose == "glance":
+		paint(7,14,["xhmhmxx","xmhhmms","xhhyhmms","xvvyhms","xvuhmmx","xvuhmx",".xmmx"])
+		paint(7,20,TOE)
+	face(x,y,pose)
+	match pose:
+		"yawn": paint(2,17,["xxrrx","xpkkx",".xrpx","..xvx","...xx"])
+		"lick","wash":
+			paint(4,15 if pose == "wash" else 18,TUFT)
+			paint(8,14 if pose == "wash" else 17,TUFT)
+			paint(8,18 if pose == "wash" else 20,["xmmx","xusx",".xx"])
+		"leaf": paint(0,18,LEAF)
+		"pat": paint(1,18,LONG_PAW)
+		"ear": paint(4,2,[".xxx","xupx","xupx","xppx"])
+		"nose": paint(2,20,["xptt",".xuv"])
+		"sniff": paint(1,20,["xxggg","xputt",".xvvu","..xxx"])
+		"push": paint(1,20,["xxgg","xput","xvvu",".xx"])
+		"lean": paint(1,20,[".xtt","xpvu",".xvv","..xx"])
 
 func _initialize() -> void:
 	sheet.fill(Color.TRANSPARENT)
-	for pose in ["idle","blink","listen","turn","nose","sniff","push","land","rise","fly","rest","doze"]:
-		rabbit(pose)
-	for pose in ["peek","kiss","lift","stamp","twist","binky","lick","wash","reach","stretch","nestle","yawn"]:
-		extra(pose)
-	assert(frame == 24)
-	assert(sheet.save_png("res://assets/sprites/bobik/bobik.png")==OK)
-	quit()
+	for pose in POSES:
+		draw_pose(pose)
+		frame += 1
+	var error := sheet.save_png("res://assets/sprites/bobik/bobik.png")
+	if error != OK: push_error(error_string(error))
+	quit(error)

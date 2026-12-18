@@ -131,7 +131,7 @@ func companion() -> void:
 		room._process(0.05)
 		if i==46: await shot("nose")
 	await shot("bobik")
-	check(b.visible and b.waiting and b.sprite.hframes==24,"Bobik pushed the ball")
+	check(b.visible and b.waiting and b.sprite.hframes==36,"Bobik pushed the ball")
 	var rect := b.touch_rect(room)
 	check(room.render_rect.encloses(rect),"Bobik fits during the exchange")
 	check(rect.size.x>=44 and rect.size.y>=44 and room.action_at(room.ball_center())=="play","ball priority and target size")
@@ -196,6 +196,8 @@ func course() -> void:
 	var meter := app.course_meter
 	var t := s.timed_course
 	var room := app.room
+	check(meter.hud.visible and not room.overview_button.visible and not app.yard_button.visible, "race owns the playfield")
+	await shot("ready-course")
 	room.set_process(false)
 	room.animator.set_process(false)
 	for segment in 4:
@@ -217,17 +219,64 @@ func course() -> void:
 			drag(root,r.position+r.size*meter.GATES[2])
 			await shot("slalom")
 		s._process(0.42)
+		await frames()
+		check(t.in_target() and app.course_action.text.contains("Teraz"), "timing signal matches window")
+		if segment == 0: await shot("go-course")
 		finger(root,r.position+r.size*Vector2(0.85,0.5),false)
 		check(t.judged and not t.missed,"gesture "+str(segment))
 	await frames()
-	check(t.settled and t.stars==3,"real course complete")
+	check(t.settled and t.stars==3 and t.grades == [2,2,2],"real course complete")
+	check(not meter.hud.visible and not room.timed_run and room.overview_button.visible and room.ball_art.visible, "restore yard after course")
 	await shot("agility")
 	for child in app.get_children():
 		if child is AcceptDialog and child.title=="Tor na czas":
-			child.hide()
-			child.queue_free()
+			var best := FileAccess.get_sha256(s.storage.path + ".games.cfg")
+			var games: Dictionary = s.pet.social.games.duplicate()
+			for btn in child.find_children("*","Button",true,false):
+				if btn.text.begins_with("Poćwicz"):
+					await tap(btn)
+					break
+			check(t.practice >= 0 and t.active(), "repeat hardest obstacle")
+			await _until_course_cue()
+			var point := meter.get_global_rect().get_center()
+			finger(root, point, true)
+			finger(root, point, true, 1)
+			finger(root, point, false, 1)
+			finger(root, point, false, 0, true)
+			check(t.inputs == 0 and t.can_cue(), "cancel and second finger")
+			s._process(t.contact()-t.phase_time)
+			finger(root, point, true)
+			finger(root, point, false)
+			s._process(0.45)
+			await frames()
+			check(not t.active() and t.grades == [2], "single tap also works on slalom")
+			check(best == FileAccess.get_sha256(s.storage.path + ".games.cfg") and games == s.pet.social.games, "practice without reward or changed record")
+	for child in app.get_children():
+		if child is AcceptDialog and child.title=="Tor na czas":
+			for btn in child.find_children("*","Button",true,false):
+				if btn.text=="Dłuższy slalom":
+					await tap(btn)
+					break
+			check(t.longer and t.active(), "long challenge from results")
+			await _until_course_cue()
+			s._process(t.contact()-t.phase_time)
+			var on_field := room.get_global_transform() * room.pet_position()
+			finger(root, on_field, true)
+			finger(root, on_field, false)
+			check(t.inputs==1 and not t.missed,"single tap directly in yard")
+			await tap(app.course_stop)
+			check(not t.active() and room.overview_button.visible and not room.timed_run, "exit long course")
 	room.set_process(true)
 	room.animator.set_process(true)
+	await frames()
+
+func _until_course_cue() -> void:
+	for i in 800:
+		if not s.timed_course.active() or s.timed_course.can_cue(): break
+		app.room.animator._process(0.04)
+		app.room._process(0.04)
+		s._process(0.04)
+	app._refresh()
 	await frames()
 
 func group(key: String) -> void:

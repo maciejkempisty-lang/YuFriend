@@ -14,6 +14,10 @@ Zrzuty z Godota na Macu pokazują [odświeżony interfejs po wersji 86](docs/int
 
 ## Stan na 18 grudnia 2026
 
+**YuFriend 0.1.0 (96) · zapis v19.** Na [Torze na czas](docs/wdrozenie-96.md) stuknij, gdy łapka trafi na złote pole. Po biegu przećwicz jeden odcinek albo ścigaj się z cieniem własnego rekordu. W [frisbee](docs/frisbee.md) możesz puścić dysk poza ramką. Wszystkie [36 klatek Bobika](docs/images/build-96/bobik-b.png) ma teraz wygląd z wariantu B.
+
+**YuFriend 0.1.0 (95) · zapis v19.** Gloria i Bobik rozpoznają prośbę o rewanż i chęć odpoczynku. Po spacerze sprawdź, dokąd trafił czerwony listek. Wybierz **Pobaw się → Bobik → Warianty**, żeby odebrać podanie, podążyć za wiatrem lub zagrać w duecie. Zobacz [pakiety 93–95](docs/wdrozenie-95.md) i [osiem nowych póz Bobika](docs/images/build-95/bobik-sprity.png).
+
 **YuFriend 0.1.0 (92) · zapis v19.** Dotknij Bobika, kiedy ma ochotę na zabawę, albo wybierz **Pobaw się → Bobik**. Do wyboru są [trzy wspólne gry](docs/wdrozenie-92.md). Zobacz, kto pierwszy przyniesie piłeczkę, jak zwierzaki witają się po powrocie do domu i czy powtórzą Twój rytm. [Nowe pozy Bobika](docs/images/build-92/bobik-sprity.png) pokazują m.in. powitanie noskiem, tupnięcie i przeciąganie.
 
 **YuFriend 0.1.0 (89) · zapis v19.** [Bobik](docs/bobik.md) sam dba o siebie. Poczekaj chwilę przy piłce na dywanie i zobacz, jak zaprasza Glorię do zabawy. Wybierz **Podwórko → Pobaw się**, żeby wypróbować [pięć gier z pakietów 87–89](docs/wdrozenie-89.md). Starsze rekordy pozostają w zapisie.

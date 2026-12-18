@@ -1,5 +1,29 @@
 # Test YuFriend na iPhonie
 
+## Wersja 96 · Bobik w wariancie B, frisbee i Tor na czas
+
+18 grudnia 2026 · [Zasady i podgląd](wdrozenie-96.md) · YuFriend 0.1.0 (96) · zapis v19
+
+**Przed aktualizacją.** Po zapisie wersji 95 pobrano dwie identyczne kopie dokumentów. Na odrębnej kopii sprawdzono wczytanie, zapis i ponowne otwarcie w wersji 96. Przeszło 879 kontroli. Aplikacja i widget zachowały identyfikatory, zespół i grupę danych. Wszystkie 121 skompilowanych skryptów gry było identycznych w obu wariantach wersji 96.
+
+**iPhone 15 Pro Max.** Na ekranie 1290 × 2796 przeszło 326 z 326 sprawdzeń z symulowanym dotykiem i sterowanym czasem na oddzielnym zapisie tymczasowym. Obejmowały Bobika, frisbee oraz bieg, ćwiczenie i dłuższy slalom. Po testach dane gry były identyczne. Usługa przypomnień zaktualizowała znacznik czasu.
+
+**Zwykła wersja 96.** Obie instalacje wykonano na miejscu. Bezpośrednio przed i po każdej z nich zgadzało się 49 z 49 sum SHA-256. W zwykłej grze sprawdzono dwa kolejne automatyczne zapisy po 12,81 s i po dalszych 24,96 s. Za każdym razem plik `pet.json.bak` odpowiadał poprzedniemu `pet.json`. Po ponownym uruchomieniu potwierdzono tożsamość Glorii, więź, osiągnięcia, dziennik, zdjęcia, umiejętności, stan ogrodu i rekordy. Próba opieki pozostała nieaktywna. Kopie sprzed aktualizacji, po drugim zapisie i po ponownym uruchomieniu zweryfikowano poza repozytorium.
+
+## Wersja 95 · Gesty, historie i zabawy z Bobikiem
+
+18 grudnia 2026 · [Zasady gier i zdjęcia z testów](wdrozenie-95.md) · YuFriend 0.1.0 (95) · zapis v19
+
+**Przed aktualizacją.** Pobrano pełną kopię dokumentów Glorii. Po kolejnym autozapisie wersji 92 wykonano dwie identyczne kopie i sprawdzono odczyt, dwa zapisy oraz ponowne otwarcie na osobnej kopii. Przeszło 871 sprawdzeń. Gra i widget zachowały identyfikatory, zespół podpisujący oraz wspólną grupę danych. Wszystkie 120 skompilowanych skryptów gry było identycznych w aplikacji do testów i zwykłym wydaniu.
+
+**iPhone 15 Pro Max.** Najpierw zainstalowano wariant uruchamiający testy w osobnym katalogu tymczasowym. Na ekranie 1290 × 2796 przeszły 233 z 233 sprawdzeń z symulowanym dotykiem i sterowanym czasem. Obejmowały klasyczne gry, odbiór piłki, podmuch, duet z zamianą ról, wybór miejsca na listek, powrót do niego i ślady łapek. Zapis główny i jego kopia pozostały identyczne. Usługa przypomnień odświeżyła dwa pomocnicze pliki bez zmiany ustawień.
+
+**Zwykła wersja 95.** Obie instalacje wykonano na miejscu. Bezpośrednio przed i po każdej z nich zgadzało się 49 z 49 sum SHA-256. Gra uruchomiła główny zapis. Po dwóch kolejnych autozapisach uruchomiono ją ponownie i sprawdzono jeszcze jeden autozapis. Czasy wyniosły 24,89 s, 25,02 s i 24,87 s. Za każdym razem plik `pet.json.bak` odpowiadał poprzedniemu `pet.json` w tej samej sesji.
+
+We wszystkich sprawdzonych zapisach zachowały się identyfikator Glorii, więź 224,5, 100 osiągnięć, wszystkie 110 wpisów w Albumie, zdjęcie, 9 umiejętności, znajomi, ogród i rekordy. Próba opieki pozostała wyłączona, a jej archiwum nie zmieniło się. Wersja 92 zapisała 2 podejścia podczas snu. Bobik ponownie położył się obok Glorii po restarcie. Licznik pozostał równy 2 także po następnym autozapisie. Odświeżyły się czas, potrzeby, emocje i rytm dnia. W pamięci Bobika przybyło wyłącznie oznaczenie bieżącej drzemki.
+
+**Pozostałe testy.** Na Macu przeszło 59 z 59 zestawów logiki i 57 z 57 zestawów interfejsu. W przyspieszonym przebiegu 29 zestawów interfejsu zgłosiło przy zamykaniu zasoby niewycofane z pamięci. Powtórzenie ośmiu zestawów w zwykłym tempie, w tym testów Bobika, gier podwórkowych i przejścia przez furtkę, zakończyło się bez takich komunikatów. Osobny test Bobika wykonał 954 sprawdzenia przy 30, 60 i 120 klatkach na sekundę. Obejmował także obie kolejności prowadzenia przy kałuży, występy po zabawie z Figą, zmianę snu poza aplikacją i ochronę pełnego Albumu. Testy widgetu obejmowały 7035 sprawdzeń i 1055 porównań z Godotem. Przeszły również testy planowania i obsługi przypomnień.
+
 ## Wersja 92 · Gloria i Bobik
 
 18 grudnia 2026 · [Zasady gier i nowe klatki](wdrozenie-92.md) · YuFriend 0.1.0 (92) · zapis v19

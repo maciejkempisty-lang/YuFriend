@@ -869,6 +869,9 @@ func praise(s: GameSession) -> bool:
 	if game == "lesson" and helper: report += " · z pomocą"
 	if report.is_empty(): report = N.describe(p, guest)
 	elif not guest.is_empty() and N.level(p, guest) > previous: report += " · " + N.LEVELS[N.level(p, guest)]
+	# Queue one short demonstration only after an actual game with Figa.
+	if game=="seek" and guest=="figa" or (game in ["detect","balloon"] and "figa" in trio.dogs):
+		preload("res://scripts/systems/bobik_memory.gd").set_story(p,"trick")
 	if not s.commit_action(before, "Nie udało się zapisać spotkania."):
 		result = "Błąd zapisu. Postępy pozostały bez zmian."
 		trophy = false

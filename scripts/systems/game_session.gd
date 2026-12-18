@@ -111,6 +111,7 @@ var _discovery_message: String = ""
 var _pending_discovery: String = ""
 var invitation: Dictionary = {}
 var attention_available := true
+const BobikMemory := preload("res://scripts/systems/bobik_memory.gd")
 var bobik_acting := false
 var bobik_play := false
 # The top bubble may temporarily show a more urgent need instead of this offer.
@@ -177,6 +178,7 @@ func start(save_path: String = "user://pet.json", allow_new: bool = true) -> voi
 	if loaded.status == "new" and OS.has_feature("gloria_playtest"):
 		pet.pet_name = "Gloria"
 	writable = loaded.writable
+	if writable: BobikMemory.restore_sleep(pet)
 	var now := Time.get_unix_time_from_system()
 	var seen := pet.last_seen_at
 	var was_resting := pet.resting
@@ -662,6 +664,7 @@ func _wake(by_player: bool = true) -> void:
 	if _woken_at_night: groggy_left = 180.0
 	_brain_left = 12.0
 	pet.resting = false
+	BobikMemory.wake(pet)
 	pet.rhythm.erase("manual_left")
 	_sleep_elapsed = 0
 	activity = "idle"
@@ -1461,6 +1464,7 @@ func _sync_rhythm_on_return(away: float = 0.0) -> void:
 		scheduled_sleep = false
 		night_sleep = false
 		pet.resting = false
+		BobikMemory.wake(pet)
 		activity = "idle"
 		activity_left = 0
 		var greeting_clip: String = reunion_greeting(away).clip if away > 300 else "idle"

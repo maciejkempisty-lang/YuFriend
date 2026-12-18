@@ -10,7 +10,7 @@ const HOME := {
 }
 const YARD := {
 	"frisbee": ["Frisbee", "Z Glorią · przeciągnij dysk", "disc", "ffebc5"],
-	"agility": ["Tor na czas", "Z Glorią · prowadź slalom", "course", "d9f3e7"],
+	"agility": ["Tor na czas", "Stuknij na złotym polu", "course", "d9f3e7"],
 	"seek": ["Chowany z przyjaciółmi", "W duecie · dotknij krzaka", "seek", "e4efcd"],
 	"detect": ["Detektywi zapachów", "W trójkę · porównaj ślady", "detect", "d6edff"],
 	"balloon": ["Balonowa drużyna", "W trójkę · podbij balon", "balloon", "ffe3db"],

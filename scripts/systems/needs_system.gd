@@ -82,6 +82,7 @@ static func catch_up_rhythm(pet: PetState, now: float, local_now: float) -> floa
 		if float(pet.rhythm.awake_until) > cursor:
 			boundary = minf(boundary, float(pet.rhythm.awake_until))
 		var step := minf(remaining, maxf(0.000001, boundary - cursor))
+		var asleep := pet.resting
 		if DailyRhythm.should_sleep(pet, cursor):
 			pet.rhythm.erase("manual_left")
 			pet.resting = true
@@ -91,6 +92,8 @@ static func catch_up_rhythm(pet: PetState, now: float, local_now: float) -> floa
 		else:
 			pet.resting = false
 			_advance_chunk(pet, step, true)
+		# The game may resume in a different nap after a wake while away.
+		if asleep and not pet.resting: preload("res://scripts/systems/bobik_memory.gd").wake(pet)
 		cursor += step
 		remaining -= step
 	# The current schedule determines the pose, including at a boundary.

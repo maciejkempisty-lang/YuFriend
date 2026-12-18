@@ -1,5 +1,11 @@
 # Bobik · mały domownik Glorii
 
+**Wydanie 96.** [Wariant B](wdrozenie-96.md) obejmuje wszystkie [36 klatek](images/build-96/bobik-b.png), także powolny oddech i drgnięcie ucha we śnie. Zobacz [Bobika i Glorię przy piłce](images/build-96/bobik-i-gloria.png).
+
+**Po wydaniu 95 · [Podgląd snu Bobika](images/build-95/bobik-sen.gif).** Po ułożeniu się obok Glorii Bobik powoli unosi i opuszcza grzbiet. Co kilka oddechów porusza uchem. Cztery dodatkowe klatki 32–35 zmieniają wyłącznie wygląd snu. Przejście aplikacji do tła wstrzymuje animację.
+
+**Wydanie 95.** Bobik potrafi poprosić o rewanż, przytrzymać ucho w górze i odsunąć piłkę, gdy Gloria ma już dość. Zobacz [trzy historie i warianty gier](wdrozenie-95.md) oraz [nowe klatki 24–31](images/build-95/bobik-sprity.png).
+
 **Wydanie 92.** Zobacz [zachowanie i gry z Bobikiem](wdrozenie-92.md) oraz [dodatkowe pozy](images/build-92/bobik-sprity.png). W pokoju można dołączyć do zabawy, odłożyć piłkę na później lub zostawić zwierzakom czas dla siebie.
 
 **Wydanie 89.** Zobacz [zachowanie w grze](wdrozenie-89.md), [12 nowych klatek](images/build-89/bobik-sprity.png) i [scenę w pokoju](images/build-89/bobik.png). Poniżej pozostaje oryginalna koncepcja.
