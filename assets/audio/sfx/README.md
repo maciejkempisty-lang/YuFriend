@@ -1,5 +1,11 @@
 # Efekty dźwiękowe YuFriend
 
+## Wersja 86 · 18 grudnia 2026
+
+Stuknięcie w gitarę w pokoju odtwarza [guitar.wav](guitar.wav). Krótka melodia w G-dur trwa 2,85 s i kończy się rozłożonym akordem. [Skrypt syntezy](../../../tools/render_guitar.py) zawiera nuty, artykulację i obwiednie strun. Można go uruchomić poleceniem `python3 tools/render_guitar.py`. Używa wyłącznie standardowej biblioteki Pythona.
+
+Biblioteka liczy teraz 43 pliki w 30 grupach. Gitara gra jeden raz przy poziomie −11 dB. Kolejne dotknięcia w czasie trwania melodii nie nakładają dźwięku. Po wyłączeniu efektów nadal widać nuty. Przejście w tło zatrzymuje odtwarzanie.
+
 ## Wersja 84 · 16 grudnia 2026
 
 W bibliotece są 42 nagrania WAV w 29 grupach. Do wersji 84 doszło jedenaście krótkich odgłosów przygotowanych w ElevenLabs Sound Effects v3. Użyto dziewięciu opisów, po jednej sekundzie, z wpływem 100%, bez pętli i automatycznego rozszerzania. Interfejs pokazywał 12 kredytów za generację. Wybrane warianty i parametry są w [generation.json](generation.json) pod kluczem `friends_84`, a pomiary w [processing.json](processing.json).

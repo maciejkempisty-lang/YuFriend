@@ -45,9 +45,11 @@ func _run() -> void:
 		var g := s.play
 		s.in_yard = false
 		s.pet.yard_record = 6.0
-		check("passes" in picker._suggest(), "offer aim after reaching maximum distance")
+		check(picker._suggest() == ActivityAccess.HOME_GAMES, "same five indoor games even after reaching maximum distance")
 		s.pet.needs.energy = 36
-		check(picker._suggest().front() == "cups_menu" and "passes" not in picker._suggest(), "tired dog prefers calm activities")
+		picker.open()
+		check(picker.hint.text.contains("Trop smakołyka") and picker.home_buttons.cups.visible, "tired dog suggests a quiet indoor game")
+		picker.hide()
 		s.pet.needs.energy = 95
 		s.in_yard = true
 		app._show_play_menu()

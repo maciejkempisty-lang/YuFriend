@@ -14,7 +14,8 @@ static func read(save_path: String, kind: String) -> Dictionary:
 	return result
 
 static func write(save_path: String, game: SkillPlaySystem) -> bool:
-	if game.drill or game.kind not in SkillPlaySystem.EXTRA or game.phase != "result" or not game.settled: return false
+	if game.drill or game.phase != "result" or not game.settled: return false
+	if not game.uses_skill_record(): return false
 	var path := save_path + ".games.cfg"
 	var config := ConfigFile.new()
 	var error := config.load(path)

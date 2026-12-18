@@ -20,6 +20,7 @@ const GROUPS := {
 	"earth": ["soft_dig", 2, -11.0, 0.55],
 	"parcel": ["parcel_paper", 0, -7.0, 0.75],
 	"door": ["door_tap", 0, -13.0, 0.75],
+	"guitar": ["guitar", 0, -11.0, 2.85],
 	"chirp": ["sparrow_note", 0, -24.0, 0.30],
 	"bird_call": ["sparrow_call", 0, -24.0, 3.0],
 	"voice_figa": ["voice_figa", 0, -18.0, 2.5],

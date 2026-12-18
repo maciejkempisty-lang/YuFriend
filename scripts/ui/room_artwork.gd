@@ -55,10 +55,12 @@ func _draw() -> void:
 		"food": _draw_bowl()
 		"toys": _draw_toys()
 		"door": _draw_door()
+		"guitar_notes": _draw_guitar_notes()
 
 # Both panoramas are calibrated to the same walk strip and camera as the original
 # game. The sill, baseboard, fence and foreground have independent hit regions.
 const ROOM_RECT := Rect2(0, -201, 1440, 678)
+const GUITAR_RECT := Rect2(1203, 84, 75, 192)
 const YARD_RECT := Rect2(-27, -156, 1584, 792)
 const CLOCK_CENTER := Vector2(552, 15)
 const CLOCK_RADIUS := 39.0
@@ -90,13 +92,22 @@ func _draw_room() -> void:
 	# The collectible rug takes this same spot when selected in the Album.
 	if not decor.has("rug"):
 		draw_texture_rect(RUG, Rect2(510, 267, 462, 105), false, Color("c2b9d1") if night else Color.WHITE)
-	draw_texture_rect(GUITAR, Rect2(1203, 84, 75, 192), false, Color("a393b6") if night else Color.WHITE)
+	draw_texture_rect(GUITAR, GUITAR_RECT, false, Color("a393b6") if night else Color.WHITE)
 	if not night:
 		# Broken light from the two shoji panels reaches the floor and the rug.
 		for row in range(0, 93, 3):
 			if row in [21, 24, 57, 60]: continue
 			for pane in [642, 693, 744, 795]:
 				_pixel_rect(Rect2(pane - row * 0.65, 264 + row, 42, 3), Color(1.0, 0.96, 0.74, 0.15))
+
+func _draw_guitar_notes() -> void:
+	for offset in [Vector2(-39, 0), Vector2(33, -24)]:
+		for shadow in [true, false]:
+			var pos: Vector2 = offset + (Vector2(3, 3) if shadow else Vector2.ZERO)
+			var ink := Color("583431") if shadow else Color("fff3ae")
+			_pixel_ellipse(pos, Vector2(9, 6), ink)
+			_pixel_rect(Rect2(pos + Vector2(3, -24), Vector2(6, 24)), ink)
+			_pixel_rect(Rect2(pos + Vector2(9, -21), Vector2(9, 6)), ink)
 
 func _draw_bed() -> void:
 	draw_texture_rect(BED, Rect2(-96, -78, 192, 96), false)

@@ -99,7 +99,9 @@ func _run() -> void:
 		app._select_tab("care")
 		app._show_play_menu()
 		await frames()
-		app.play_menu.friends.pressed.emit()
+		check(not app.play_menu.friends.is_visible_in_tree(), "home games stay indoors")
+		app.play_menu.hide()
+		app.open_activity("club")
 		await frames()
 		var portal := app.yard_transition
 		check(portal.pending_activity == "club", "friends from home walks to yard")

@@ -5,6 +5,8 @@ const EXTRA := ["tag", "cups2", "frisbee", "freestyle", "bubbles", "passes"]
 const VARIANTS := {"tug_alt": "tug", "tag_alt": "tag", "bubbles_alt": "bubbles"}
 const LABELS := {"passes": "Trzy podania", "tug_alt": "Psotna lina", "tag_alt": "Berek z nawrotem", "bubbles_alt": "Bańki na boki", "tag": "Berek z zabawką", "cups2": "Kubki · śledź smakołyk", "frisbee": "Frisbee", "freestyle": "Psi freestyle", "bubbles": "Bańki mydlane"}
 const DANCE_CLIPS := {"sit": "sit_down", "paw": "give_paw", "lie": "lie_down", "bow": "play_bow", "spin": "spin", "roll": "roll"}
+const WARM_UP := {"tilt": "Przechyl głowę", "wag": "Zamerdaj"}
+var trail := preload("res://scripts/systems/scent_trail.gd").new()
 var alternate := false
 var eliminated := -1
 var drill := false
@@ -29,8 +31,11 @@ static func known_dance_skills(pet: PetState) -> Array[String]:
 		if float(pet.skills[key].mastery) >= 50: result.append(key)
 	return result
 
-func dance_duration() -> float: return dance_notes.size() * 5.0
-func dance_note_time(index: int) -> float: return 3.0 + index * 5.0
+func dance_label(key: String) -> String:
+	return WARM_UP.get(key, TrainingSystem.LABELS.get(key, ""))
+
+func dance_duration() -> float: return dance_notes.size() * (2.5 if home_round else 5.0)
+func dance_note_time(index: int) -> float: return 1.5 + index * 2.5 if home_round else 3.0 + index * 5.0
 func max_steps() -> int:
 	return 4 if dance_skills.size() < 3 else (8 if dance_skills.size() < 5 else 12)
 
@@ -47,21 +52,33 @@ func set_dance(count: int, finale := "") -> void:
 		dance_notes.append(choices[index])
 		choices.remove_at(index)
 		dance_grades.append(-1)
-	if finale in dance_skills: dance_notes[-1] = finale
+	if finale in dance_skills:
+		if dance_notes[-2] == finale and dance_notes.back() != finale: dance_notes[-2] = dance_notes.back()
+		dance_notes[-1] = finale
 
 func dance_listening() -> bool:
-	return phase == "dance" and dance_index < dance_notes.size() and total >= dance_note_time(dance_index) - 0.75
+	return phase == "dance" and dance_index < dance_notes.size() and total >= dance_note_time(dance_index) - (0.4 if home_round else 0.75)
 
 func record_key() -> String:
 	if playful: return "tug_alt"
 	if alternate: return kind + "_alt"
-	return "freestyle_%d" % int(dance_duration()) if kind == "freestyle" else kind
+	# Historical sections correspond to 4, 8 and 12 tricks. Keep those
+	# records when the same routines play at the faster indoor tempo.
+	if kind == "freestyle":
+		if "wag" in dance_skills: return "freestyle_warmup"
+		return "freestyle_%d" % (dance_notes.size() * 5)
+	return kind
+
+func uses_skill_record() -> bool:
+	return kind in EXTRA or (home_round and kind == "cups")
 
 func display_name() -> String:
+	if home_round and kind == "cups": return "Trop smakołyka"
+	if home_round and kind == "cups2": return "Sprytne kubki"
 	return label(record_key() if alternate or playful else kind)
 
 func dance_clip() -> String:
-	return dance_last_clip if total - dance_action_at < 2.5 else "idle"
+	return dance_last_clip if total - dance_action_at < (1.45 if home_round else 2.5) else "idle"
 
 var clock_left := 45.0
 var total := 0.0
@@ -145,6 +162,13 @@ func start(game: String, seed_value: int = 0) -> bool:
 		swap_duration = 0.7 - level * 0.08
 	return true
 
+func prepare_home() -> void:
+	home_round = true
+	if kind == "cups":
+		trail = preload("res://scripts/systems/scent_trail.gd").new()
+	elif kind == "cups2":
+		phase = "ready"
+
 func set_alternate() -> void:
 	if kind == "tug": round_timing(true)
 	elif kind == "bubbles": bubbles.start(wind, true)
@@ -153,7 +177,7 @@ func set_alternate() -> void:
 	alternate = true
 
 func select_cups(stage: int) -> void:
-	if kind == "cups2" and phase == "show" and elapsed == 0:
+	if kind == "cups2" and phase in ["show", "ready"] and elapsed == 0:
 		level = clampi(stage, 0, 4)
 		swaps_left = 3 + level
 		swap_duration = 0.7 - level * 0.08
@@ -189,11 +213,16 @@ func repeat_throw(shot: Dictionary) -> void:
 	phase = "practice"
 
 func advance(delta: float) -> void:
+	if not is_finite(delta) or delta <= 0 or phase == "result": return
+	if home_round and kind == "cups":
+		trail.advance(self, delta)
+		return
+	if kind == "cups2" and phase == "ready": return
 	if kind not in EXTRA:
 		super.advance(delta)
 		return
-	if not is_finite(delta) or delta <= 0 or phase == "result": return
 	if kind == "passes":
+		if phase == "aim": passes.aim_time += delta
 		total += delta
 		if phase == "return" and passes.advance(delta):
 			rounds += 1
@@ -204,7 +233,7 @@ func advance(delta: float) -> void:
 			else:
 				passes.next()
 				phase = "aim"
-		if total > 90 and phase != "result": _finish(false)
+		if total >= 90 and phase == "aim": _finish(false)
 		return
 	if kind == "frisbee" and phase == "practice": return
 	if kind == "bubbles":
@@ -300,8 +329,11 @@ func _tag_run() -> void:
 	elapsed = 0
 
 func _next_swap() -> void:
-	swap_a = _rng.randi_range(0, 2)
-	swap_b = (swap_a + _rng.randi_range(1, 2)) % 3
+	# Always move the treat at least once. Never undo a swap immediately.
+	var stationary := (3 - swap_a - swap_b + _rng.randi_range(1, 2)) % 3
+	if swaps_left == 3 + level: stationary = (treat_cup + _rng.randi_range(1, 2)) % 3
+	swap_a = (stationary + _rng.randi_range(1, 2)) % 3
+	swap_b = 3 - stationary - swap_a
 	phase = "shuffle"
 	elapsed = 0
 
@@ -318,6 +350,9 @@ func cup_point(id: int) -> Vector2:
 
 func dog_point() -> Vector2:
 	if kind == "tag": return Vector2(tag_x, 0.76)
+	if home_round and kind == "cups":
+		var pad: int = trail.lit_pad(self)
+		return Vector2(trail.pad(pad).x if pad >= 0 else 0.5, 0.54)
 	if kind == "cups2":
 		return Vector2(cup_point(treat_cup).x if phase == "hint" or (phase == "guess" and assisted) else 0.5, 0.91)
 	if kind == "frisbee":
@@ -339,12 +374,24 @@ func _dance_judge(grade: int) -> void:
 	dance_combo = dance_combo + 1 if grade > 0 else 0
 	dance_best_combo = maxi(dance_best_combo, dance_combo)
 	score += grade
-	dance_last_clip = DANCE_CLIPS[dance_notes[dance_index]] if grade > 0 else "head_tilt_stand"
+	var key := dance_notes[dance_index]
+	dance_last_clip = DANCE_CLIPS.get(key, "tail_wag_stand" if key == "wag" else "head_tilt_stand") if grade > 0 else "head_tilt_stand"
 	dance_action_at = total
-	feedback = ["Pudło — próbuj dalej", "Dobrze!", "Idealnie!"][grade]
+	feedback = ["Spróbuj na linii", "Dobrze!", "Idealnie!"][grade]
+	if home_round and grade == 1: feedback = "Ciut za wcześnie" if total < dance_note_time(dance_index) else "Ciut za późno"
 	dance_index += 1
 
 func cue() -> void:
+	if home_round and kind == "cups":
+		if phase == "found":
+			score = trail.clean
+			stars = maxi(1, score)
+			_finish(true)
+		else: trail.cue(self)
+		return
+	if kind == "cups2" and phase == "ready":
+		phase = "show"
+		return
 	if kind == "frisbee" and phase == "practice":
 		_begin_flight()
 		return
@@ -372,6 +419,14 @@ func cue() -> void:
 	elif kind not in EXTRA: super.cue()
 
 func press(point: Vector2) -> void:
+	if home_round and kind == "cups":
+		trail.press(self, point)
+		return
+	if home_round and kind == "freestyle" and phase == "dance":
+		if not held and _valid_point(point):
+			held = true
+			_press_point = point
+		return
 	if kind == "passes":
 		if phase == "aim" and not held and _valid_point(point) and point.distance_to(passes.ORIGIN) < 0.15:
 			held = true
@@ -390,11 +445,23 @@ func press(point: Vector2) -> void:
 		_pressed_cup = cup_at(point)
 
 func move(point: Vector2) -> void:
+	if home_round and kind == "cups":
+		trail.move(self, point)
+		return
+	if kind == "cups2" and held and point.distance_to(_press_point) >= 0.08: _pressed_cup = -1
 	if kind == "passes" and held and _valid_point(point): passes.pointer = point
 	if kind == "bubbles": bubbles.move(point)
 	if kind not in EXTRA: super.move(point)
 
 func release(point: Vector2, cancelled: bool = false) -> void:
+	if home_round and kind == "cups":
+		trail.release(self, point, cancelled)
+		return
+	if home_round and kind == "freestyle":
+		if held and not cancelled and _valid_point(point) and point.distance_to(_press_point) < 0.10 and phase == "dance":
+			cue()
+		held = false
+		return
 	if kind == "bubbles":
 		bubbles.release(point, cancelled or not _valid_point(point))
 		return
@@ -420,7 +487,7 @@ func release(point: Vector2, cancelled: bool = false) -> void:
 				return
 		else: feedback = "Unik! Poczekaj na ukłon."
 		_tag_run()
-	elif kind == "cups2" and phase == "guess" and point.distance_to(_press_point) < 0.06:
+	elif kind == "cups2" and phase == "guess" and point.distance_to(_press_point) < 0.08:
 		if _pressed_cup < 0 or _pressed_cup == eliminated or cup_at(point) != _pressed_cup: return
 		selected_cup = _pressed_cup
 		stars = (2 if assisted or eliminated >= 0 else 3) if selected_cup == treat_cup else 0
@@ -431,10 +498,22 @@ func release(point: Vector2, cancelled: bool = false) -> void:
 		_begin_flight()
 
 func hint() -> String:
+	if home_round and kind == "cups": return trail.hint(phase)
+	if home_round and kind == "cups2":
+		if phase == "ready": return "Poziom %d/5 · zapamiętaj, pod którym kubkiem jest smakołyk." % (level + 1)
+		if phase == "result":
+			if selected_cup < 0: return "Czas minął. Spróbujemy jeszcze raz?"
+			return "Udało się! Poziom %d/5 · gwiazdki %d/3." % [level + 1, stars] if success else "Spójrz pod uniesiony kubek. Powtórzymy ten poziom?"
+		if phase == "guess":
+			if assisted: return "Wybierz kubek, który wskazuję."
+			if eliminated >= 0: return "Ten z krzyżykiem jest pusty. Wybierz z dwóch."
+			return "Dotknij kubka. Z podpowiedzią zdobędziesz do 2 gwiazdek."
 	if kind == "passes":
-		if phase == "result": return "Celne podania %d/3 · Rekord %d/3" % [score, int(best_record.get("score", 0))]
-		if phase == "return": return passes.tip
-		return "Podanie %d/3 · Przeciągnij piłkę do obręczy i puść." % (rounds + 1)
+		if phase == "result":
+			if rounds < 3: return "Czas minął. Spróbujemy jeszcze raz?"
+			return "Celne rzuty %d/3 · rekord %d/3" % [score, int(best_record.get("score", 0))]
+		if phase == "return": return passes.tip if passes.elapsed >= passes.FLIGHT else "Już biegnę!"
+		return "Przeciągnij piłkę do obręczy i puść." if rounds == 0 else "Obręcz się rusza. Puść piłkę nad celem."
 	if kind == "frisbee" and drill:
 		if phase == "practice": return "Ten sam wiatr i siła. Przećwicz skok bez zmiany rekordu."
 		if phase in ["land", "result"]: return "Próba · " + feedback
@@ -447,9 +526,12 @@ func hint() -> String:
 		if phase == "result": return "%d/12 pkt · %d/3 gwiazdki. Rekord: %d pkt." % [score, stars, int(best_record.get("score", 0))]
 		return "%d s · Bańki %d/10 · %d pkt · Wiatr %s. %s" % [ceili(30 - bubbles.elapsed), bubbles.launched, bubbles.score, "→" if wind >= 0 else "←", "Poczekaj, aż odlecą." if bubbles.items.size() >= 3 else "Przytrzymaj, przesuń i puść."]
 	if kind == "freestyle":
+		if home_round and phase == "ready": return "Dotknij planszy, gdy kółko trafi na linię. Ruchów %d · %d s." % [dance_notes.size(), int(dance_duration())]
 		if phase == "ready": return "%d s · ruchów %d. Dotknij W rytm, gdy kółko jest na linii." % [int(dance_duration()), dance_notes.size()]
+		if home_round and phase == "result": return "Twój wynik %d/%d pkt · rekord %d pkt" % [score, dance_notes.size() * 2, int(best_record.get("score", 0))]
 		if phase == "result": return "%d/%d pkt · %d/3 gwiazdki · seria %d. Rekord układu: %d pkt." % [score, dance_notes.size() * 2, stars, dance_best_combo, int(best_record.get("score", 0))]
-		var next: String = TrainingSystem.LABELS[dance_notes[dance_index]] if dance_index < dance_notes.size() else "Finał"
+		if home_round: return "Seria %d · %d pkt · %d s" % [dance_combo, score, ceili(dance_duration() - total)]
+		var next: String = dance_label(dance_notes[dance_index]) if dance_index < dance_notes.size() else "Finał"
 		return "%s · %s · seria %d · %d s" % [next, feedback, dance_combo, ceili(dance_duration() - total)]
 	if kind not in EXTRA: return super.hint()
 	if phase == "result":
@@ -467,6 +549,11 @@ func hint() -> String:
 
 func reset() -> void:
 	super.reset()
+	best_record = {}
+	score = 0
+	rounds = 0
+	stars = 0
+	total = 0
 	alternate = false
 	eliminated = -1
 	drill = false

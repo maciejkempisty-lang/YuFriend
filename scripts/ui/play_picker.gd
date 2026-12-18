@@ -1,10 +1,18 @@
 extends AcceptDialog
 
-# The menu groups the two cup games. Only the original game keys reach the session.
+# At home the same five games stay in predictable positions. The yard
+# retains its full catalogue and its own suggestions.
+const HOME := {
+	"passes": ["Trzy podania", "Traf piłką do obręczy", "ball", "f7e6cc"],
+	"tug": ["Przeciąganie liny", "Puść na sygnał", "rope", "e2ecda"],
+	"cups": ["Trop smakołyka", "Powtórz ślady łapek", "paw", "f8e1d9"],
+	"cups2": ["Sprytne kubki", "Śledź smakołyk", "cups", "dee9ee"],
+	"freestyle": ["Psi freestyle", "Zatańcz w rytm", "music", "ebe4f4"],
+}
 const EXTRAS := ["passes", "tug_alt", "tag_alt", "bubbles_alt", "agility_long"]
-const DETAILS := {"duet": "Nasz zapamiętany układ", "passes": "3 rzuty · celność", "tug_alt": "5 wymian · zmienny rytm", "bubbles_alt": "30 s · lewo i prawo", "tag_alt": "3 złapania · zmyłki", "ball": "Swobodny rzut", "cups_menu": "Spokojnie", "tug": "20 s · refleks", "freestyle": "20–60 s · rytm", "bubbles": "30 s · wiatr", "frisbee": "5 rzutów", "agility": "3 komendy", "tag": "3 złapania"}
+const DETAILS := {"passes": "3 rzuty · celność", "tug_alt": "5 wymian · zmienny rytm", "bubbles_alt": "30 s · lewo i prawo", "tag_alt": "3 złapania · zmyłki", "ball": "Swobodny rzut", "cups_menu": "Spokojnie", "tug": "20 s · refleks", "freestyle": "20–60 s · rytm", "bubbles": "30 s · wiatr", "frisbee": "5 rzutów", "agility": "3 komendy", "tag": "3 złapania"}
 const CAPTIONS := {
-	"duet": "Zatańczmy razem", "passes": "Trzy podania", "tug_alt": "Psotna lina", "tag_alt": "Berek z nawrotem",
+	"passes": "Trzy podania", "tug_alt": "Psotna lina", "tag_alt": "Berek z nawrotem",
 	"bubbles_alt": "Bańki na boki", "agility_long": "Długi slalom", "resume": "Wróć do poziomu",
 	"ball": "Piłka", "cups_menu": "Kubki", "tug": "Lina", "freestyle": "Psi freestyle",
 	"bubbles": "Bańki", "tag": "Berek", "frisbee": "Frisbee", "agility": "Tor na czas",
@@ -18,6 +26,7 @@ var scroll := ScrollContainer.new()
 var grid := GridContainer.new()
 var hint: Label
 var buttons := {}
+var home_buttons := {}
 var more: Button
 var extras: Button
 var friends: Button
@@ -29,6 +38,9 @@ func setup(owner_app: GameUI) -> void:
 	app = owner_app
 	title = "Pobawmy się"
 	ok_button_text = "Zamknij"
+	for state in ["normal", "hover", "pressed"]:
+		var color := app.GREEN if state == "pressed" else Color("efeeda")
+		get_ok_button().add_theme_stylebox_override(state, app._style(color, 12, 14))
 	min_size = Vector2i(280, 300)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(scroll)
@@ -49,6 +61,22 @@ func setup(owner_app: GameUI) -> void:
 		button.add_theme_font_size_override("font_size", 14)
 		grid.add_child(button)
 		buttons[key] = button
+	for key in ActivityAccess.HOME_GAMES:
+		var info: Array = HOME[key]
+		var button := app._button("", _choose.bind(key))
+		button.name = "Home_" + key
+		button.custom_minimum_size = Vector2(0, 60)
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.icon = GameIcons.texture(info[2], Color.WHITE)
+		button.expand_icon = true
+		button.add_theme_constant_override("icon_max_width", 29)
+		button.add_theme_constant_override("h_separation", 14)
+		button.add_theme_font_size_override("font_size", 14)
+		button.add_theme_color_override("icon_normal_color", app.INK)
+		button.add_theme_color_override("icon_hover_color", app.INK)
+		button.add_theme_stylebox_override("normal", app._style(Color(info[3]), 15, 9))
+		grid.add_child(button)
+		home_buttons[key] = button
 	more = app._button("Wszystkie zabawy", _navigate)
 	extras = app._button("Nowe warianty", func(): _render("extras"))
 	choices.add_child(extras)
@@ -66,11 +94,15 @@ func _group(kind: String) -> String:
 
 func _suggest() -> Array[String]:
 	var s := app.session
+	if not s.in_yard:
+		var home: Array[String] = []
+		home.assign(ActivityAccess.HOME_GAMES)
+		return home
 	var memory: Dictionary = s.pet.social.get("activities", SharedActivities.initial())
 	var age := Time.get_unix_time_from_system() - float(memory.last_counted_at)
 	var last := _group(memory.recent.front()) if not memory.recent.is_empty() and age >= 0 and age < SharedActivities.RETURN_AFTER else ""
 	var favorite := _group(SharedActivities.favorite(s.pet, SharedActivities.GAMES))
-	var order := ["bubbles", "tag", "frisbee", "agility"] if s.in_yard else ["ball", "cups_menu", "tug"]
+	var order := ["bubbles", "tag", "frisbee", "agility"]
 	# Keep one familiar pick. Offer a single change of pace after mastery,
 	# never a harder version of the activity the player just put down.
 	var tired := float(s.pet.needs.energy) < 45 or s.pet.fatigue >= 60
@@ -97,28 +129,20 @@ func _suggest() -> Array[String]:
 func _next_variant(last: String) -> String:
 	var s := app.session
 	var path := s.storage.path
-	if not s.in_yard and last != "training" and s.pet.needs.fullness >= 25:
-		if not preload("res://scripts/systems/duet_routine.gd").favorite(s).is_empty(): return "duet"
-	if s.in_yard:
-		if last != "bubbles" and SkillRecords.read(path, "bubbles").score == 12: return "bubbles_alt"
-		if last != "tag" and SkillRecords.read(path, "tag").stars == 3: return "tag_alt"
-	else:
-		if last != "freestyle" and SkillRecords.read(path, "freestyle_60").stars == 1: return "freestyle"
-		if last != "ball" and s.pet.yard_record >= YardFetch.MAX_DISTANCE / 100.0: return "passes"
-		if last != "tug" and TugRecord.read(path).best == 5: return "tug_alt"
+	if last != "bubbles" and SkillRecords.read(path, "bubbles").score == 12: return "bubbles_alt"
+	if last != "tag" and SkillRecords.read(path, "tag").stars == 3: return "tag_alt"
 	return ""
 
 func open() -> void:
 	suggestions = _suggest()
-	_render("suggestions")
+	_render("suggestions" if app.session.in_yard else "home")
 	popup()
 
 func _choose(key: String) -> void:
-	if key == "duet":
-		hide()
-		app._select_tab("training")
-		app.duet.open_show()
-	elif key == "resume":
+	if not app.session.in_yard:
+		if key in ActivityAccess.HOME_GAMES: app._choose_play(key)
+		return
+	if key == "resume":
 		var best := SkillRecords.read(app.session.storage.path, "cups2")
 		if app.session.play_readiness().is_empty():
 			hide()
@@ -137,13 +161,19 @@ func _navigate() -> void:
 	else: _render("all")
 
 func _render(next: String) -> void:
-	page = next
+	page = next if app.session.in_yard else "home"
+	for button in home_buttons.values(): button.hide()
+	for button in buttons.values(): button.hide()
+	more.visible = page != "home"
 	var keys: Array = suggestions
 	grid.columns = 1
 	var height := 450
 	extras.visible = page == "all"
 	friends.visible = page == "suggestions"
 	match page:
+		"home":
+			_render_home()
+			return
 		"suggestions":
 			hint.text = "Na teraz"
 			more.text = "Wszystkie zabawy"
@@ -164,7 +194,6 @@ func _render(next: String) -> void:
 			height = 390
 			hint.text = "Kubki · wybierz wariant"
 			more.text = "Wróć do zabaw"
-	for key in buttons: buttons[key].hide()
 	for key in keys:
 		var button: Button = buttons[key]
 		grid.move_child(button, -1)
@@ -185,3 +214,30 @@ func _render(next: String) -> void:
 		button.show()
 	scroll.scroll_vertical = 0
 	app._position_dialog(self, Vector2i(360, height))
+
+func _render_home() -> void:
+	var s := app.session
+	var path := s.storage.path
+	var favorite := SharedActivities.favorite(s.pet, ["ball", "tug", "cups", "cups2", "freestyle"])
+	if favorite == "ball": favorite = "passes"
+	if s.pet.needs.energy < 45 or s.pet.fatigue >= 60: favorite = "cups"
+	hint.text = "Zabawy w domu" if favorite.is_empty() else "Może „%s”?" % HOME[favorite][0]
+	for key in ActivityAccess.HOME_GAMES:
+		var info: Array = HOME[key]
+		var detail: String = info[1]
+		var value := 0
+		match key:
+			"tug": value = TugRecord.read(path).best
+			"freestyle":
+				var warmup := SkillPlaySystem.known_dance_skills(s.pet).is_empty()
+				value = SkillRecords.read(path, "freestyle_warmup" if warmup else "freestyle_20").score
+				if warmup: detail = "Rozgrzewka w rytm"
+			_: value = SkillRecords.read(path, key).score
+		if value > 0:
+			detail = {"passes": "Trafienia %d/3", "tug": "Wymiany %d/5", "cups": "Samodzielnie %d/3", "cups2": "Poziom %d/5", "freestyle": "Krótki układ %d/8"}[key] % value
+		var button: Button = home_buttons[key]
+		button.text = info[0] + "\n" + detail
+		button.accessibility_name = info[0] + ". " + detail
+		button.show()
+	scroll.scroll_vertical = 0
+	app._position_dialog(self, Vector2i(360, 526))

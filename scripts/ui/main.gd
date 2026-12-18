@@ -203,6 +203,7 @@ func _ready() -> void:
 	club.setup(self)
 	resized.connect(_fit_room)
 	sheet.minimum_size_changed.connect(_fit_sheet_contents, CONNECT_DEFERRED)
+	header.minimum_size_changed.connect(_fit_header_contents, CONNECT_DEFERRED)
 	_fit_room()
 	add_child(session)
 	session.changed.connect(_refresh)
@@ -1299,27 +1300,28 @@ func _build_play_dialogs() -> void:
 	play_dialog.title = "Wspólna zabawa"
 	play_dialog.ok_button_text = "Zakończ"
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		play_dialog.get_ok_button().add_theme_stylebox_override(state, _style(Color("efeeda"), 12, 14))
+		var color := GREEN if state == "pressed" else Color("efeeda")
+		play_dialog.get_ok_button().add_theme_stylebox_override(state, _style(color, 12, 14))
 	play_dialog.min_size = Vector2i(280, 350)
 	add_child(play_dialog)
 	var content := VBoxContainer.new()
 	content.add_theme_constant_override("separation", 10)
+	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	play_dialog.add_child(content)
-	var scroll := ScrollContainer.new()
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	content.add_child(scroll)
-	var box := VBoxContainer.new()
-	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	box.add_theme_constant_override("separation", 10)
-	scroll.add_child(box)
+	# Keep drags on the board, never in a parent ScrollContainer. Reserve
+	# room for the hint and actions so phase changes cannot move the target.
 	play_hint = _label("", 15, INK, true)
+	play_hint.custom_minimum_size = Vector2(240, 49)
+	play_hint.size.x = 240
 	play_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	box.add_child(play_hint)
+	play_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	content.add_child(play_hint)
 	play_view = TouchPlayView.new()
 	play_view.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	play_view.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	play_view.model = session.play
-	box.add_child(play_view)
+	content.add_child(play_view)
+	play_view.effect.connect(effects.play_effect)
 	play_view.pressed_at.connect(session.play_press)
 	play_view.moved_to.connect(session.play_move)
 	play_view.released_at.connect(session.play_release)
@@ -1329,14 +1331,14 @@ func _build_play_dialogs() -> void:
 	dance_options.add_child(dance_finale)
 	content.add_child(dance_options)
 	var actions := HBoxContainer.new()
+	actions.custom_minimum_size.y = 44
 	content.add_child(actions)
-	play_cue = _button("Szukaj!", session.play_cue)
-	play_again = _button("Jeszcze raz", _play_again)
+	play_cue = _button("Szukaj!", session.play_cue, true)
+	play_again = _button("Jeszcze raz", _play_again, true)
 	play_option = _button("", _play_option)
 	for button in [play_cue, play_again, play_option]:
 		button.add_theme_font_size_override("font_size", 14)
 		actions.add_child(button)
-	box.add_child(_label("Możesz zakończyć w dowolnej chwili.", 12, MUTED))
 	play_dialog.visibility_changed.connect(func():
 		if not play_dialog.visible: session.cancel_touch_game())
 
@@ -1370,7 +1372,7 @@ func _show_play_menu() -> void:
 	play_menu.open()
 
 func _choose_play(kind: String) -> void:
-	var need := ActivityAccess.requirement(session.pet, kind)
+	var need := "" if not session.in_yard and kind == "freestyle" else ActivityAccess.requirement(session.pet, kind)
 	if not need.is_empty() and session.play_readiness().is_empty():
 		play_menu.hide()
 		_select_tab("training")
@@ -1405,6 +1407,9 @@ func open_activity(kind: String) -> void:
 	elif kind == "treasure": _show_yard_games()
 	elif kind in ["agility", "agility_long"]: session.timed_course.start(session, kind == "agility_long")
 	elif kind == "ball": _aim_ball()
+	elif kind == "cups2" and not session.in_yard:
+		var cleared := int(SkillRecords.read(session.storage.path, kind).score)
+		session.start_touch_game(kind, {"level": mini(4, cleared)})
 	else: session.start_touch_game(kind)
 
 func _aim_ball() -> void:
@@ -1441,11 +1446,20 @@ func _play_again() -> void:
 
 func _play_option() -> void:
 	var game := session.play
+	if game.kind == "cups2" and game.phase == "ready":
+		var unlocked := mini(4, int(game.best_record.score))
+		game.select_cups((game.level + 1) % (unlocked + 1))
+		_refresh()
+		return
 	if game.kind == "cups2" and game.phase == "guess":
 		game.small_hint()
 		_refresh()
 		return
 	if game.phase != "result": return
+	if game.home_round and not _repeat_option(game):
+		play_dialog.hide()
+		_show_play_menu()
+		return
 	match game.kind:
 		"cups": session.start_touch_game("cups2")
 		"cups2":
@@ -1461,6 +1475,9 @@ func _play_option() -> void:
 			else: session.start_touch_game("tug" if game.playful else "tug_alt")
 		"tag", "bubbles": session.start_touch_game(game.kind if game.alternate else game.kind + "_alt")
 
+func _repeat_option(game: SkillPlaySystem) -> bool:
+	return (game.kind == "cups2" and game.success and game.level < 4) or (game.kind == "tug" and game.tug_good == 0)
+
 func _play_choices() -> void:
 	var game := session.play
 	var done := game.phase == "result"
@@ -1468,20 +1485,36 @@ func _play_choices() -> void:
 	play_again.text = "Jeszcze raz"
 	play_again.disabled = not done or (session.busy() and session.activity != "happy")
 	play_option.visible = false
-	dance_options.visible = game.kind == "freestyle" and game.phase == "ready" and game.dance_skills.size() > 1
+	dance_options.visible = game.kind == "freestyle" and game.phase == "ready" and game.dance_skills.size() > 1 and "wag" not in game.dance_skills
 	if dance_options.visible:
 		dance_length.visible = game.max_steps() > 4
 		dance_length.text = "%d s ↻" % int(game.dance_duration())
 		dance_length.accessibility_name = "Zmień czas układu, obecnie %d sekund" % int(game.dance_duration())
-		dance_finale.text = "Finał · " + TrainingSystem.LABELS[game.dance_notes[-1]]
+		dance_finale.text = "Finał · " + game.dance_label(game.dance_notes[-1])
 		dance_finale.accessibility_name = "Zmień zakończenie. " + dance_finale.text
 	if game.kind == "frisbee" and game.phase == "practice":
 		play_cue.show()
 		play_cue.text = "Powtórz rzut"
+	if game.home_round and game.kind == "cups2" and game.phase == "ready":
+		play_cue.show()
+		play_cue.text = "Tasuj"
+		play_option.text = "Poziom %d ↻" % (game.level + 1)
+		play_option.visible = int(game.best_record.score) > 0
+	if game.home_round and game.kind == "cups":
+		if game.phase == "ready": play_cue.text = "Pokaż trop"
+		if game.phase == "repeat":
+			play_cue.visible = not game.trail.guided
+			play_cue.text = "Pokaż ponownie"
 	if game.kind == "cups2" and game.phase == "guess" and game.eliminated < 0 and not game.assisted:
 		play_option.text = "Odrzuć jeden"
 		play_option.show()
 	if not done: return
+	if game.home_round:
+		var issue := CareEpisode.play_issue(session.pet)
+		if not issue.is_empty():
+			play_again.hide()
+			play_hint.text = issue
+			return
 	var label := ""
 	match game.kind:
 		"cups": label = "Teraz ty?"
@@ -1498,6 +1531,7 @@ func _play_choices() -> void:
 		"tug": label = "Pokaż gest" if game.tug_good == 0 else ("Klasyczna" if game.playful else "Psotna lina")
 		"tag": label = "Klasyczny" if game.alternate else "Z nawrotem"
 		"bubbles": label = "Klasyczne" if game.alternate else "Na boki"
+	if game.home_round and not _repeat_option(game): label = "Zmień grę"
 	play_option.visible = not label.is_empty()
 	play_option.text = label
 
@@ -1505,9 +1539,12 @@ func _show_touch_game(kind: String) -> void:
 	play_menu.hide()
 	play_dialog.title = session.play.display_name()
 	play_hint.text = session.play.hint()
-	play_dialog.popup()
-	play_dialog.get_ok_button().custom_minimum_size.y = 48
-	_position_dialog(play_dialog, Vector2i(360, 582 if kind == "freestyle" else 506))
+	_prepare_card_dialog(play_dialog)
+	var title: Label = play_dialog.get_meta("card_title")
+	title.text = play_dialog.title
+	play_view.begin_round()
+	if not play_dialog.visible: play_dialog.popup()
+	_position_dialog(play_dialog, Vector2i(360, 572 if kind == "freestyle" else 528))
 
 func _select_tab(key: String) -> void:
 	if club.visible and club.is_inside_tree(): club.close()
@@ -1535,6 +1572,16 @@ func _select_tab(key: String) -> void:
 func _place(control: Control, rect: Rect2) -> void:
 	control.position = rect.position
 	control.size = rect.size
+
+func _header_height() -> float:
+	return 68.0 if selected_tab == "training" else 100.0
+
+func _fit_header_contents() -> void:
+	# Before the first layout the bond label can wrap at a single character.
+	# Shrink the panel once the text has its real width so it cannot block play.
+	var height := maxf(_header_height(), header.get_combined_minimum_size().y)
+	if header.size.y != height or room.hud_bottom != header.position.y + height + 10:
+		_fit_room()
 
 func _fit_sheet_contents() -> void:
 	# A long yard invitation can temporarily widen the container. Restore the
@@ -1585,7 +1632,7 @@ func _fit_room() -> void:
 	bond_detail.visible = not training_open
 	wellbeing_button.visible = not training_open
 	name_label.add_theme_font_size_override("font_size", 22 if training_open else 27)
-	_place(header, Rect2(header_x, safe_rect.position.y + 8, header_width, 68 if training_open else 100))
+	_place(header, Rect2(header_x, safe_rect.position.y + 8, header_width, _header_height()))
 	header.visible = selected_tab != "journal" and not duet.visible
 	room.visible = selected_tab != "journal"
 	room.hud_bottom = header.get_rect().end.y + 10
@@ -2403,6 +2450,7 @@ func _process(delta: float) -> void:
 	if selected_tab == "journal" and app_foreground: _load_visible_photos()
 	var dancing := session.play.kind == "freestyle" and session.play.phase == "dance"
 	play_view.rhythm_enabled = music.enabled and app_foreground and not session.suspended
+	if dancing: play_cue.disabled = not session.play.dance_listening()
 	var quiet_music := not app_foreground or dancing
 	if music.backgrounded != quiet_music: music.set_backgrounded(quiet_music)
 	yard_menu.sync()
@@ -2436,8 +2484,11 @@ func _position_companion() -> void:
 	var pet_bounds := room.pet_screen_bounds()
 	if companion_card.visible:
 		var clear_top := room.hud_bottom + (52 if session.in_yard or room.room_hint.visible or room.return_button.visible else 8)
-		_place_pet_overlay(companion_card, Vector2(header.position.x, clear_top),
-			[pet_bounds.grow(20), room.bowl_rect().grow(4), room.ball_touch_rect().grow(4)])
+		var obstacles: Array[Rect2] = [pet_bounds.grow(20), room.bowl_rect().grow(4), room.ball_touch_rect().grow(4)]
+		if room.camera_manual and not room.in_yard:
+			obstacles.append(room.guitar_rect().grow(4))
+			if room.return_button.visible: obstacles.append(room.return_button.get_rect())
+		_place_pet_overlay(companion_card, Vector2(header.position.x, clear_top), obstacles)
 	var below := companion_card.position.y >= pet_bounds.end.y
 	companion_tail.position = Vector2(clampf(pet_bounds.get_center().x - companion_card.position.x, 20, companion_card.size.x - 38), 0 if below else companion_card.size.y)
 	companion_tail.scale.y = -1 if below else 1

@@ -3,6 +3,9 @@ extends RefCounted
 
 # Original, shared line icons. Rasterize once at 4x for crisp high-DPI UI.
 const PATHS := {
+	"rope": '<path d="M4 20 9 15m6-6 5-5M4 16l4 4M16 4l4 4M7 12l5-5a3 3 0 0 1 4 4l-5 5a3 3 0 0 1-4-4zm3-3 5 5"/>',
+	"cups": '<path d="M4 16 6 6h12l2 10M5 12h14M3 16h18v3H3z"/>',
+	"music": '<path d="M9 17V6l11-3v12M9 10l11-3"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/>',
 	"shade": '<path d="M3 9 12 3l9 6v2H3zm2 2v10m14-10v10M3 21h18m-9-9v5"/>',
 	"bush": '<path d="M7 19a4.5 4.5 0 0 1-1-9 6 6 0 0 1 12 0 4.5 4.5 0 0 1-1 9ZM9 13l3 3 3-4m-3 4v3"/>',
 	"dig": '<path d="m8 13 8-8 3 3-8 8M16 5l2-2 4 4-3 1M9 10l5 5-4 4-7 2 2-7Z"/>',

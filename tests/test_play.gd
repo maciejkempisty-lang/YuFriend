@@ -198,7 +198,7 @@ func _win_tug(play: TouchPlaySystem) -> void:
 		play.advance(2)
 
 func _hide_treat(play: TouchPlaySystem, cup: int) -> void:
-	var point := play.cup_point(cup) - Vector2(0, 0.1)
+	var point := (play as SkillPlaySystem).trail.pad(cup) if play.home_round else play.cup_point(cup) - Vector2(0, 0.1)
 	play.press(point)
 	play.release(point)
 
@@ -305,8 +305,15 @@ func _test_rewards_and_interruptions() -> void:
 	_hide_treat(game.play, 2)
 	game.play.advance(1)
 	game.play_cue()
-	game.play.advance(10)
-	check(game.pet.social.games.cups == 0 and game.pet.needs == before, "finding without praise has no early reward")
+	for stage in 3:
+		game.play.advance(1.0)
+		game.play.advance(5.0)
+		check(game.play.phase == "repeat" and game.play.trail.route.size() == stage + 2, "repeat a longer trail")
+		for id in game.play.trail.route:
+			var pad := game.play.trail.pad(id)
+			game.play_press(pad)
+			game.play_release(pad)
+	check(game.play.phase == "found" and game.pet.social.games.cups == 0 and game.pet.needs == before, "finding without praise has no early reward")
 	game.play_cue()
 	check(game.pet.needs == before and game.pet.social.games.cups == 1, "cups completion respects the shared reward cooldown")
 	game.play_cue()

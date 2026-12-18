@@ -52,21 +52,21 @@ Przycisk uruchamia odpowiadającą opiekę, wybór zabawy, przyjęcie zaproszeni
 
 ## Zabawy dotykiem
 
-Przycisk **Pobaw się** pokazuje trzy dostępne propozycje. **Wszystkie zabawy** prowadzą do dziewięciu gier na ośmiu kafelkach. **Kubki** otwierają wybór wariantu przed rozpoczęciem rundy. Do wyboru są Bańki, Psi freestyle, Berek, Frisbee, Kubki z nosem, Piłka, Lina, Kubki klasyczne i Tor na czas. Bańki, Berek, Frisbee oraz Tor na czas wymagają wyjścia. Po wyborze gra przeprowadza psa przez drzwi. Gdy brakuje wymaganej umiejętności, kafelek pokazuje próg i prowadzi do ćwiczeń. Powrót do menu zabaw jest w nagłówku.
+W domu **Pobaw się** otwiera [pięć gier](wdrozenie-86.md). Kafelki zajmują stałe miejsca. Gloria może podpowiedzieć jedną zabawę na podstawie wspólnej historii lub zmęczenia. Przed startem i powtórką gra sprawdza sen, samopoczucie i potrzeby psa. Trwającą rundę można dokończyć.
 
-Poniższa tabela opisuje trzy pierwsze gry. Każda działa palcem i myszą. Wymagają obudzonego psa, energii co najmniej 28, zmęczenia poniżej 85 i braku innej trwającej czynności. Można bawić się także przy pełnej potrzebie zabawy.
+| Zabawa | Co robisz | Wynik |
+| --- | --- | --- |
+| Trzy podania | Przeciągnij piłkę do obręczy i puść. Druga i trzecia obręcz poruszają się do chwili rzutu. | Celne rzuty na trzy. Po powrocie piłki widać też liczbę trafień w sam środek. |
+| Przeciąganie liny | Przesuń węzeł do kółka, przytrzymaj i puść przy ukłonie. Pokaz pozwala przećwiczyć gest. | Pięć wymian. Czas biegnie od pierwszego chwycenia liny po pokazie. |
+| Trop smakołyka | Wybierz poduszkę, dotknij „Pokaż trop” i powtarzaj po Glorii kolejne kroki. Na końcu wybierz „Brawo!”. | Trzy sekwencje po 2, 3 i 4 kroki. Wynik liczy tropy odtworzone bez pomocy przy pierwszym podejściu. |
+| Sprytne kubki | Zapamiętaj smakołyk i wybierz „Tasuj”. Po zamianach wskaż kubek. „Odrzuć jeden” wyklucza pusty kubek, „Podpowiedz” wskazuje właściwy. | Pięć poziomów. Samodzielne trafienie daje trzy gwiazdki, trafienie z pomocą dwie. Wybieraj również wcześniejsze poziomy. |
+| Psi freestyle | Dotknij planszy lub przycisku „W rytm!”, gdy kółko trafi na linię. Z poznanych sztuczek można wybrać finał. | Za ruch można dostać 1 lub 2 punkty. Czas układu to 10, 20 albo 30 sekund zależnie od liczby wybranych ruchów. Pies bez wyuczonych sztuczek może zacząć od krótkiej rozgrzewki. |
 
-| Zabawa | Sterowanie i ukończenie |
-|---|---|
-| Piłka | Przeciągnij piłkę w pokoju w lewo lub prawo i puść. Łuk pokazuje cel; pies idzie do miejsca lądowania. Dopiero dogonienie piłki kończy rundę. Krótkie stuknięcie zachowuje prosty pościg. |
-| Przeciąganie liny | Chwyć widoczny węzeł, pociągnij w prawo i puść. Piesek pociągnie linę do siebie, po czym możesz znów chwycić węzeł. Trzy takie wymiany kończą rundę. Samo trzymanie i drżenie palca nie zastępują Twojego pociągnięcia. Anulowany dotyk wycofuje niedokończoną wymianę. |
-| Szukanie smakołyka | Dotknij kubka, żeby schować pod nim smakołyk, a następnie wybierz „Szukaj!”. Piesek sam podchodzi do kubków w losowej kolejności i znajduje kryjówkę. Po odsłonięciu smakołyka wybierz „Brawo!”, żeby pochwalić psa i zakończyć rundę. Użytkownik przygotowuje zabawę, a pies szuka; nie ma zgadywania przez gracza. |
+Ukończona udana runda zwiększa zabawę o 18, bliskość o 6 i więź o 0,35, zużywając 3 energii i 1 czystości. Przyrosty mają wspólny odstęp **30 sekund**, zachowywany po restarcie. W tym czasie można grać dalej i poprawiać rekordy. W Tropie smakołyka runda kończy się dopiero po pochwale. Zamknięcie lub wstrzymanie aplikacji anuluje niedokończoną zabawę. Drugi palec nie przejmuje gestu.
 
-Udana runda zwiększa zabawę o 18, bliskość o 6 i więź o 0,35, zużywając 3 energii i 1 czystości. Te przyrosty mają wspólny odstęp **30 sekund**, zachowywany po restarcie. W tym czasie nadal można grać kolejne rundy. Przyrosty trafiają do historii jako `play` i mogą odkrywać dziwactwa. Przy kubkach nagroda jest naliczana dopiero po pochwale; samo ukrycie lub znalezienie smakołyka jej nie przyznaje. Pierwsza ukończona runda każdego rodzaju trafia do Albumu.
+Bezpośrednio w pokoju można nadal przeciągnąć piłkę i puścić ją po łuku. Poza piłką przeciągnięcie przesuwa kamerę. Na podwórku w menu **Pobaw się** pozostały trzy propozycje, **Wszystkie zabawy**, dodatkowe warianty i **Znajomi**. Klasyczne szukanie smakołyka pod kubkiem jest dostępne w katalogu na podwórku. Zapamiętany układ sztuczek otwiera **Trening → Pokaz**.
 
-Lina i kubki mają przyciski „Jeszcze raz” i „Zakończ”. Zamknięcie sceny lub wstrzymanie aplikacji anuluje niedokończoną zabawę. Drugi palec nie przejmuje gestu, a anulowany dotyk nie rzuca piłki ani nie wybiera kubka. Przeciąganie rozpoczęte na piłce steruje rzutem; poza piłką nadal przesuwa pokój.
-
-Gloria sama proponuje te zabawy lub bliskość i zapamiętuje reakcje. Dokładne zasady wyboru, odstępów oraz sekcji „Wasz rytm” opisuje [własna inicjatywa](osobowosc.md#własna-inicjatywa-i-pamięć-reakcji--etap-2).
+Gloria sama zaprasza do piłki, liny, szukania smakołyka lub bliskości i zapamiętuje reakcje. Zasady wyboru i odstępów opisuje [własna inicjatywa](osobowosc.md#własna-inicjatywa-i-pamięć-reakcji--etap-2).
 
 ## Stacje i oglądanie pokoju
 

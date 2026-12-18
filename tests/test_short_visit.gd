@@ -32,6 +32,9 @@ func _initialize() -> void:
 	s = game("cups")
 	s.wellbeing.lonely_seconds = 5000
 	check(s.start_touch_game("cups2"), "cups enter")
+	s.play.advance(20)
+	check(s.play.phase == "ready" and s.play.total == 0, "cups wait for explicit start")
+	s.play_cue()
 	s.play_press(Vector2(0.01, 0.01))
 	s.play_release(Vector2(0.01, 0.01), true)
 	s.play.advance(91)
@@ -39,6 +42,7 @@ func _initialize() -> void:
 	check(s.play.settled and s.wellbeing.lonely_seconds == 5000 and not s.pet.social.has("activities") and s.pet.social.games.cups == 0, "no comfort or game history without a guess")
 	s.cancel_touch_game()
 	check(s.start_touch_game("cups2"), "second game")
+	s.play_cue()
 	s.play.advance(6)
 	var point := s.play.cup_point((s.play.treat_cup+1)%3)
 	s.play_press(point)

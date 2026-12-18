@@ -4,6 +4,9 @@ extends RefCounted
 const REWARD_INTERVAL := 30.0
 const TUG_STROKES := 5
 const TUG_RETURN_SECONDS := 4.0
+var home_round := false
+var tug_started := false
+var tug_outcomes: Array[bool] = []
 var playful := false
 var pull_seconds := 2.0
 var tug_demo_seen := false
@@ -43,6 +46,9 @@ func start(game: String, seed_value: int = 0) -> bool:
 	return true
 
 func reset() -> void:
+	home_round = false
+	tug_started = false
+	tug_outcomes.clear()
 	kind = ""
 	phase = ""
 	elapsed = 0
@@ -92,9 +98,15 @@ func advance(delta: float) -> void:
 func cue() -> void:
 	if kind == "tug" and phase == "demo_done":
 		tug_demo_seen = true
-		var keep := playful
-		start("tug")
-		round_timing(keep)
+		# The demo is part of this round. Keep its mode and record, but
+		# never carry the practice gesture into the first scored exchange.
+		phase = "pull"
+		tug_handle.x = 0.60
+		tug_pulled = false
+		tug_released = false
+		tug_bad = false
+		elapsed = 0
+		round_timing(playful)
 		return
 	if kind != "cups": return
 	if phase == "ready":
@@ -132,6 +144,8 @@ func press(point: Vector2) -> void:
 	if held or not _valid_point(point): return
 	if kind == "tug" and phase in ["pull", "warning", "demo_pull"]:
 		if absf(point.x - tug_handle.x) > 0.13 or absf(point.y - tug_handle.y) > 0.16: return
+		if phase == "warning" or tug_bad: return
+		if phase == "pull": tug_started = true
 		held = true
 	elif kind == "cups" and phase == "hide":
 		_pressed_cup = cup_at(point)
@@ -143,8 +157,8 @@ func move(point: Vector2) -> void:
 	if kind == "tug":
 		if phase in ["pull", "demo_pull"]:
 			tug_handle.x = clampf(point.x, 0.60, 0.88)
-			if tug_handle.x >= 0.78:
-				tug_pulled = true
+			tug_pulled = tug_handle.x >= 0.78
+			if tug_pulled:
 				if phase == "demo_pull": phase = "demo_warning"
 		elif phase == "dog_pull": tug_bad = true
 	elif kind == "cups" and point.distance_to(_press_point) > 0.06:
@@ -159,6 +173,10 @@ func release(point: Vector2, cancelled: bool = false) -> void:
 			elapsed = 0
 			phase = "cover"
 	if kind == "tug":
+		if cancelled or not _valid_point(point):
+			tug_pulled = false
+			tug_handle.x = 0.60
+			cancelled = true
 		if phase == "demo_warning" and not cancelled:
 			phase = "demo_done"
 		elif phase == "demo_pull" or (cancelled and phase == "demo_warning"):
@@ -166,7 +184,9 @@ func release(point: Vector2, cancelled: bool = false) -> void:
 			tug_handle.x = 0.60
 		else:
 			tug_released = phase == "warning" and not cancelled
-			if not tug_released: tug_bad = true
+			if phase == "pull" and not tug_pulled:
+				tug_handle.x = 0.60
+			elif not tug_released: tug_bad = true
 	held = false
 	_pressed_cup = -1
 
@@ -180,10 +200,20 @@ func _finish(won: bool) -> void:
 	held = false
 
 func hint() -> String:
-	if phase == "result":
-		return {"ball": "Piłka złapana!", "tug": "%s · %d/3 gwiazdki. Dobre wymiany: %d/5. Rekord: %d/5." % ["Świetne wyczucie!" if tug_good >= 3 else ("Puść przy przykucnięciu." if tug_good == 0 else "Piesek wygrał rundę!"), tug_stars(), tug_good, tug_best], "cups": "Smakołyk znaleziony i pochwała przyjęta!"}.get(kind, "")
 	if kind == "tug":
-		return {"demo_pull": "Pokaz bez punktów: chwyć węzeł i przeciągnij w prawo. Przytrzymaj.", "demo_warning": "Piesek przykuca — zaraz szarpnie. Teraz puść palec!", "demo_done": "Tak! Ciągnij, trzymaj i puść na zapowiedź. Runda: 5 wymian, około 20 s.", "pull": "Ciągnij w prawo i trzymaj. Czekaj na przykucnięcie.", "warning": "Uwaga, piesek przykuca! PUŚĆ palec przed szarpnięciem.", "dog_pull": "Teraz piesek szarpie — zostaw linę luźną.", "recover": tug_feedback}.get(phase, "")
+		match phase:
+			"result": return "Udane wymiany %d/5 · rekord %d/5" % [tug_good, tug_best]
+			"demo_pull": return "Na próbę przeciągnij węzeł w prawo do kółka."
+			"demo_warning": return "Właśnie tak! Teraz puść węzeł."
+			"demo_done": return "Przy każdym ukłonie puść linę. Gramy do pięciu wymian."
+			"pull":
+				if tug_bad: return "Za wcześnie. Zaczekaj na kolejną wymianę."
+				return "Trzymaj węzeł. Puść, gdy się ukłonię." if tug_pulled else "Przeciągnij węzeł do kółka i przytrzymaj."
+			"warning": return "Teraz puść!" if held and tug_pulled else ("Dobrze!" if tug_released and tug_pulled else "Za chwilę kolejna wymiana.")
+			"dog_pull": return "Teraz ja! Zaczekaj, aż oddam linę."
+			"recover": return tug_feedback
+	if phase == "result":
+		return "Piłka złapana!" if kind == "ball" else "Smakołyk znaleziony i pochwała przyjęta!"
 	return {"hide": "Schowaj smakołyk: dotknij wybranego kubka. Piesek czeka.", "cover": "Smakołyk schowany…", "ready": "Kryjówka gotowa. Daj pieskowi komendę „Szukaj!”", "search": "Piesek węszy przy kubkach. Poczekaj, aż znajdzie smakołyk.", "found": "Nos wskazał ten kubek! Pochwal pieska za znalezienie."}.get(phase, "Rzuć piłkę i patrz, jak piesek ją łapie.")
 
 func tug_stars() -> int:
@@ -194,6 +224,7 @@ func round_timing(vary: bool) -> void:
 	pull_seconds = _rng.randf_range(1.35, 2.65) if vary else 2.0
 
 func _advance_tug(delta: float) -> void:
+	if home_round and not tug_started: return
 	var left := delta
 	while left > 0 and phase in ["pull", "warning", "dog_pull", "recover"]:
 		var duration: float = {"pull": pull_seconds, "warning": 1.0, "dog_pull": 0.6, "recover": 0.4}[phase]
@@ -211,10 +242,11 @@ func _advance_tug(delta: float) -> void:
 				tug_return_from = tug_handle.x
 			"dog_pull":
 				tug_round += 1
-				if tug_pulled: strokes += 1
+				if tug_pulled and not held: strokes += 1
 				var good := tug_pulled and tug_released and not tug_bad
 				if good: tug_good += 1
-				tug_feedback = "Dobrze! Puściłeś przed szarpnięciem." if good else ("Najpierw pociągnij linę." if not tug_pulled else "Puść dopiero na zapowiedź szarpnięcia.")
+				tug_outcomes.append(good)
+				tug_feedback = "W samą porę!" if good else ("Przeciągnij węzeł do kółka." if not tug_pulled else ("Za późno. Puść przy ukłonie." if held else "Za wcześnie. Zaczekaj na ukłon."))
 				phase = "recover"
 			"recover":
 				if tug_round == TUG_STROKES:

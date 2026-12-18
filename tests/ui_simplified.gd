@@ -118,14 +118,13 @@ func _run() -> void:
 	for variant in ["cups", "cups2"]:
 		await tap(app.care_buttons.play)
 		var picker := app.play_menu
-		check(picker.suggestions.size() == 3 and picker.suggestions[0] == "cups_menu" and not picker.buttons.cups2.visible, "favorite leads with one cup choice")
+		check(picker.suggestions.size() == 5 and picker.hint.text.contains("Sprytne kubki") and not picker.buttons.cups_menu.visible, "favorite remains visible without extra menu")
 		var before := s.pet.needs.duplicate()
-		await tap(picker.buttons.cups_menu)
 		await settle("kubki-320")
-		check(picker.page == "cups" and picker.visible and s.pet.needs == before and not s.play.running(), "choosing a variant costs nothing")
-		await tap(picker.buttons[variant])
+		check(picker.page == "home" and picker.visible and s.pet.needs == before and not s.play.running(), "browsing costs nothing")
+		await tap(picker.home_buttons[variant])
 		check(s.play.kind == variant and app.play_dialog.visible, "original play variant starts: " + variant)
-		if variant == "cups2": check(s.play.best_record.score == 4, "nose game loads its record")
+		if variant == "cups2": check(s.play.best_record.score == 4 and s.play.level == 4, "cup game loads highest unlocked level")
 		s.cancel_touch_game()
 		await settle()
 	check(FileAccess.get_sha256(save + ".games.cfg") == record_hash, "browsing or cancelling cups preserves records")

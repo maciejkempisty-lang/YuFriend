@@ -13,17 +13,19 @@ Zrzuty z wersji komputerowej, wykonane na syntetycznym zapisie testowym.
 
 ## Stan na 18 grudnia 2026
 
+**YuFriend 0.1.0 (86) · zapis v19.** [Pięć gier domowych](docs/wdrozenie-86.md) znajdziesz pod przyciskiem **Dom → Pobaw się**. Każda gra ma własny wynik, powtórkę i krótką instrukcję. Pozostałe zabawy są dostępne po wyjściu na podwórko, a zapamiętany pokaz w Treningu.
+
 **YuFriend 0.1.0 (85) · zapis v19.** [Powrót po nieobecności, widget i audyt zabaw](docs/wdrozenie-85.md). Po dłuższej przerwie Gloria może potrzebować towarzystwa, posiłku, wody, kocyka lub leku. Dotknij jej nastroju w nagłówku, żeby sprawdzić, od czego zacząć. Widget pokazuje prognozę na podstawie ostatniego zapisu.
 
 **YuFriend 0.1.0 (84) · zapis v19.** [Pakiety 82–84](docs/wdrozenie-82-84.md) wprowadzają Mikę, sześć talentów, pięć historii z wyborami, sześć gier, zabawę w czwórkę i edytor torów. Na podwórku wybierz **Pobaw się → Znajomi → Nowe zabawy**. [Porównaj wygląd pięciu psów](docs/images/yu84-postacie.png).
 
-[Pakiety 79–81](docs/wdrozenie-79-81.md) dodają sześć stylów osobowości, pamięć gestów, pięć historii z wyborami, ogródek z ogrodniczką i gry dla trzech psów. Zacznij od **Pobaw się → Znajomi → W trójkę**. W **Akademii** wypróbuj komendę **Razem**.
+[Pakiety 79–81](docs/wdrozenie-79-81.md) dodają sześć stylów osobowości, pamięć gestów, pięć historii z wyborami, ogródek z ogrodniczką i gry dla trzech psów. Na podwórku wybierz **Pobaw się → Znajomi → W trójkę**. W **Akademii** wypróbuj komendę **Razem**.
 
-[Pakiety 76–78](docs/wdrozenie-76-78.md) rozwijają charakter psa i znajomości. Dotknij imienia, żeby poznać nowe cechy i zwyczaje. W **Pobaw się → Znajomi** znajdziesz pięć historii, dwanaście gier w parze i swobodną zabawę z Figą, Brunem lub Luną.
+[Pakiety 76–78](docs/wdrozenie-76-78.md) rozwijają charakter psa i znajomości. Dotknij imienia, żeby poznać nowe cechy i zwyczaje. Na podwórku w **Pobaw się → Znajomi** znajdziesz pięć historii, dwanaście gier w parze i swobodną zabawę z Figą, Brunem lub Luną.
 
-[Pakiety 73–75](docs/wdrozenie-73-75.md) dodają pięcioro nowych gości, sześć gier z drugim psem i Akademię. Otwórz **Pobaw się → Znajomi** lub **Trening → Akademia**. W Akademii czeka osiem nowych komend i dziewięć sytuacji do przećwiczenia ze znanymi sztuczkami.
+[Pakiety 73–75](docs/wdrozenie-73-75.md) dodają pięcioro nowych gości, sześć gier z drugim psem i Akademię. Na podwórku otwórz **Pobaw się → Znajomi** lub **Trening → Akademia**. W Akademii czeka osiem nowych komend i dziewięć sytuacji do przećwiczenia ze znanymi sztuczkami.
 
-[Pakiety 70–72](docs/wdrozenie-70-72.md) dodają pięć wariantów zabaw, powtórki rzutu frisbee i pokazy złożone z trzech lub czterech sztuczek. Wybierz **Pobaw się → Wszystkie zabawy → Nowe warianty** lub **Trening → Pokaz**.
+[Pakiety 70–72](docs/wdrozenie-70-72.md) dodają pięć wariantów zabaw, powtórki rzutu frisbee i pokazy złożone z trzech lub czterech sztuczek. Na podwórku wybierz **Pobaw się → Wszystkie zabawy → Nowe warianty** lub **Trening → Pokaz**.
 
 [Pakiety 67–69](docs/wdrozenie-67-69.md) rozdzielają tęsknotę i smutek, wyrównują regenerację po drzemce i porządkują podpowiedzi opieki. Gloria pamięta różne zabawy, potrafi sama przynieść ulubioną zabawkę i czasem porusza łapkami przez sen.
 
@@ -97,7 +99,7 @@ Po co najmniej 30 minutach nieobecności pojawia się krótka relacja „Kiedy C
 
 Gloria sama zaprasza do piłki, liny, szukania smakołyka albo bliskości. Możesz odpowiedzieć, wybrać „Później” lub zająć się czymś innym. Zapamiętuje reakcje i częściej proponuje lubiane aktywności; karta psa pokazuje **Wasz rytm**. Odmowa nie zmniejsza więzi.
 
-Wybierz **Pobaw się**, aby zobaczyć trzy propozycje. **Wszystkie zabawy** otwiera pełny katalog dziewięciu gier. Pod przyciskiem **Kubki** znajdziesz dwa warianty. W podstawowych grach przeciągnij piłkę i puść, pociągnij węzeł liny i puść, żeby pies odpowiedział własnym pociągnięciem, albo schowaj smakołyk pod kubkiem i daj pieskowi komendę „Szukaj!”. Działa dotyk i mysz. [Sterowanie i zasady nagród](docs/mechaniki-gry.md#zabawy-dotykiem).
+W pokoju przycisk **Pobaw się** otwiera od razu pięć gier. Celuj do obręczy w **Trzech podaniach**, puść linę przy ukłonie Glorii, powtórz **Trop smakołyka** na poduszkach, śledź **Sprytne kubki** albo wystukaj **Psi freestyle**. Piłkę leżącą w pokoju wciąż można rzucić od ręki. Na podwórku pozostały propozycje, pełny katalog i spotkania ze znajomymi. [Sterowanie i zasady nagród](docs/mechaniki-gry.md#zabawy-dotykiem).
 
 ## Grafika i sprite’y
 

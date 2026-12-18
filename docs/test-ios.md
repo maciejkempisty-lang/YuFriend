@@ -1,5 +1,19 @@
 # Test YuFriend na iPhonie
 
+## Wersja 86 · pięć gier w domu
+
+18 grudnia 2026 · [Gry, zrzuty ekranów i scenariusz próby na telefonie](wdrozenie-86.md) · YuFriend 0.1.0 (86) · zapis v19
+
+**Aktualizacja z 85 do 86.** Xcode podpisał grę i widget. Zweryfikowano zespół, identyfikatory, grupę danych, profile i zgodność z iPhonem 15 Pro Max. Przed aktualizacją zabezpieczono prywatną kopię dokumentów. Po instalacji bez odinstalowywania wszystkie 49 plików miało te same sumy SHA-256 co przed nią. Główny zapis v19 zawierał 100 osiągnięć, 110 wpisów w albumie, 9 umiejętności, jedno zdjęcie i 224,5 punktu więzi. Próba opieki pozostała nieaktywna.
+
+**Testy na Macu.** Podpisany pakiet gry przeszedł 871 kontroli w dwóch uruchomieniach na kopii danych z iPhone’a. Zapisana Gloria spała. Po obudzeniu na osobnej kopii udało się ukończyć pięć rund, wykonać autozapis i odczytać wyniki. Sprawdzono także 2885 warunków logiki minigier, 573 warunki interfejsu oraz 131 warunków dźwięku. Dodatkowa próba w Godocie przy rozmiarze 1290 × 2796 przeszła 195 kontroli, w tym przeciąganie widoku, dźwięk po dotknięciu gitary, wyciszenie i zmianę miejsca. Testy używały symulowanych zdarzeń dotykowych.
+
+**Próba na iPhonie.** Po odblokowaniu na iOS 27.3 uruchomiono wersję 86 i potwierdzono dwa kolejne autozapisy. Następnie wariant testowy tej samej wersji rozegrał pięć rund na osobnym profilu w katalogu tymczasowym. Wszystkie 113 skryptów gry w obu pakietach miało identyczne sumy SHA-256. Przeszło [191 ze 191 kontroli](wdrozenie-86.md#wyniki-na-iphonie-15-pro-max) z automatycznymi gestami i sterowanym czasem. Po podwójnym dotknięciu gitary był aktywny jeden odtwarzacz i pojawiły się nuty. Balansu dźwięku z głośnika oraz wygody ręcznego sterowania nie oceniano. Przez cały test rozgrywek główny zapis i jego kopia na iPhonie pozostały identyczne.
+
+**Po przywróceniu zwykłej wersji 86** i ponownym uruchomieniu aplikacja zapisała dane o 14.53.11, 14.53.36 i 14.54.01. Po obu autozapisach suma SHA-256 pliku `pet.json.bak` odpowiadała poprzedniemu `pet.json`. Zachowały się identyfikator Glorii, cały album, zdjęcie, umiejętności, osiągnięcia, więź, rekordy i liczniki gier. Próba opieki jest wyłączona. Dane po drugiej serii autozapisów zabezpieczono w oddzielnej kopii. Jej dwukrotny odczyt i próbne zapisy przeszły 871 kontroli.
+
+W eksporcie pozostały ostrzeżenia znane z wersji 85. Godot dopasował rozmiar ikony i zgłosił brak opcji ekranu startowego. Skrypt tworzący portrety widgetu czyta pliki PNG bezpośrednio podczas przygotowania projektu. Xcode zgłosił dyrektywę w nagłówku szablonu oraz puste opisy uprawnień do aparatu, zdjęć i mikrofonu. Pięć gier domowych nie korzysta z tych uprawnień.
+
 ## Wersja 85 · dłuższa przerwa w opiece, widget i gry
 
 18 grudnia 2026 · [Zasady i audyt wersji 85](wdrozenie-85.md) · YuFriend 0.1.0 (85) · zapis v19

@@ -1184,7 +1184,7 @@ func play_readiness() -> String:
 func start_touch_game(request: String, options := {}) -> bool:
 	var kind := str(SkillPlaySystem.VARIANTS.get(request, request))
 	if kind not in ["tug", "cups"] and kind not in SkillPlaySystem.EXTRA: return false
-	if kind in ActivityAccess.OUTSIDE and not in_yard:
+	if not in_yard and (request not in ActivityAccess.HOME_GAMES or options.get("alternate", false)):
 		say("W tę zabawę zagramy na podwórku. Wyjdźmy najpierw na zewnątrz.")
 		return false
 	if play.phase == "result" and activity == "happy" and writable and not suspended:
@@ -1202,11 +1202,13 @@ func _begin_touch_game(kind: String, options := {}) -> bool:
 		return false
 	if kind == "freestyle":
 		play.dance_skills = SkillPlaySystem.known_dance_skills(pet)
+		if play.dance_skills.is_empty() and not in_yard:
+			play.dance_skills.assign(SkillPlaySystem.WARM_UP.keys())
 		if play.dance_skills.is_empty():
 			say("Najpierw poćwiczmy Siad lub inną sztuczkę do 50%. Potem zatańczymy razem!")
 			return false
-	# Old statistics group different games together. An invitation is specific.
-	_answer_action(kind)
+	# A pass with the same ball also answers the dog's invitation.
+	_answer_action("ball" if kind == "passes" else kind)
 	_cancel_motion()
 	if kind == "tug":
 		var record := TugRecord.read(storage.path, options.get("alternate", false))
@@ -1221,7 +1223,10 @@ func _begin_touch_game(kind: String, options := {}) -> bool:
 		play.select_cups(clampi(options.level, 0, int(best.score)))
 	if kind == "freestyle" and options.has("steps"): play.set_dance(options.steps, options.get("finale", ""))
 	if kind == "frisbee" and options.has("shot"): play.repeat_throw(options.shot)
-	if kind in SkillPlaySystem.EXTRA: play.best_record = SkillRecords.read(storage.path, play.record_key())
+	if not in_yard and kind in ActivityAccess.HOME_GAMES:
+		play.prepare_home()
+	if play.uses_skill_record():
+		play.best_record = SkillRecords.read(storage.path, play.record_key())
 	activity = "touch_play"
 	activity_left = 0
 	pose = "stand"
@@ -1282,19 +1287,24 @@ func play_release(point: Vector2, cancelled: bool = false) -> void:
 	if not writable or suspended: return
 	var phase := play.phase
 	var held := play.held
+	var before_dance := play.dance_index
 	var launches := play.bubbles.launched
 	var offers := play.tag_offers
 	play.release(point, cancelled)
 	if not cancelled:
 		match play.kind:
+			"freestyle":
+				if play.dance_index > before_dance: _emotional_play_engaged = true
 			"cups2":
 				if phase == "guess" and play.phase == "result" and play.selected_cup >= 0: _emotional_play_engaged = true
 			"cups":
 				if phase == "hide" and play.phase == "cover": _emotional_play_engaged = true
 			"tug":
-				if held and play._valid_point(point) and phase in ["pull", "warning", "dog_pull", "recover"]: _emotional_play_engaged = true
+				if held and play.tug_pulled and play._valid_point(point) and phase in ["pull", "warning", "dog_pull", "recover"]: _emotional_play_engaged = true
 			"passes":
-				if phase == "aim" and play.phase == "return": _emotional_play_engaged = true
+				if phase == "aim" and play.phase == "return":
+					_emotional_play_engaged = true
+					sound_requested.emit("ball_roll")
 			"frisbee":
 				if phase == "aim" and play.phase == "flight": _emotional_play_engaged = true
 			"tag":
@@ -1308,7 +1318,8 @@ func _settle_touch_game() -> void:
 	play.settled = true
 	var before := pet.to_dict()
 	var kind := play.kind
-	if play.drill or (not _emotional_play_engaged and not play.success and not (kind == "tug" and play.strokes > 0)):
+	var unfinished := kind == "passes" and play.rounds < 3
+	if unfinished or play.drill or (not _emotional_play_engaged and not play.success and not (kind == "tug" and play.strokes > 0)):
 		activity = "idle"
 		activity_left = 0
 		say(play.hint() if play.drill else "Możemy spróbować jeszcze raz, gdy zechcesz.")
@@ -1327,7 +1338,7 @@ func _settle_touch_game() -> void:
 	var fetch_round := fetch.active and kind == "ball"
 	var record := fetch_round and fetch_distance > pet.yard_record
 	if record: pet.yard_record = fetch_distance
-	var shared := play.success or (kind == "tug" and play.strokes > 0)
+	var shared := play.success or (in_yard and kind == "tug" and play.strokes > 0)
 	if shared and now - float(pet.social.last_reward_at) >= TouchPlaySystem.REWARD_INTERVAL:
 		if in_yard: NeedsSystem.change(pet, {"hygiene": -9})
 		pet.social.last_reward_at = maxf(float(pet.social.last_reward_at), now)
@@ -1338,10 +1349,10 @@ func _settle_touch_game() -> void:
 			bonus = award.bonus
 		else: BondLevels.add(pet, 0.35, _local_now())
 		_note("play")
-	pet.remember("touch_play_" + kind, "Wspólna zabawa: " + SkillPlaySystem.label(kind), "Pierwsza runda zabawy sterowanej dotykiem.", now)
+	pet.remember("touch_play_" + kind, "Wspólna zabawa: " + play.display_name(), "Pierwsza runda zabawy sterowanej dotykiem.", now)
 	if kind == "bubbles" and play.stars == 3:
 		pet.remember("bubbles_three_stars", "Łapaczka baniek", "Pierwsze trzy gwiazdki za wspólne bańki mydlane.", now)
-	if kind == "freestyle" and not play.dance_grades.has(0):
+	if kind == "freestyle" and "wag" not in play.dance_skills and not play.dance_grades.has(0):
 		pet.remember("freestyle_full", "Pierwszy wspólny taniec", "Cały układ poznanych sztuczek bez pominięcia komendy.", now)
 	_reward_from_training = false
 	activity = "happy"
@@ -1358,7 +1369,7 @@ func _settle_touch_game() -> void:
 	if fetch_round: outdoor_commands.offer_recall(fetch_origin)
 	if kind == "ball": play.reset()
 	var saved := commit_action(before, "Nie udało się zapisać rundy. Postęp pozostał bez zmian.")
-	if kind in SkillPlaySystem.EXTRA and saved:
+	if saved and play.uses_skill_record():
 		if SkillRecords.write(storage.path, play):
 			play.best_record = SkillRecords.read(storage.path, play.record_key())
 			say(play.hint())
@@ -1464,6 +1475,8 @@ func _tick_rhythm(delta: float) -> void:
 	if not writable: return
 	var due := DailyRhythm.should_sleep(pet, _local_now())
 	var waiting := play.phase == "practice" or (play.kind in ["bubbles", "freestyle"] and play.phase == "ready") or (play.kind == "cups" and play.phase == "hide") or (play.kind == "tug" and play.phase in ["demo_pull", "demo_warning", "demo_done"])
+	if play.home_round:
+		waiting = waiting or play.phase in ["ready", "repeat", "found"] or (play.kind == "tug" and not play.tug_started)
 	if due and waiting:
 		pregame_idle += delta
 		if pregame_idle < PREGAME_TIMEOUT: return

@@ -2,7 +2,7 @@ class_name TodayPlan
 extends RefCounted
 
 # A read-only view over existing progress, never another daily checklist or save.
-static func suggestions(pet: PetState, local_seconds: float, wellbeing: WellbeingSystem = null) -> Array[Dictionary]:
+static func suggestions(pet: PetState, local_seconds: float, wellbeing: WellbeingSystem = null, in_yard := false) -> Array[Dictionary]:
 	if pet.resting:
 		var label := DailyRhythm.sleep_label(pet, local_seconds) if DailyRhythm.should_sleep(pet, local_seconds) else "Krótka drzemka. Możesz dać mi jeszcze chwilę."
 		return [
@@ -26,10 +26,11 @@ static func suggestions(pet: PetState, local_seconds: float, wellbeing: Wellbein
 			"detail": "Miła chwila już za Wami. Powtórka? Tylko jeśli chcecie." if task in state.done else {"garden": "Posadź, podlej lub obejrzyj roślinę.", "trick": "Wybierz dowolną sztuczkę i nagródź pieska.", "treasure": "Powęszcie przy krzakach lub zajrzyjcie do piaskownicy."}[task],
 			"button": "Do treningu" if task == "trick" else ("Do ogródka" if task == "garden" else "Poszukajmy")})
 	# One occasional suggestion, with no quota, bonus or additional progress.
-	var favorite := SharedActivities.favorite(pet, SharedActivities.GAMES)
+	var favorite := SharedActivities.favorite(pet, SharedActivities.GAMES if in_yard else ["ball", "cups", "cups2", "tug", "freestyle"])
 	if int(state.day) % 2 == 0 and not SharedActivities.quiet(pet) and not DailyRhythm.quiet(pet, local_seconds) and not DailyRhythm.should_sleep(pet, local_seconds) and pet.needs.energy >= 45 and pet.needs.fullness > 25 and pet.needs.hygiene > 25 and pet.fatigue < 75:
 		var game := "agility" if favorite == "timed_course" else favorite
-		if not game.is_empty() and ActivityAccess.requirement(pet, game).is_empty():
+		if not in_yard and game == "ball": game = "passes"
+		if not game.is_empty() and (not in_yard or ActivityAccess.requirement(pet, game).is_empty()):
 			result.append({"id": "play/" + game, "title": "Ulubiona zabawa", "detail": "Może znowu " + str(SharedActivities.LABELS[favorite]) + "?", "button": "Pobawmy się"})
 	result.append({"id": "together", "title": "Po prostu razem", "detail": "Pogłaszcz pieska lub popatrz, jak odpoczywa. Bez zadań.", "button": "Do pieska"})
 	return result

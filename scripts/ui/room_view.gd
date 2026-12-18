@@ -33,6 +33,7 @@ var blanket_flipped := false
 var wall := ColorRect.new()
 var backdrop := RoomArtwork.new()
 var decorations := RoomArtwork.new()
+var guitar_notes := RoomArtwork.new()
 var fence_visitor := FenceVisitorView.new()
 var ambient_life := AmbientLifeView.new()
 var yard_water := YardWaterView.new()
@@ -167,6 +168,9 @@ func _ready() -> void:
 	decorations.kind = "decor"
 	decorations.z_index = -4
 	world.add_child(decorations)
+	guitar_notes.kind = "guitar_notes"
+	guitar_notes.hide()
+	decorations.add_child(guitar_notes)
 	wall_clock.position = RoomArtwork.CLOCK_CENTER
 	wall_clock.radius = RoomArtwork.CLOCK_RADIUS
 	wall_clock.z_index = -4
@@ -454,6 +458,9 @@ func _interact(point: Vector2) -> void:
 		look_at_world(screen_to_world(point))
 		return
 	var action := action_at(point)
+	if action == "guitar":
+		_play_guitar()
+		return
 	if action.begins_with("yard_") and RoomLayout.YARD_STATIONS.has(action.trim_prefix("yard_")):
 		mark_yard_place(action.trim_prefix("yard_"))
 	if not action.is_empty():
@@ -462,6 +469,18 @@ func _interact(point: Vector2) -> void:
 		care_requested.emit(action)
 	elif screen_to_world(point).y >= RoomLayout.FLOOR_Y:
 		floor_tapped.emit(RoomLayout.clamp_walk(screen_to_world(point)))
+
+func _play_guitar() -> void:
+	if guitar_notes.visible: return
+	sound_requested.emit("guitar")
+	guitar_notes.position = RoomArtwork.GUITAR_RECT.get_center() + Vector2(0, 18)
+	guitar_notes.modulate.a = 1.0
+	guitar_notes.show()
+	var rise := guitar_notes.create_tween()
+	var phrase := float(SoundEffects.GROUPS.guitar[3])
+	rise.tween_property(guitar_notes, "position:y", guitar_notes.position.y - 96, phrase)
+	rise.parallel().tween_property(guitar_notes, "modulate:a", 0.0, 0.7).set_delay(phrase - 0.7)
+	rise.tween_callback(guitar_notes.hide)
 
 func action_at(point: Vector2) -> String:
 	if not render_rect.has_point(point): return ""
@@ -487,6 +506,8 @@ func action_at(point: Vector2) -> String:
 		if RoomLayout.STATIONS[id].position.y > pet_world.y and station_bounds(id).has_point(where):
 			return RoomLayout.STATIONS[id].action
 	if _hits_pet(where): return "rest" if animator.pose == "sleep" else "pet"
+	# The painted door extends behind the guitar. Leave its handle accessible.
+	if guitar_rect().has_point(point): return "guitar"
 	for id in RoomLayout.STATIONS:
 		if id != "ball" and station_touch_rect(id).has_point(point): return RoomLayout.STATIONS[id].action
 	if Rect2(pet_world - Vector2(100, 190) * presentation_scale, Vector2(200, 200) * presentation_scale).has_point(where): return "pet"
@@ -548,6 +569,9 @@ func _screen_rect(rect: Rect2) -> Rect2:
 
 func bowl_rect() -> Rect2:
 	return _screen_rect(station_bounds("food"))
+
+func guitar_rect() -> Rect2:
+	return _screen_rect(RoomArtwork.GUITAR_RECT)
 
 func bed_rect() -> Rect2:
 	return _screen_rect(station_bounds("bed"))

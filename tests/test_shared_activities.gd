@@ -74,6 +74,7 @@ func _initialize() -> void:
 		s.play.dance_skills.assign(["sit"])
 		s.play.start(kind)
 		s._emotional_play_engaged = true
+		if kind == "passes": s.play.rounds = 3
 		s.play.phase = "result"
 		s._settle_touch_game()
 		# Three passes trains the same ball preference in v19. Its accuracy
@@ -94,6 +95,7 @@ func _initialize() -> void:
 		s.play.dance_skills.assign(["sit"])
 		s.play.start(kind)
 		s._emotional_play_engaged = true
+		if kind == "passes": s.play.rounds = 3
 		s.play.phase = "result"
 		s._settle_touch_game()
 		check(s.pet.to_dict() == baseline, kind + " failed save rolls back every reward and memory")

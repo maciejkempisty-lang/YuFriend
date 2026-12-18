@@ -14,7 +14,7 @@ static func show_plan(app: GameUI) -> void:
 	ui.box.add_child(cards)
 	var last_view: Array = []
 	var refresh := func():
-		var suggestions := TodayPlan.suggestions(app.session.pet, app.session._local_now(), app.session.wellbeing)
+		var suggestions := TodayPlan.suggestions(app.session.pet, app.session._local_now(), app.session.wellbeing, app.session.in_yard)
 		for suggestion in suggestions:
 			suggestion.reason = ActivityAccess.reason(app.session, suggestion.id)
 			if not suggestion.get("action", "").is_empty():

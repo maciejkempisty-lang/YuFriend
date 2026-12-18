@@ -105,10 +105,12 @@ func _run() -> void:
 		s.pet.social.activities.last_counted_at -= SharedActivities.RETURN_AFTER + 5
 		app._show_play_menu()
 		await frames()
-		check("duet" in app.play_menu.suggestions, "show offered at a future visit")
-		app.play_menu.buttons.duet.pressed.emit()
+		check("duet" not in app.play_menu.suggestions, "saved show stays in training")
+		app.play_menu.hide()
+		app._select_tab("training")
+		app.duet_button.pressed.emit()
 		await frames()
-		check(stage.visible and stage.mode == "edit" and app.selected_tab == "training", "invitation opens the remembered show without starting")
+		check(stage.visible and stage.mode == "edit" and app.selected_tab == "training", "training opens the remembered show without starting")
 		stage.close()
 		for key in ["paw", "spin", "come", "bark", "roll", "bow", "lie", "stay"]:
 			app._choose_trick(key)
