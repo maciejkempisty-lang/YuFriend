@@ -16,7 +16,8 @@ func active() -> bool:
 	return not kind.is_empty()
 
 func readiness(s: GameSession) -> String:
-	if not CareEpisode.kind(s.pet).is_empty(): return CareEpisode.refusal(s.pet)
+	var issue := CareEpisode.play_issue(s.pet)
+	if not issue.is_empty(): return issue
 	if not s.in_yard or not s.writable or s.suspended or s.is_sleeping() or s.busy(false) or not s.outdoor_commands.phase.is_empty(): return "Zakończmy obecną czynność, potem zabawa w wodzie."
 	if DailyRhythm.phase(s.pet, s._local_now()) == "night": return "Za ciemno na pluskanie. Pora odpocząć."
 	if s.pet.needs.energy < 45: return "Najpierw odpoczynek. Zostawmy też energię na kąpiel."
@@ -83,6 +84,7 @@ func arrived(s: GameSession) -> void:
 		var before := s.pet.to_dict()
 		NeedsSystem.change(s.pet, {"play": 4, "energy": -2, "hygiene": -12 if kind == "puddle" else -3})
 		s._note("play", false)
+		s.wellbeing.shared_time("splash")
 		SharedActivities.rest_after(s.pet)
 		s.pet.remember("water_" + kind, "Pierwsze pluski: " + LABELS[kind], "Woda, małe łapki i radosne otrzepywanie. Błoto zmyjemy w łazience.")
 		if not s.flush():

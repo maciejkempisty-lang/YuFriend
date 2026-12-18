@@ -21,10 +21,12 @@ static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
 	if data.is_empty(): return true
 	if data.get("kind") not in ["", SAD, WEAK, SICK] or not data.get("helping") is bool: return false
+	if data.has("prolonged") and (not data.prolonged is bool or not data.prolonged or data.kind == "" or data.has("from_absence")): return false
 	if data.has("sick_after") and (not PetState.valid_number(data.sick_after) or data.sick_after < 0): return false
 	if data.has("from_absence") and (not data.from_absence is bool or data.kind != SAD): return false
 	for key in ["until", "slot", "sad_after", "weak_after", "stage", "elapsed"]:
 		if not PetState.valid_number(data.get(key)) or data[key] < 0: return false
+	if data.has("prolonged") and data.kind != SICK and data.until != 0: return false
 	var last_stage := 2 if data.kind == WEAK else (0 if data.kind == "" else 1)
 	if floor(data.stage) != data.stage or data.stage > last_stage or data.elapsed > REST_SECONDS: return false
 	if data.kind == "" and (data.until != 0 or data.helping): return false
@@ -37,6 +39,7 @@ static func valid(data: Variant) -> bool:
 static func kind(pet: PetState, now: float = -1.0) -> String:
 	if pet == null or pet.care_episode.get("kind", "") == "": return ""
 	if pet.care_episode.kind == SICK and pet.care_episode.stage == 0: return SICK
+	if pet.care_episode.kind != SICK and pet.care_episode.get("prolonged", false): return pet.care_episode.kind
 	if now < 0: now = Time.get_unix_time_from_system()
 	return str(pet.care_episode.kind) if now < float(pet.care_episode.until) else ""
 
@@ -58,6 +61,7 @@ static func request(pet: PetState) -> Array:
 		if e.helping:
 			return ["Masz moją łapkę. Już mi lepiej. Zostań jeszcze chwilkę." if e.stage == 1 else "Poleżmy razem przez chwilę.", "", ""]
 		var message := "Tęskniłam za Tobą. Posiedzisz ze mną chwilę?" if e.get("from_absence", false) else "Jakoś mi smutno. Posiedzisz ze mną?"
+		if e.get("prolonged", false): message = "Długo byłam sama. Smutno mi. Posiedzisz ze mną?"
 		return [message, "sit", "Posiedź ze mną"]
 	if kind(pet) == WEAK:
 		if e.stage == 0: return ["Apsik… Dziś wolę poleżeć. Podasz mi wodę?", "water", "Podaj wodę"]
@@ -70,8 +74,24 @@ static func request(pet: PetState) -> Array:
 		return ["Lek już dostałam. Chwilka odpoczynku i poczuję się lepiej.", "sit", "Zostań przy mnie"]
 	return ["", "", ""]
 
+static func summary(pet: PetState) -> String:
+	var e := pet.care_episode
+	var prolonged: bool = e.get("prolonged", false)
+	match kind(pet):
+		SAD:
+			if e.helping: return request(pet)[0]
+			return "Długo byłam sama. Posiedź ze mną albo mnie przytul." if prolonged else request(pet)[0]
+		WEAK:
+			if e.stage == 0: return "Opadłam z sił. Przyda mi się woda, kocyk i chwila razem."
+			return request(pet)[0]
+		SICK:
+			if e.stage == 1: return "Lek już dostałam. Dochodzę do siebie."
+			return "Długo brakowało mi jedzenia i pielęgnacji. Teraz potrzebuję leku." if prolonged else request(pet)[0]
+	return ""
+
 static func settled(e: Dictionary) -> void:
 	e.erase("from_absence")
+	e.erase("prolonged")
 	e.merge({"kind": "", "until": 0.0, "stage": 0, "elapsed": 0.0, "helping": false}, true)
 
 func _save(s: GameSession, before: Dictionary) -> bool:
@@ -107,10 +127,40 @@ func note_absence(s: GameSession, seen: float, now: float, local_now: float) -> 
 		welcome_pending = true
 		recovery_choice = ""
 
-func _begin(s: GameSession, which: String, now: float, slot: float) -> bool:
+# A prolonged episode is caused by unmet needs, independent of the random
+# draw. Never replace a pending dose, a recovery or an equally severe stage.
+static func worsening(pet: PetState, wellbeing: WellbeingSystem, now: float) -> String:
+	var current := kind(pet, now)
+	if current == SICK: return ""
+	var next := WellbeingSystem.care_needed(pet.needs, wellbeing.lonely_seconds, wellbeing.care_gap)
+	if next == SICK: return SICK
+	if current == WEAK: return ""
+	if next == WEAK: return WEAK
+	if current.is_empty(): return next
+	return ""
+
+static func prolonged_state(pet: PetState, which: String, now: float, slot: float) -> Dictionary:
+	var e := _new_state(pet, which, now, slot)
+	e.prolonged = true
+	e.until = 0.0
+	return e
+
+# Runs before the normal return save, after both time projections.
+func reconcile(s: GameSession, now: float, local_now: float) -> void:
+	if not s.writable or s.is_care_trial() or s.pet.emotion.is_empty(): return
+	var which := worsening(s.pet, s.wellbeing, now)
+	if which.is_empty(): return
+	s.pet.care_episode = prolonged_state(s.pet, which, now, DailyRhythm.wake_slot(s.pet, local_now))
+	welcome_pending = false
+	recovery_choice = ""
+	greeted_sadness_until = -1
+
+func _begin(s: GameSession, which: String, now: float, slot: float, prolonged := false) -> bool:
 	var before := s.pet.care_episode.duplicate(true)
-	s.pet.care_episode = _new_state(s.pet, which, now, slot)
+	s.pet.care_episode = prolonged_state(s.pet, which, now, slot) if prolonged else _new_state(s.pet, which, now, slot)
 	if not _save(s, before): return false
+	welcome_pending = false
+	greeted_sadness_until = -1
 	recovery_choice = ""
 	s._cancel_invitation()
 	s._cancel_motion()
@@ -120,7 +170,7 @@ func _begin(s: GameSession, which: String, now: float, slot: float) -> bool:
 	reaction_left = 0.9 if which != SAD else 0.0
 	if which != SAD: s.clip_requested.emit("shake")
 	else: present(s)
-	s.say(request(s.pet)[0])
+	s.say(request(s.pet)[0] if priority(s.pet) == "care" else play_issue(s.pet))
 	s.changed.emit()
 	return true
 
@@ -219,6 +269,15 @@ static func priority(pet: PetState) -> String:
 	if not need.is_empty(): return need
 	return "care" if not condition.is_empty() else ""
 
+# Menu, shortcut, gesture and a delayed arrival must agree on eligibility.
+static func play_issue(pet: PetState) -> String:
+	match priority(pet):
+		"care": return refusal(pet)
+		"energy": return "Najpierw chwila odpoczynku, potem zabawa."
+		"fullness": return "Najpierw coś do jedzenia."
+		"hygiene": return "Najpierw wyczesz mi sierść, potem się pobawimy."
+	return ""
+
 static func next_action(s: GameSession) -> String:
 	var first := priority(s.pet)
 	if first == "care": return request(s.pet)[1]
@@ -244,6 +303,8 @@ func care(s: GameSession, action: String) -> bool:
 		if s.in_yard: return false
 		e.stage = 1
 		e.until = Time.get_unix_time_from_system() + MEDICINE_REST_SECONDS
+		# Persist relief with the dose. A failed write restores both clocks.
+		s.wellbeing.shared_time("medicine", 0)
 	elif action == "blanket": e.stage = 2
 	else: e.helping = true
 	if not _save(s, before): return false
@@ -273,6 +334,18 @@ func tick(s: GameSession, delta: float) -> void:
 				s._sequence = [{"point": RoomLayout.STATIONS.bed.stand}, {"clip": "idle_lie", "seconds": 1.0}]
 				s._advance_behavior()
 			else: present(s)
+	# Idling in the room follows the same rules as leaving it. Do not
+	# interrupt an active round, care step, trial or sleep transition.
+	check_left -= delta
+	if check_left <= 0:
+		check_left = 4
+		if not s.is_care_trial() and not s.busy() and not s.is_sleeping() and not s.sleep_warning and s.attention_available and not e.get("helping", false):
+			var which := worsening(s.pet, s.wellbeing, now)
+			if not which.is_empty():
+				_begin(s, which, now, DailyRhythm.wake_slot(s.pet, s._local_now()), true)
+				return
+		if e.get("kind", "") == "" and recovery_choice.is_empty():
+			consider(s, now, s._local_now())
 	if e.get("kind", "") == "":
 		if not recovery_choice.is_empty() and s.attention_available and not s.busy():
 			queue_recovery(s) # Recheck the time and needs after closing the cuddle panel.
@@ -280,10 +353,6 @@ func tick(s: GameSession, delta: float) -> void:
 			recovery_choice = ""
 			if not choice.is_empty(): s.enjoy_recovery(choice)
 			return
-		check_left -= delta
-		if check_left <= 0:
-			check_left = 4
-			consider(s, now, s._local_now())
 		return
 	if kind(s.pet, now).is_empty():
 		var before := e.duplicate(true)

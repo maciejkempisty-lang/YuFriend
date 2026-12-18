@@ -58,6 +58,10 @@ func solve() -> bool:
 			"bring": r.choose("come")
 			"pass":
 				r.touch("down", r.ORIGIN)
+				r.touch("cancel", Vector2.ZERO)
+				r.touch("up", r.GOAL)
+				check(r.phase == "pass" and not r.held, "canceled drag cannot become a pass")
+				r.touch("down", r.ORIGIN)
 				r.touch("up", r.GOAL)
 			"imitate": r.choose(r.sequence[r.index])
 			"lead": r.choose(r.MIRROR[r.index])
@@ -95,7 +99,7 @@ func friendships() -> void:
 	for key in N.COMMANDS: N.stage(s.pet, key)
 	check(s.pet.to_dict() == prior and not s.pet.social.has("neighborhood"), "v19 read has no side effects")
 	var visits := []
-	for i in 13:
+	for i in (3 + 2*N.NEW.size()):
 		s.visitors.begin_visit()
 		s.visitors.advance(s, 16)
 		visits.append(s.visitors.kind)
@@ -201,7 +205,7 @@ func academy() -> void:
 	check(loaded.status == "loaded" and loaded.writable, "save reopens")
 	check(N.data(loaded.pet) == N.data(s.pet), "neighborhood round trip")
 	check(loaded.pet.skills == s.pet.skills and loaded.pet.milestones == s.pet.milestones, "existing progress reloads")
-	for invalid in [{"academy": {"heel": 5}}, {"friends": {"x": {}}}, {"next": 5}, {"turn": 1}, {"records": {"race": {"best": 6, "level": 1, "plays": 1}}}]:
+	for invalid in [{"academy": {"heel": 5}}, {"friends": {"x": {}}}, {"next": N.NEW.size()}, {"turn": 1}, {"records": {"race": {"best": 6, "level": 1, "plays": 1}}}]:
 		var data := s.pet.social.duplicate(true)
 		data.neighborhood = invalid
 		check(not PetState.valid_social(data), "invalid extension rejected")
@@ -229,6 +233,14 @@ func interruptions() -> void:
 	s.pet.care_episode = {"kind": CareEpisode.SICK, "stage": 0}
 	check(not r.start(s, "race", "figa"), "sickness protected")
 	s.pet.care_episode = {}
+	for need in ["fullness", "hygiene"]:
+		s.pet.needs[need] = 25.1
+		check(r.start(s, "trail", "bruno") and solve(), "ready until praise "+need)
+		s.pet.needs[need] = 25.0
+		check(r.praise(s) and not r.praise(s), "one valid praise on threshold "+need)
+		s.pet.needs[need] = 25.0
+		check(not r.start(s, "trail", "bruno"), "care before another round "+need)
+		s.pet.needs[need] = 95.0
 	var before := s.pet.to_dict()
 	r.start(s, "trail", "bruno")
 	check(solve(), "trail to praise")

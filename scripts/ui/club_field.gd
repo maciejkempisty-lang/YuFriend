@@ -1,6 +1,9 @@
 extends Control
 
 const N := preload("res://scripts/systems/neighborhood.gd")
+const NewArt := preload("res://scripts/ui/adventure_art.gd")
+const Design := preload("res://scripts/systems/course_design.gd")
+var editor: Design
 const PackArt := preload("res://scripts/ui/pack_art.gd")
 const DuoArt := preload("res://scripts/ui/duo_art.gd")
 const Round := preload("res://scripts/systems/team_round.gd")
@@ -41,10 +44,11 @@ func _ready() -> void:
 func reset_input() -> void:
 	finger = -1
 	secondary = -1
+	if editor!=null: editor.touch("cancel",Vector2.ZERO)
 	if run != null and run.active(): run.touch("cancel", Vector2.ZERO)
 
 func _gui_input(e: InputEvent) -> void:
-	if run == null or not run.active() or e.device == InputEvent.DEVICE_ID_EMULATION: return
+	if run == null or (editor==null and not run.active()) or e.device == InputEvent.DEVICE_ID_EMULATION: return
 	if e is InputEventScreenTouch:
 		if e.pressed: _down(e.position, e.index)
 		else: _up(e.position, e.index, e.canceled)
@@ -59,6 +63,9 @@ func _gui_input(e: InputEvent) -> void:
 func _down(pos: Vector2, id: int) -> void:
 	if finger == -1:
 		finger = id
+		if editor!=null:
+			editor.touch("down",pos/size)
+			return
 		if run.phase == "group" and run.trio.free_mode:
 			var actors := [pup,guest,buddy]
 			var nearest := INF
@@ -73,7 +80,8 @@ func _down(pos: Vector2, id: int) -> void:
 		start_distance = (pos / size).distance_to(run.lesson.pointer)
 
 func _move(pos: Vector2, id: int) -> void:
-	if finger == id: run.touch("move", pos / size)
+	if finger==id and editor!=null: editor.touch("move",pos/size)
+	elif finger == id: run.touch("move", pos / size)
 	elif secondary == id and finger != -1: run.lesson.spread((pos / size).distance_to(run.lesson.pointer) - start_distance)
 
 func _up(pos: Vector2, id: int, cancelled: bool) -> void:
@@ -83,7 +91,8 @@ func _up(pos: Vector2, id: int, cancelled: bool) -> void:
 	elif finger == id:
 		finger = -1
 		secondary = -1
-		run.touch("cancel" if cancelled else "up", pos / size)
+		if editor!=null: editor.touch("cancel" if cancelled else "up",pos/size)
+		else: run.touch("cancel" if cancelled else "up", pos / size)
 
 func _process(delta: float) -> void:
 	if not is_visible_in_tree() or run == null or size.x <= 0 or size.y <= 0: return
@@ -91,13 +100,24 @@ func _process(delta: float) -> void:
 	var playing := not run.phase.is_empty()
 	other = run.guest if playing else preview
 	guest.present(other)
-	var group := playing and run.game in Round.Trio.INTRO
+	var group := playing and Round.group_game(run.game)
 	var lesson_group := playing and run.game == "lesson" and run.lesson.key == "together"
 	var extra := companion if not playing else ""
-	if group: extra = run.trio.dogs[2]
+	if group and run.trio.dogs.size()>2: extra = run.trio.dogs[2]
 	if lesson_group: extra = "figa" if other != "figa" else "bruno"
 	buddy.present(extra)
-	cat.present("cat" if not playing and not extra.is_empty() and outside else "")
+	var visitor := "cat" if not playing and not extra.is_empty() and outside else ""
+	if group and run.trio.dogs.size()==4: visitor = run.trio.dogs[3]
+	elif group and run.trio is Round.Adventures and run.trio.event in ["cat","butterfly"]: visitor = run.trio.event
+	cat.present(visitor)
+	if editor!=null:
+		pup.hide()
+		guest.hide()
+		buddy.hide()
+		cat.hide()
+		queue_redraw()
+		front.queue_redraw()
+		return
 	var g := Vector2(0.23, 0.78)
 	var f := Vector2(0.77, 0.78)
 	var clip := "tail_wag_stand"
@@ -110,7 +130,7 @@ func _process(delta: float) -> void:
 	pup.facing_left = false
 	if other.is_empty(): g.x = 0.5
 	if not playing:
-		pose = {"figa": "bow", "bruno": "sniff", "luna": "sit"}.get(other, "stand")
+		pose = {"figa": "bow", "bruno": "sniff", "mika":"paw", "luna": "sit"}.get(other, "stand")
 		if other == "figa": ball = Vector2(0.5, 0.75)
 		if other == "bruno": clip = "sniff"
 		if other == "luna": clip = "sit_down"
@@ -257,13 +277,22 @@ func _process(delta: float) -> void:
 				g.x = 0.36
 				f.x = 0.64
 			if run.ritual:
-				clip = {"luna": "lie_down", "cat": "lie_down", "post": "give_paw", "figa": "play_bow", "bruno": "sniff"}.get(other, "spin")
+				clip = {"luna": "lie_down", "cat": "lie_down", "post": "give_paw", "mika":"give_paw", "figa": "play_bow", "bruno": "sniff"}.get(other, "spin")
 				if other == "luna": pose = "lie"
 				if other == "bruno": pose = "sniff"
 			if not run.ritual and other == "luna" and run.game == "meet": clip = "idle_lie"
 	if group:
-		var team := PackArt.layout(run.trio,pulse,step_done())
+		var team := NewArt.layout(run.trio,pulse,step_done()) if run.trio is Round.Adventures else PackArt.layout(run.trio,pulse,step_done())
 		height_unit *= 0.62 if run.trio.action != "tag" else 0.53
+		if run.game=="custom": height_unit *= 0.81
+		elif run.game in ["party","coach","neighbors","waterjet","balloon"]: height_unit *= 1.16
+		if run.trio.dogs.size()==4:
+			cat.position = team.points[3]*size
+			cat.posture = team.poses[3]
+			cat.scale = Vector2(-1 if team.faces[3] else 1,1)*height_unit/42
+		elif cat.visible:
+			cat.position = Vector2(0.50,0.38)*size
+			cat.scale = Vector2.ONE*height_unit/64
 		g = team.points[0]
 		f = team.points[1]
 		buddy.position = team.points[2]*size
@@ -296,6 +325,7 @@ func _process(delta: float) -> void:
 	if playing and run.game == "lesson" and not outside and run.lesson.key not in Lesson.CASES and not lesson_group:
 		guest.hide()
 		if run.phase in ["praise", "result"]: g.x = 0.5
+	if playing and run.request_hint: clip = "head_tilt_stand"
 	guest.position = f * size
 	guest.posture = pose
 	var factor := height_unit / (42 if other in N.NEW else 48)
@@ -324,7 +354,9 @@ func _draw() -> void:
 	var source := landscape.get_size()
 	var crop := size / maxf(size.x / source.x, size.y / source.y)
 	draw_texture_rect_region(landscape, Rect2(Vector2.ZERO, size), Rect2((source - crop) * 0.5, crop))
-	for actor in [guest, pup, buddy]:
+	if editor!=null or (run!=null and not run.phase.is_empty() and run.game in Round.Dev.GAMES):
+		NewArt.lawn(self,landscape,source,crop,editor!=null or run.game=="custom")
+	for actor in [guest, pup, buddy, cat]:
 		if not actor.visible: continue
 		draw_set_transform(actor.position, 0, Vector2(1, 0.16))
 		draw_circle(Vector2.ZERO, height_unit * 0.52, Color("263e323f"))
@@ -377,6 +409,13 @@ func _stamp(at: Vector2, i: int) -> void:
 
 func _props() -> void:
 	if run == null or not visible: return
+	if editor!=null:
+		NewArt.course(self,editor.items,editor.selected,true)
+		if editor.drag>=0: _ring(editor.pointer*size,16)
+		return
+	if run.game in Round.Dev.GAMES and not run.phase.is_empty():
+		NewArt.props(self,run.trio,step_done())
+		return
 	if run.game in Round.Trio.INTRO and not run.phase.is_empty():
 		PackArt.props(self,run.trio,step_done())
 		return

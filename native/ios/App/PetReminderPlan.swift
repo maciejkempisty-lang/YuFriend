@@ -6,10 +6,12 @@ struct PetReminder: Equatable {
     let name: String
     var medicineID: String? = nil
     var wokeUp = false
+    var checkIn = false
     var isSocial: Bool { need == .play || need == .contact }
     var body: String { (wokeUp ? "Już nie śpię! " : "") + request }
     private var request: String {
         if medicineID != nil { return "Źle się czuję. Podasz mi lek?" }
+        if checkIn { return "Źle się czuję. Zajrzysz do mnie?" }
         guard let need else { return "Chcę wyjść się załatwić. Pójdziemy na podwórko?" }
         switch need {
         case .fullness: return "Burczy mi w brzuchu. Zjemy coś?"
@@ -150,8 +152,16 @@ extension PetReminderPlan {
                 if let id = medicineID {
                     result.append(PetReminder(date: date, need: nil, name: snapshot.name, medicineID: id, wokeUp: true))
                     medicineID = nil
+                } else if status.care?.kind == "sick" {
+                    // A projection alone must never prescribe a dose. Keep the existing
+                    // one-per-illness medicine ledger for confirmed episodes.
+                    if !history.contains(where: { calendar.isDate($0, inSameDayAs: date) }) {
+                        result.append(PetReminder(date: date, need: nil, name: snapshot.name, wokeUp: true, checkIn: true))
+                    }
                 } else if let need = status.criticalCare, need != .energy {
                     result.append(PetReminder(date: date, need: need, name: snapshot.name, wokeUp: true))
+                } else if status.care?.kind == "sad", status.criticalCare == nil, canInvite {
+                    result.append(PetReminder(date: date, need: .contact, name: snapshot.name, wokeUp: true))
                 } else if let need = status.companyRequest, canInvite {
                     result.append(PetReminder(date: date, need: need, name: snapshot.name, wokeUp: true))
                 } else if outing && snapshot.yardMess != true {

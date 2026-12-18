@@ -1,5 +1,40 @@
 # Test YuFriend na iPhonie
 
+## Wersja 85 · dłuższa przerwa w opiece, widget i gry
+
+18 grudnia 2026 · [Zasady i audyt wersji 85](wdrozenie-85.md) · YuFriend 0.1.0 (85) · zapis v19
+
+**Instalacja na iPhonie 15 Pro Max.** 18 grudnia po ponownym podłączeniu przez USB potwierdzono wersję 81. Przed aktualizacją pobrano prywatną kopię całego katalogu Documents, zaczekano na świeży autozapis i zweryfikowano dwie identyczne kopie. Na oddzielnej kopii zapisu przeszło 871 kontroli wersji 85. Po aktualizacji w miejscu telefon zgłosił YuFriend 0.1.0 (85). Przed pierwszym startem zgadzały się sumy SHA-256 wszystkich 49 plików.
+
+**Autozapis na urządzeniu.** Przy pierwszym i ponownym uruchomieniu zaobserwowano po dwa zapisy w odstępach około 25 sekund. W każdej z czterech par plik `pet.json.bak` miał taką samą sumę jak poprzedni `pet.json`. Dla zapisu z 18 grudnia potwierdzono 100 osiągnięć, 110 wpisów w albumie, zdjęcie, 9 umiejętności, stan więzi, rekordy, relacje oraz nieaktywną próbę. W danych psa zmieniały się czas, potrzeby i stan emocji. Wykonano i zweryfikowano prywatne kopie po autozapisach.
+
+**Widget na ekranie początkowym.** Średni widget zweryfikowano dwukrotnie na fizycznym iPhonie. Po przejściu do tła proces gry pozostał aktywny w systemie, a stan widgetu zmienił się zgodnie z zapisem. Odczyty z obu ekranów pokryły się ze wszystkimi pięcioma wartościami obliczonymi z odpowiadających im plików gry. W obu przypadkach widoczne były imię, nastrój „Smutna” i prośba „Posiedzisz ze mną?”. Smutek występował już w zapisie wersji 81 przed instalacją.
+
+| Godzina widgetu | Sytość | Energia | Czystość | Zabawa | Bliskość |
+| --- | --- | --- | --- | --- | --- |
+| 12:39 | 77% | 86% | 97% | 94% | 89% |
+| 12:43 | 77% | 85% | 96% | 94% | 88% |
+
+**Diagnostyka.** CoreDevice odmówił bezpośredniego eksportu pliku grupy aplikacji. Podczas dodatkowej diagnostyki LLDB na Macu uległ awarii i pierwszy proces gry przestał być widoczny. Ponowne uruchomienie bez debuggera, autozapisy oraz przejście do tła przebiegły prawidłowo. W dostępnych raportach awarii telefonu nie znaleziono wpisu YuFriend. Ostatnia kopia po wyjściu na ekran początkowy przeszła ponownie 871 kontroli. Test urządzenia obejmował widget średni.
+
+**Zapis.** Test wykorzystał prywatną kopię z 16 grudnia. Suma SHA-256 każdego z 49 plików źródłowych pozostała bez zmian. Na odizolowanej kopii przeszły 863 kontrole po dwóch uruchomieniach gry, automatycznych zapisach i wznowieniach. Zachowały się identyfikator, 99 osiągnięć z wpisami, 9 umiejętności, zdjęcie, stan więzi oraz liczniki gier. Próba pozostała nieaktywna. Porównanie z wersjami 81 i 84 potwierdziło tę samą zmianę dziennej formy po zmianie daty. Logika widgetu i gra dały zgodne wyniki dla 9 długości nieobecności.
+
+**Testy na Macu.** Przeszło 56 zestawów logiki. W pierwszym przebiegu UI 53 z 54 zestawów przeszły. Test komunikatów wykrył rozbieżność między opisem samopoczucia a ekranem „Dziś”. Po ujednoliceniu treści przeszedł także ten zestaw (23/23). Scenariusze powrotu na ekranach 320 × 640, 390 × 844 i 430 × 932 przeszły 60/60 kontroli. Testy korzystają z odrębnych katalogów danych. Dodatkowo na Macu załadowano zasoby i skrypty bezpośrednio z podpisanego pakietu iOS. Przeszło 20 zestawów logiki oraz 12 zestawów interfejsu, w tym zabawy grupowe, trening, kąpiel i powroty po długiej przerwie.
+
+**iOS.** Logika widgetu przeszła 7035 kontroli obejmujących 1055 porównań z Godotem. Planista i kontroler przypomnień przeszły odpowiednio 3453 i 32 kontrole. W symulatorze iOS 27.2 wyrenderowano 18 podglądów SwiftUI w trzech rozmiarach na syntetycznych danych. Podglądy nie potwierdzają terminów wyświetlania na ekranie urządzenia.
+
+## Wersja 84 · talenty, Mika i zabawy grupowe
+
+16 grudnia 2026 · [Pakiety 82–84](wdrozenie-82-84.md) · YuFriend 0.1.0 (84) · zapis v19
+
+**Stan urządzenia.** Przed pracami potwierdzono wersję 81 na iPhonie 15 Pro Max. Wykonano prywatną kopię wszystkich 49 plików `Documents` i potwierdzono sumy SHA-256. Telefon przestał być dostępny przed instalacją wersji 84. Aktualizacja i sprawdzenie autozapisu na urządzeniu pozostają do wykonania po ponownym podłączeniu i pobraniu bieżącego zapisu.
+
+**Na kopii danych** z telefonu pakiet przeszedł 447 kontroli dwukrotnego wczytania i zapisu. Na osobnej kopii przeszło 481 kontroli obejmujących m.in. zabawy, znajomość z Miką, wspólne spotkanie i zapis toru. Zachowano wszystkie 99 osiągnięć, wcześniejsze wpisy, zdjęcie i umiejętności. Próba pozostała nieaktywna. Wyniki symulacji pozostały na Macu.
+
+**Na Macu** przeszło 55/55 zestawów logiki. Cztery celowo wywołują błędy odczytu lub zapisu. W pełnym przebiegu interfejsu przeszło 51/52 zestawów. Powtórzenie testu kąpieli zakończyło się powodzeniem w 69 kontrolach. Dodatkowy test profilu przeszedł 30 kontroli na ekranach 320 i 430 px. Obejmuje pierwszeństwo raportu po pobudce, trzy możliwe odpowiedzi po schowaniu piłki oraz sześć talentów. Poza grą sprawdzono 6625 warunków widżetu i 1011 porównań z Godotem oraz 3454 warunki planera przypomnień i 32 kontrolera.
+
+**W podpisanej aplikacji** sprawdzono podpisy gry i widżetu, identyfikatory, zespół, grupę danych oraz zgodność profili z telefonem. W pakiecie `YuFriend.pck` uruchomionym na Macu przeszło 18/18 zestawów logiki i 11/11 zestawów interfejsu. Piksele [planszy z 20 ujęciami](images/yu84-postacie.png) zgadzają się z renderem wykonanym bezpośrednio z tego pakietu. Nowa seria obejmuje 1316 kontroli logiki i 486 interfejsu w rozmiarach 320 × 640, 390 × 844 i 430 × 844. W teście Akademii dodano oczekiwanie na aktywację okna po zmianie rozmiaru. Gra wczytuje 42 nagrania, test dźwięku przeszedł 126 kontroli. Balans na głośniku telefonu wymaga odsłuchu.
+
 ## Wersja 81 · charakter, historie z wyborem i zabawa w trójkę
 
 16 grudnia 2026 · [Pakiety 79–81](wdrozenie-79-81.md) · YuFriend 0.1.0 (81) · zapis v19

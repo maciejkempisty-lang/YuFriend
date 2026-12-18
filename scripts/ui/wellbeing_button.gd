@@ -3,6 +3,7 @@ extends Button
 
 var feeling := 3
 var sleeping := false
+var condition := ""
 
 func _ready() -> void:
 	custom_minimum_size = Vector2(120, 44)
@@ -16,7 +17,23 @@ func _ready() -> void:
 func _draw() -> void:
 	var center := Vector2(12, size.y / 2)
 	var ink := Color("52664c")
-	draw_circle(center, 10, Color("e6c993") if feeling >= 2 else Color("c9d3cf"))
+	var face := Color("e6c993") if feeling >= 2 else Color("c9d3cf")
+	match condition:
+		CareEpisode.SICK:
+			ink = Color("933826")
+			face = Color("ffd2bf")
+		CareEpisode.WEAK:
+			ink = Color("80521d")
+			face = Color("f6dcaa")
+		CareEpisode.SAD:
+			ink = Color("3b5671")
+			face = Color("c8deed")
+	draw_circle(center, 10, face)
+	if condition == CareEpisode.SICK and feeling == 0:
+		draw_line(center + Vector2(6,-7), center + Vector2(12,-7), ink, 2)
+		draw_line(center + Vector2(9,-10), center + Vector2(9,-4), ink, 2)
+	if condition == CareEpisode.SAD and feeling == 0:
+		draw_circle(center + Vector2(5,2), 1.7, Color("4a88af"))
 	for x in [-3, 3]:
 		if sleeping: draw_line(center + Vector2(x - 1, -2), center + Vector2(x + 1, -2), ink, 1.5, true)
 		else: draw_circle(center + Vector2(x, -2), 1, ink)

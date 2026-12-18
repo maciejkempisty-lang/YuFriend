@@ -190,7 +190,7 @@ func games() -> void:
 		r.choose("finish")
 		check(r.phase=="adventure","ignore instant finish")
 		r.advance(s,3.8)
-		check(r.pair.action=={"figa":"invite","luna":"nap","bruno":"watch"}[who],"autonomous "+who)
+		check(r.pair.action=={"figa":"invite","luna":"nap","bruno":"watch","mika":"watch"}[who],"autonomous "+who)
 		r.choose("star")
 		check(r.pair.action=="star","use parcel")
 		r.touch("down",Vector2(0.2,0.7))

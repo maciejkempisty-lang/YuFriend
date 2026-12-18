@@ -63,6 +63,11 @@ func _run() -> void:
 		app.safe_area_override = Rect2(0, 40, width, root.size.y - 74)
 		app._fit_room()
 		app._select_tab("training")
+		# A focus change automatically closes the club. Let macOS activate
+		# the resized window before opening the first lesson.
+		for i in 12:
+			if app.app_foreground and root.has_focus(): break
+			await create_timer(0.1).timeout
 		await shot("training")
 		check(app.academy_button.is_visible_in_tree() and app.safe_rect.encloses(app.academy_button.get_global_rect()), "academy shortcut")
 		app.academy_button.pressed.emit()
@@ -72,6 +77,10 @@ func _run() -> void:
 		await shot("weave")
 		fits("weave")
 		var points := r.lesson.points
+		if points.is_empty():
+			check(false, "weave lesson missing after the tap")
+			quit(1)
+			return
 		c.field._down(c.field.size * points[0], 0)
 		for p in points: c.field._move(p * c.field.size, 0)
 		c.field._up(c.field.size * points.back(), 0, false)

@@ -31,6 +31,7 @@ static func record(s: GameSession, guest: String, peaceful: bool, next_guest: in
 	if guest not in Neighbors.ALL or not s.writable or s.suspended: return false
 	var before := s.pet.to_dict()
 	var changed := s.pet.remember("visitor_%s_met" % guest, Neighbors.NAMES[guest], "Pierwsze spotkanie przy płocie. Każda znajomość zaczyna się od ciekawości.")
+	if changed: Neighbors.Growth.Dev.met(s.pet,guest,PersonalitySystem.day_of(s._local_now()))
 	if next_guest >= 0 and next_guest < YardVisitors.KINDS.size():
 		s.pet.yard_routines.visitor_next = next_guest
 		changed = true

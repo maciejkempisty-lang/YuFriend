@@ -2,7 +2,11 @@
 
 [Mapa dokumentacji](README.md)
 
-## Pakiety 67–69 · 16 grudnia 2026
+## Wersja 85 · 18 grudnia 2026
+
+[Obecne zasady i porównanie z wersjami 81 i 84](wdrozenie-85.md). Tęsknota po godzinie czuwania przechodzi w smutek po trzech godzinach bez bliskości. Dłuższy brak opieki połączony z niską sytością lub czystością może prowadzić do osłabienia i choroby. W tych sytuacjach Gloria czeka na konkretną pomoc. Dotknięcie nastroju w nagłówku i ekran „Dziś” wskazują pierwszy krok. Losowe dolegliwości nadal mają osobne reguły.
+
+## Historia zmian w pakietach 67–69 · 16 grudnia 2026
 
 **Stęskniona** Gloria chętnie przyjmie głaski, propozycję wspólnego siedzenia lub zabawy, jeśli ma na nią siłę. Czas spędzony poza aplikacją nie wywołuje już obowiązkowego pocieszania. **Smutna** oznacza osobny epizod. Przytul ją albo posiedźcie razem, aż poda łapę i się uspokoi.
 

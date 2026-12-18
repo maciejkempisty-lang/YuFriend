@@ -79,6 +79,9 @@ func describe(game: GameSession, visible_delta: float = 0.0) -> Dictionary:
 		return _line("activity", text, "", "", game)
 	var urgent := game.care_before_company()
 	if not urgent.is_empty() and CareEpisode.priority(pet) != "care":
+		if pet.care_episode.get("prolonged",false) and not CareEpisode.kind(pet).is_empty():
+			var first: Array = NEEDS[urgent]
+			return _line("care", condition_detail(pet), first[1], first[2], game)
 		if game.wake_report_left > 0:
 			var report := wake_report(game)
 			return _line("wake", report.text, report.action, report.label, game)
@@ -175,6 +178,17 @@ func _line(kind: String, text: String, action: String, label: String, game: Game
 	elif action != "pet" and float(game.cooldowns.get(action, 0)) > 0: enabled = false
 	return {"kind": kind, "text": text, "action": action, "label": label, "enabled": enabled}
 
+static func condition_detail(pet: PetState) -> String:
+	var first := CareEpisode.priority(pet)
+	if first == "care": return CareEpisode.summary(pet)
+	if first.is_empty(): return ""
+	var action: String = {"fullness": "Chcę coś zjeść.", "hygiene": "Wyczeszesz mnie?", "energy": "Potrzebuję odpoczynku."}[first]
+	match CareEpisode.kind(pet):
+		CareEpisode.SAD: return "Smutno mi. " + action
+		CareEpisode.WEAK: return "Opadłam z sił. " + action
+		CareEpisode.SICK: return "Lek już dostałam. " + action
+	return str(NEEDS[first][0])
+
 static func _care_response(game: GameSession) -> Dictionary:
 	var care := CareEpisode.request(game.pet)
 	if game.in_yard and care[1] in ["water", "blanket", "medicine"]:
@@ -192,6 +206,8 @@ static func wake_report(game: GameSession) -> Dictionary:
 	var condition := CareEpisode.kind(pet)
 	if CareEpisode.priority(pet) == "care":
 		return _care_response(game)
+	if not urgent.is_empty() and not condition.is_empty() and pet.care_episode.get("prolonged",false):
+		return {"text":condition_detail(pet),"action":NEEDS[urgent][1],"label":NEEDS[urgent][2]}
 	if not urgent.is_empty():
 		texts.append({"energy": "Potrzebuję odpocząć.", "fullness": "Chcę coś zjeść.", "hygiene": "Czas na czesanie."}[urgent])
 		action = NEEDS[urgent][1]

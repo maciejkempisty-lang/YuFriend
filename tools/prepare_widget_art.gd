@@ -10,7 +10,7 @@ func _initialize() -> void:
 		return
 	var manifest: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/sprites/puppy/pixel/manifest.json"))
 	DirAccess.make_dir_recursive_absolute(args[0])
-	for clip in ["idle", "sleep"]:
+	for clip in ["idle", "sleep", "sit_idle", "idle_lie"]:
 		var spec: Dictionary = manifest.animations[clip]
 		var rect: Array = spec.regions[0]
 		var sheet := Image.load_from_file(spec.sheet)

@@ -2,8 +2,8 @@ class_name SharedActivities
 extends RefCounted
 
 const Style := preload("res://scripts/systems/character_style.gd")
-const KEYS := ["ball", "tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles", "cuddle", "training", "yard_course", "timed_course"]
-const LABELS := {"ball": "piłka", "tug": "przeciąganie liny", "cups": "szukanie smakołyka", "tag": "berek", "cups2": "kubki", "frisbee": "frisbee", "freestyle": "taniec", "bubbles": "bańki", "cuddle": "przytulanie", "training": "trening", "yard_course": "tor przeszkód", "timed_course": "tor na czas"}
+const KEYS := ["ball", "tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles", "cuddle", "training", "yard_course", "timed_course", "waterjet", "sneak", "balloon", "detect", "fort", "coach"]
+const LABELS := {"ball": "piłka", "tug": "przeciąganie liny", "cups": "szukanie smakołyka", "tag": "berek", "cups2": "kubki", "frisbee": "frisbee", "freestyle": "taniec", "bubbles": "bańki", "cuddle": "przytulanie", "training": "trening", "yard_course": "tor przeszkód", "timed_course": "tor na czas", "waterjet": "wodne szaleństwo", "sneak": "skradanie", "balloon": "balonowa drużyna", "detect": "detektywi zapachów", "fort": "budowanie bazy", "coach": "trening Miki"}
 const GAMES := ["ball", "tug", "cups", "tag", "cups2", "frisbee", "freestyle", "bubbles", "timed_course"]
 const QUIET_SECONDS := 180.0
 const LEARN_INTERVAL := 30.0

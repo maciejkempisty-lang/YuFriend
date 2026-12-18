@@ -67,6 +67,10 @@ func _initialize() -> void:
 	check(VisitorMemory.level(s.pet, "bird") == 0, "guests have independent memories")
 	var preserved := s.pet.to_dict()
 	preserved.yard_routines.erase("visitor_next")
+	# The first sighting now has a date outside the rolling album. No other
+	# social state, skill, reward or bond may change for a fence encounter.
+	check(preserved.social.get("development")=={"friends":{"cat":{"first":100}}},"only the original encounter date is added")
+	preserved.social.erase("development")
 	for key in original:
 		if key not in ["journal", "milestones", "last_seen_at"]:
 			check(original[key] == preserved[key], "preserves " + key)

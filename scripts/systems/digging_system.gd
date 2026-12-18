@@ -19,7 +19,8 @@ static func valid(value: Variant) -> bool:
 		if not ITEMS.has(id) or not PetState.valid_count(value.items[id]) or value.items[id] < 1: return false
 	return true
 static func readiness(s: GameSession) -> String:
-	if CareEpisode.kind(s.pet) == CareEpisode.SICK: return CareEpisode.refusal(s.pet)
+	var issue := CareEpisode.play_issue(s.pet)
+	if not issue.is_empty(): return issue
 	if not YardRoutines.available(s): return "Najpierw zakończmy obecną czynność."
 	if float(s.pet.needs.energy) < 35: return "Najpierw odpoczynek — kopanie kosztuje 4 energii."
 	var day := PersonalitySystem.day_of(s._local_now())
@@ -63,6 +64,7 @@ static func finish(s: GameSession) -> bool:
 	if duplicate: state.tokens = int(state.tokens) + 1
 	NeedsSystem.change(s.pet, {"energy": -4, "hygiene": -10, "play": 8})
 	s._note("play", false)
+	s.wellbeing.shared_time("dig")
 	s.pet.remember("dig_" + id, "Odkopane: " + ITEMS[id][0], "Znalezisko z naszej piaskownicy.")
 	var adventure_completed := DailyAdventure.record(s.pet, "treasure", s._local_now())
 	if not s.flush():

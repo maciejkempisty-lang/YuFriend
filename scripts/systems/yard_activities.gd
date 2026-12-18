@@ -30,11 +30,9 @@ static func change_yard(s: GameSession, enabled: bool) -> bool:
 
 static func start_sniff(s: GameSession, spot: int = -1, learn: bool = true) -> bool:
 	if not s.in_yard or not s.writable or s.suspended or s.busy(false) or s.is_sleeping() or spot < -1 or spot >= s.YARD_FINDS.size(): return false
-	if CareEpisode.kind(s.pet) == CareEpisode.SICK:
-		s.say(CareEpisode.refusal(s.pet))
-		return false
-	if float(s.pet.needs.energy) < 25:
-		s.say("Najpierw wróćmy do domu odpocząć.")
+	var issue := CareEpisode.play_issue(s.pet)
+	if not issue.is_empty():
+		s.say(issue)
 		return false
 	learn = learn and spot >= 0 and s.invitation.get("kind", "") != "yard_bush_%d" % spot
 	s._cancel_motion()
@@ -73,6 +71,7 @@ static func _finish_sniff(s: GameSession) -> void:
 	s.activity_left = 0
 	s.clip_requested.emit("tail_wag_stand")
 	s.say("Znalezione: %s! Pamiątka czeka w Albumie." % label if fresh else "Znajomy zapach. Ten skarb jest już w Albumie — sprawdź też pozostałe krzaki.")
+	s.wellbeing.shared_time("sniff", 3 if fresh else 0)
 	var adventure_completed := DailyAdventure.record(s.pet, "treasure", s._local_now())
 	if not s.flush():
 		s.pet = PetState.from_dict(before)
@@ -173,6 +172,7 @@ static func _finish_hide(s: GameSession) -> void:
 		s._apply_care_effects("play", {"play": 12, "contact": 6, "energy": -2})
 		BondLevels.add(s.pet, 0.5, s._local_now())
 		s._note("play")
+	else: s.wellbeing.shared_time("hide", 0)
 	s.pet.remember("yard_hide_" + mode, "Smakołyk w krzakach" if mode == "treat" else "Ogon zdradził kryjówkę", "Pierwsza ukończona runda chowanego na podwórku.", now)
 	SharedActivities.rest_after(s.pet, now)
 	s.activity = "idle"

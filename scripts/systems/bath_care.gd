@@ -29,6 +29,8 @@ static func finish_bath(s: GameSession) -> bool:
 	if not s.in_bath or not s.bath.active or s.bath.stage != 3 or s.bath.settled or not s.writable or s.suspended: return false
 	var before := s.pet.to_dict()
 	NeedsSystem.change(s.pet, {"hygiene": 45, "energy": -5, "fullness": -2})
+	s.wellbeing.observe(s.pet)
+	if float(before.needs.hygiene) < 60: s.wellbeing.shared_time("clean", 3.0)
 	s._note("clean", false)
 	s.pet.remember("first_bath", "Pierwsza kąpiel", "Piana, woda, miękki ręcznik i radosne otrzepywanie.")
 	if not s.commit_action(before, "Nie udało się zapisać kąpieli. Spróbuj ponownie."): return false

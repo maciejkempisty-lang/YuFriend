@@ -17,9 +17,7 @@ static func play(s: GameSession) -> String:
 	if s.suspended: return "Wróć do gry, żeby się pobawić."
 	if s.busy(false): return "Dokończmy najpierw tę czynność."
 	if s.is_sleeping(): return "Najpierw spokojnie obudź pieska."
-	if not CareEpisode.kind(s.pet).is_empty(): return CareEpisode.refusal(s.pet)
-	if float(s.pet.needs.energy) < 28 or s.pet.fatigue >= 85: return "Najpierw chwila odpoczynku, potem zabawa."
-	return ""
+	return CareEpisode.play_issue(s.pet)
 
 static func requirement(pet: PetState, key: String) -> String:
 	if key == "freestyle" and SkillPlaySystem.known_dance_skills(pet).is_empty(): return "Siad 50%"
@@ -43,8 +41,8 @@ static func reason(s: GameSession, task: String) -> String:
 			var door := doorway(s, true)
 			if not door.is_empty(): return door
 		if DailyRhythm.should_sleep(s.pet, s._local_now()): return "Czas na sen. Wrócimy po pobudce."
-		if not CareEpisode.kind(s.pet).is_empty(): return CareEpisode.refusal(s.pet)
-		if float(s.pet.needs.energy) < 28: return "Najpierw chwila odpoczynku."
+		var issue := CareEpisode.play_issue(s.pet)
+		if not issue.is_empty(): return issue
 		if task in ["garden", "treasure"]:
 			return "Dokończmy najpierw tę czynność." if s.busy(false) else ""
 	if task in ["agility", "agility_long"]: return s.course.readiness(s, true)

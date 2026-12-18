@@ -152,7 +152,10 @@ check(plan(scheduled, at: date("2026-11-15T08:00:00+01:00")).first?.date == date
 var rested = pet(at: date("2026-11-15T08:59:00+01:00"), low: [])
 rested.rhythmOffset = 0
 rested.awakeUntil = 0
-check(plan(rested, at: date("2026-11-15T08:59:00+01:00")).isEmpty, "Healthy wake does not invent an unmet need")
+check(plan(rested, at: date("2026-11-15T08:59:00+01:00")).allSatisfy {
+    guard let need = $0.need else { return false }
+    return rested.projected(at: $0.date, calendar: calendar).value(need) < 60
+}, "Healthy wake does not invent an unmet need")
 var sleepLedger = PetReminderLedger()
 sleepLedger.pending = wakes.map(\.date)
 check(sleepLedger.isValid, "Four wake reservations persist")
@@ -172,7 +175,7 @@ for offset in [-30, 0, 90, 180] {
 print("Automatic sleep: \(checks) planner checks passed")
 
 // A single background transition must schedule the whole week, without
-// refreshing the snapshot or simulating extra loss of needs after eight hours.
+// moving the original anchor or bypassing the minimum needs floor.
 scheduled.rhythmOffset = 0
 let weekStart = date("2026-11-15T08:00:00+01:00")
 let week = plan(scheduled, at: weekStart)
@@ -180,8 +183,8 @@ check(week.count == 28, "Seven days of four requests are queued on departure")
 check(week.last?.date == date("2026-11-21T18:00:00+01:00"), "Last day remains scheduled without another launch")
 check(plan(scheduled, at: date("2026-11-22T08:00:00+01:00")).isEmpty, "Expired snapshot cannot start another week")
 check(plan(scheduled, at: date("2026-11-20T08:00:00+01:00")).count == 8, "Late replan keeps the original end date")
-check(scheduled.projected(at: week.last!.date, calendar: calendar).needs == scheduled.projected(at: weekStart.addingTimeInterval(8 * 3600), calendar: calendar).needs,
-      "A week of alerts does not add a week of need decay")
+check(scheduled.projected(at: week.last!.date, calendar: calendar).needs.values.allSatisfy { $0 >= 15 },
+      "Even a week away keeps a safe lower bound")
 var fullLedger = PetReminderLedger()
 fullLedger.pending = week.map(\.date)
 let fullRoundtrip = try! JSONDecoder().decode(PetReminderLedger.self, from: JSONEncoder().encode(fullLedger))
@@ -194,7 +197,10 @@ var toiletWeek = pet(at: weekStart, low: [])
 toiletWeek.rhythmOffset = 0
 toiletWeek.outingDay = -1
 toiletWeek.yardMess = false
-check(plan(toiletWeek, at: weekStart).contains { $0.date > weekStart.addingTimeInterval(5 * 86400) && $0.need == nil }, "Outdoor need reaches later days too")
+check(plan(toiletWeek, at: weekStart).allSatisfy {
+    let status = toiletWeek.projected(at: $0.date, calendar: calendar)
+    return status.criticalCare == nil || $0.need == status.criticalCare
+}, "Urgent food takes priority over going outside during a long absence")
 toiletWeek.yardMess = true
 check(plan(toiletWeek, at: weekStart).allSatisfy { $0.need != nil }, "Uncollected mess suppresses toilet alerts for the whole week")
 for stamp in ["2026-03-28T08:00:00+01:00", "2026-10-24T08:00:00+02:00", "2026-11-15T20:45:00+01:00"] {
@@ -222,14 +228,16 @@ print("Seven-day reminders: \(checks) planner checks passed")
 
 var emotional = pet(at: weekStart, low: [])
 emotional.rhythmOffset = 0
-emotional.emotion = PetEmotion(parts: Dictionary(uniqueKeysWithValues: PetNeed.allCases.map { ($0.rawValue, 90.0) }), joy: 0, lonely: 14400, awake: 14400, at: emotional.savedAt)
+emotional.emotion = PetEmotion(parts: Dictionary(uniqueKeysWithValues: PetNeed.allCases.map { ($0.rawValue, 90.0) }), joy: 0, lonely: 3600, awake: 3600, at: emotional.savedAt)
 let emotionalPlan = plan(emotional, at: weekStart)
 check(emotionalPlan.first?.need == .play && emotionalPlan.first!.body.contains("Piłka"), "A rested lonely dog invites a specific game at the first wake")
-check(emotionalPlan.contains { $0.need == .contact && $0.date > weekStart.addingTimeInterval(6 * 86400) }, "A long absence still gets a quiet invitation on the seventh day")
+check(emotionalPlan.contains { $0.checkIn && $0.date > weekStart.addingTimeInterval(6 * 86400) }, "Seventh day check-in reflects projected health")
+check(emotionalPlan.allSatisfy { $0.medicineID == nil }, "Only a confirmed illness may request medicine")
+check(emotionalPlan.allSatisfy { $0.need != .play || emotional.projected(at: $0.date, calendar: calendar).care == nil }, "No play when care is needed")
 let twoWakePeriods = date("2026-11-15T13:00:00+01:00")
 check(emotionalPlan.allSatisfy { $0.date < twoWakePeriods || $0.need != .play }, "No invitations to a game Gloria will decline on return")
-check(emotional.projected(at: twoWakePeriods.addingTimeInterval(-1), calendar: calendar).care == nil, "No absence episode before two missed awake hours")
-check(emotional.projected(at: twoWakePeriods, calendar: calendar).care == nil && emotional.projected(at: twoWakePeriods, calendar: calendar).emotionLabel == "Stęskniona", "Two missed awake hours invite company without a forced episode")
+check(emotional.projected(at: twoWakePeriods.addingTimeInterval(-1), calendar: calendar).care == nil, "One hour of previous longing plus less than two hours is below three hours")
+check(emotional.projected(at: twoWakePeriods, calendar: calendar).care?.kind == "sad", "Three cumulative waking hours call for company")
 for reminder in emotionalPlan {
     let social = emotionalPlan.filter { $0.isSocial && $0.date > reminder.date.addingTimeInterval(-86400) && $0.date <= reminder.date }
     check(social.count <= 2, "Play and contact share two social slots in a rolling day")
@@ -249,7 +257,7 @@ exhausted.rhythmOffset = 0
 exhausted.emotion = emotional.emotion
 check(plan(exhausted, at: beforeWake).first?.date != date("2026-11-15T09:00:00+01:00"), "An exhausted dog does not send an invitation it cannot honor")
 let eveningStatus = emotional.projected(at: date("2026-11-15T21:15:00+01:00"), calendar: calendar)
-check(eveningStatus.companyRequest == .contact && eveningStatus.headline == "Posiedzisz ze mną?", "The widget offers quiet company after a long absence")
+check(eveningStatus.care?.kind == "sad" && eveningStatus.headline == "Posiedzisz ze mną?", "The widget offers quiet company for sadness")
 let earlier = [date("2026-11-14T18:00:00+01:00"), date("2026-11-15T09:00:00+01:00")]
 let midday = date("2026-11-15T11:00:00+01:00")
 var classified = PetReminderLedger()

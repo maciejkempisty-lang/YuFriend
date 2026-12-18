@@ -49,7 +49,7 @@ func _initialize() -> void:
 				var save := {"schema_version": SaveSystem.VERSION, "pet": pet.to_dict()}
 				NeedsSystem.catch_up_rhythm(pet, start + elapsed, start + elapsed)
 				emotion.catch_up(pet, start + elapsed, start + elapsed)
-				fixtures.append({"save": save, "at": start + elapsed, "needs": pet.needs.duplicate(), "resting": pet.resting, "utc": true, "emotion": emotion.label(), "display": emotion.display_label(pet.resting)})
+				fixtures.append({"save": save, "at": start + elapsed, "needs": pet.needs.duplicate(), "resting": pet.resting, "utc": true, "emotion": emotion.label(), "display": _display(pet, emotion, start + elapsed)})
 	for elapsed in [0, 30, 59, 60, 61]:
 		var start := 100 * 86400.0 + 12 * 3600
 		var pet := PetState.create(58, start)
@@ -90,6 +90,25 @@ func _initialize() -> void:
 				var save := {"schema_version": SaveSystem.VERSION, "pet": pet.to_dict()}
 				NeedsSystem.catch_up_rhythm(pet, start + elapsed, start + elapsed)
 				fixtures.append({"save": save, "at": start + elapsed, "needs": pet.needs.duplicate(), "resting": pet.resting, "utc": true})
+	# Natural transitions in a saved, off-quarter-hour rhythm, including
+	# one second before and at the first return after one and two days.
+	for offset: int in [-30,0,30,180]:
+		var start := 100 * 86400.0 + 12 * 3600 + offset * 60 + 823
+		for elapsed: int in [0,9*3600-1,9*3600,16*3600,86399,86400,36*3600,172799,172800,259200,604800]:
+			var pet := PetState.create(51, start)
+			pet.rhythm.offset_minutes = offset
+			for key in pet.needs: pet.needs[key] = 96.0
+			var model := WellbeingSystem.new()
+			model.begin(pet)
+			model.save_into(pet)
+			pet.emotion.merge({"at":start,"zone":0.0,"pause_until":start},true)
+			model.saved_at = start
+			var save := {"schema_version": SaveSystem.VERSION, "pet":pet.to_dict()}
+			var end := start + elapsed
+			NeedsSystem.catch_up_rhythm(pet, end, end)
+			model.catch_up(pet, end, end)
+			var display := _display(pet,model,end)
+			fixtures.append({"save":save,"at":end,"needs":pet.needs.duplicate(),"resting":pet.resting,"utc":true,"display":display,"emotion":model.label(),"condition":CareEpisode.kind(pet,end)})
 	var output := FileAccess.open(args[0], FileAccess.WRITE)
 	if output == null:
 		quit(1)
@@ -98,3 +117,13 @@ func _initialize() -> void:
 	output.close()
 	print("Exported %d widget parity fixtures" % fixtures.size())
 	quit(0)
+
+func _display(pet: PetState, model: WellbeingSystem, now: float) -> String:
+	var s := GameSession.new()
+	s.pet = pet
+	s.wellbeing = model
+	s.writable = true
+	s.episode.reconcile(s, now, now)
+	var label := s.feeling_label()
+	s.free()
+	return label

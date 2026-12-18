@@ -31,14 +31,14 @@ var will_succeed: bool = false
 var trial_id: int = 0
 
 func readiness(pet: PetState, key: String) -> String:
+	if pet.care_episode.get("prolonged", false) or not CareEpisode.urgent(pet).is_empty():
+		var issue := CareEpisode.play_issue(pet)
+		if not issue.is_empty(): return issue
 	if CareEpisode.kind(pet) == CareEpisode.SICK: return CareEpisode.refusal(pet)
 	if CareEpisode.kind(pet) == CareEpisode.WEAK and key in ["come", "bow", "spin", "roll"]: return "Dziś odpocznę od ćwiczeń. Zostań przy mnie."
 	if not LABELS.has(key): return "Nie znam takiej komendy."
 	if phase != "idle": return "Dokończmy najpierw tę próbę."
 	if pet.resting: return "Najpierw obudź pieska."
-	if float(pet.needs.energy) < 25: return "Najpierw chwila odpoczynku."
-	if float(pet.needs.fullness) < 25: return "Najpierw coś do jedzenia."
-	if pet.fatigue >= 75: return "Czas na przerwę od ćwiczeń."
 	var locked := unlock_reason(pet, key)
 	if not locked.is_empty(): return "Odblokowanie: " + locked
 	return ""

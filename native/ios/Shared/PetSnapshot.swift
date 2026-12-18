@@ -63,11 +63,13 @@ struct PetEmotion: Codable, Equatable {
     var awake_until: Double?
     var pause_until: Double?
     var settling_left: Double?
-    var isEmpty: Bool { parts == nil && joy == nil && lonely == nil && awake == nil && at == nil && zone == nil && offset == nil && awake_until == nil && pause_until == nil && settling_left == nil }
+    var care_gap: Double?
+    var isEmpty: Bool { parts == nil && joy == nil && lonely == nil && awake == nil && at == nil && zone == nil && offset == nil && awake_until == nil && pause_until == nil && settling_left == nil && care_gap == nil }
     var isValid: Bool {
         guard let parts, let joy, let lonely, let awake, let at else { return false }
         return [zone, offset, awake_until, pause_until].allSatisfy { $0?.isFinite ?? true }
             && (0...EmotionRules.settlingSeconds).contains(settling_left ?? 0)
+            && (0...EmotionRules.sickAfter).contains(care_gap ?? 0)
             && abs(zone ?? 0) <= 86400 && (-30...180).contains(offset ?? 0)
             && joy.isFinite && (0...EmotionRules.joyLimit).contains(joy) && lonely.isFinite && (0...EmotionRules.longingLimit).contains(lonely)
             && awake.isFinite && awake >= 0 && at.isFinite && at >= 0 && parts.count == 5
@@ -82,14 +84,16 @@ struct PetCareEpisode: Codable, Equatable {
     var fromAbsence: Bool? = nil
     var helping: Bool? = nil
     var sickAfter: Double? = nil
+    var prolonged: Bool? = nil
     private enum CodingKeys: String, CodingKey {
-        case kind, until, stage, helping
+        case kind, until, stage, helping, prolonged
         case fromAbsence = "from_absence"
         case sickAfter = "sick_after"
     }
 
     var isValid: Bool {
         guard sickAfter.map({ $0.isFinite && $0 >= 0 }) ?? true, until.isFinite, until >= 0, fromAbsence == nil || kind == "sad" else { return false }
+        if let prolonged, !prolonged || kind.isEmpty || fromAbsence != nil || (kind != "sick" && until != 0) { return false }
         switch kind {
         case "": return until == 0 && stage == 0
         case "sad": return (0...1).contains(stage)
@@ -101,6 +105,7 @@ struct PetCareEpisode: Codable, Equatable {
 
     func active(at date: Date) -> PetCareEpisode? {
         if kind == "sick" && stage == 0 { return self }
+        if kind != "sick" && prolonged == true { return self }
         return !kind.isEmpty && date.timeIntervalSince1970 < until ? self : nil
     }
 }
@@ -139,20 +144,57 @@ struct PetSnapshot: Codable, Equatable {
                         "cuddly": "Blisko Ciebie", "sleepy": "Senny dzień", "curious": "Czas na odkrycia"]
     static let maxOffline: TimeInterval = 8 * 3600
 
-    func widgetTimelineDates(from now: Date) -> [Date] {
-        var dates = (0...32).map { now.addingTimeInterval(Double($0) * 900) }
-        if resting, let manualLeft {
-            let wake = Date(timeIntervalSince1970: savedAt + manualLeft)
-            if wake > now && !dates.contains(wake) { dates.append(wake); dates.sort() }
+    // Keep an offline reserve even if iOS defers the next requested reload.
+    // The game save, never a previously projected entry, is the time anchor.
+    func widgetTimelineDates(from now: Date, calendar: Calendar = .current) -> [Date] {
+        var dates = Set((0...32).map { now.addingTimeInterval(Double($0) * 900) })
+        let end = now.addingTimeInterval(EmotionRules.rhythmHorizon)
+        func add(_ date: Date) {
+            if date > now && date <= end { dates.insert(date) }
         }
-        if let care = careEpisode?.active(at: now), care.until > now.timeIntervalSince1970 {
-            let end = Date(timeIntervalSince1970: care.until)
-            if end < now.addingTimeInterval(Self.maxOffline), !dates.contains(end) {
-                dates.append(end)
-                dates.sort()
+        if resting, let manualLeft { add(Date(timeIntervalSince1970: savedAt + manualLeft)) }
+        if let care = careEpisode?.active(at: now) { add(Date(timeIntervalSince1970: care.until)) }
+        guard let offset = rhythmOffset else { return dates.sorted() }
+        if let awakeUntil {
+            let wakeEnd = Date(timeIntervalSince1970: awakeUntil - Double(calendar.timeZone.secondsFromGMT(for: now)))
+            add(wakeEnd)
+        }
+        // Align to local wake windows, including adapted half-hour schedules.
+        for day in -1...3 {
+            guard let start = calendar.date(byAdding: .day, value: day, to: calendar.startOfDay(for: now)) else { continue }
+            for hour in Self.wakeHours {
+                for edge in [hour, hour + 1] {
+                    let minutes = edge * 60 + offset
+                    guard let midnight = calendar.date(byAdding: .day, value: minutes / 1440, to: start),
+                          let boundary = calendar.date(bySettingHour: minutes / 60 % 24, minute: minutes % 60, second: 0, of: midnight) else { continue }
+                    add(boundary)
+                }
             }
         }
-        return dates
+        for hours in stride(from: 10, through: 72, by: 2) {
+            add(now.addingTimeInterval(Double(hours) * 3600))
+        }
+        // A threshold can occur in the middle of a window. Include its first
+        // second even when the previous visit ended off the quarter hour.
+        if let emotion, let at = emotion.at {
+            for seconds in [EmotionRules.contentAfter - (emotion.lonely ?? 0),
+                            EmotionRules.longingAfter - (emotion.lonely ?? 0),
+                            EmotionRules.sadCareAfter - (emotion.lonely ?? 0),
+                            EmotionRules.weakAfter - (emotion.care_gap ?? 0),
+                            EmotionRules.sickAfter - (emotion.care_gap ?? 0)] {
+                guard seconds > awake(since: at, at: now, calendar: calendar, emotion: emotion),
+                      seconds <= awake(since: at, at: end, calendar: calendar, emotion: emotion) else { continue }
+                var lo = floor(now.timeIntervalSince1970), hi = ceil(end.timeIntervalSince1970)
+                while hi - lo > 1 {
+                    let mid = floor((lo + hi) / 2)
+                    if awake(since: at, at: Date(timeIntervalSince1970: mid), calendar: calendar, emotion: emotion) >= seconds {
+                        hi = mid
+                    } else { lo = mid }
+                }
+                add(Date(timeIntervalSince1970: hi))
+            }
+        }
+        return dates.sorted()
     }
 
     static func read(from url: URL) -> PetSnapshot? {
@@ -238,10 +280,10 @@ struct PetSnapshot: Codable, Equatable {
     private func projectedRhythm(at date: Date, calendar: Calendar) -> PetStatus {
         let now = date.timeIntervalSince1970
         let zone = Double(calendar.timeZone.secondsFromGMT(for: date))
-        var cursor = min(now, savedAt) + zone
-        var remaining = min(Self.maxOffline, max(0, now - savedAt))
+        var remaining = min(EmotionRules.rhythmHorizon, max(0, now - savedAt))
+        var cursor = now - remaining + zone
         var values = needs
-        var nap = resting ? manualLeft ?? 0 : 0
+        var nap = resting && now - savedAt <= EmotionRules.rhythmHorizon ? manualLeft ?? 0 : 0
         var tired = fatigue ?? 0
         let offset = Double(rhythmOffset ?? 0) * 60
         while remaining > 0.000001 {
@@ -265,8 +307,8 @@ struct PetSnapshot: Codable, Equatable {
         }
         let hour = (Int(floor((now + zone - offset) / 3600)) % 24 + 24) % 24
         return PetStatus(snapshot: self, needs: values, resting: sleeping(atLocal: now + zone) || nap > 0.000001,
-                         stale: now - savedAt >= Self.maxOffline, emotionLabel: emotionalLabel(at: date, calendar: calendar, energy: values["energy"] ?? 0),
-                         quietHours: !(6..<19).contains(hour), care: projectedCare(at: date),
+                         stale: now - savedAt >= EmotionRules.rhythmHorizon, emotionLabel: emotionalLabel(at: date, calendar: calendar, energy: values["energy"] ?? 0),
+                         quietHours: !(6..<19).contains(hour), care: projectedCare(at: date, calendar: calendar, needs: values),
                          longReturn: longReturn(at: date, calendar: calendar), fatigue: tired)
     }
 
@@ -296,6 +338,26 @@ struct PetSnapshot: Codable, Equatable {
     private func projectedCare(at date: Date) -> PetCareEpisode? {
         guard let current = careEpisode?.active(at: date) else { return nil }
         if current.fromAbsence == true && current.helping != true { return nil }
+        return current
+    }
+
+    private func projectedCare(at date: Date, calendar: Calendar, needs: [String: Double]) -> PetCareEpisode? {
+        let current = projectedCare(at: date)
+        guard current?.kind != "sick", let emotion, let at = emotion.at else { return current }
+        let elapsed = awake(since: at, at: date, calendar: calendar, emotion: emotion)
+        let gap = (emotion.care_gap ?? 0) + elapsed
+        let food = needs["fullness"] ?? 100, hygiene = needs["hygiene"] ?? 100
+        // These are forecasts only. A medicine reminder needs a real saved dose request.
+        if gap >= EmotionRules.sickAfter && food <= EmotionRules.sickFood && hygiene <= EmotionRules.sickHygiene {
+            return PetCareEpisode(kind: "sick", until: 0, stage: 0, prolonged: true)
+        }
+        if current?.kind == "weak" { return current }
+        if gap >= EmotionRules.weakAfter && min(food, hygiene) <= EmotionRules.weakNeed {
+            return PetCareEpisode(kind: "weak", until: 0, stage: 0, prolonged: true)
+        }
+        if current == nil && (emotion.lonely ?? 0) + elapsed >= EmotionRules.sadCareAfter {
+            return PetCareEpisode(kind: "sad", until: 0, stage: 0, prolonged: true)
+        }
         return current
     }
 
@@ -348,6 +410,20 @@ struct PetStatus {
             return value($0) < value($1)
         }
     }
+    var featuredNeed: PetNeed? {
+        if let criticalCare { return criticalCare }
+        if care?.kind == "sad" { return .contact }
+        return companyRequest ?? priorities.first
+    }
+    var portraitName: String {
+        if resting { return "puppy-sleep" }
+        switch care?.kind {
+        case "sick": return "puppy-idle_lie"
+        case "weak": return care?.stage == 2 ? "puppy-idle_lie" : "puppy-sit_idle"
+        case "sad": return "puppy-sit_idle"
+        default: return wantsCompany ? "puppy-sit_idle" : "puppy-idle"
+        }
+    }
     var urgentNeeds: [PetNeed] { priorities.filter { value($0) < 60 } }
     var criticalCare: PetNeed? {
         if !resting && (value(.energy) < 28 || fatigue >= 75) { return .energy }
@@ -369,7 +445,12 @@ struct PetStatus {
     }
 
     var headline: String {
-        if resting && snapshot.rhythmOffset != nil { return "Śpi — odezwie się po pobudce" }
+        if resting && snapshot.rhythmOffset != nil {
+            if care?.kind == "sick" && care?.stage == 0 { return "Po pobudce podaj lek" }
+            if let criticalCare { return criticalCare == .fullness ? "Po pobudce nakarm mnie" : "Po pobudce wyczesz mnie" }
+            if care?.kind == "sad" { return "Po pobudce pobądźmy razem" }
+            return "Śpi — odezwie się po pobudce"
+        }
         if let care, care.kind == "sick", care.stage == 0 { return "Podasz mi lek?" }
         if let criticalCare {
             return (care?.kind == "sick" ? "Lek już dostałam. " : "") + criticalCare.suggestion
@@ -398,6 +479,7 @@ struct PetStatus {
             guard let emotionLabel else { return "Odpoczywa" }
             return wantsCompany || emotionLabel == "Markotna" ? "Śpi · " + emotionLabel.lowercased() : "Śpi spokojnie"
         }
+        if criticalCare != nil && !wantsCompany && emotionLabel != nil { return "Markotna" }
         return emotionLabel ?? PetSnapshot.moods[snapshot.mood, default: "Spokojny dzień"]
     }
 }
@@ -411,6 +493,13 @@ private enum EmotionRules {
     static let sadAfter = 7200.0
     static let longingLimit = 18000.0
     static let settlingSeconds = 60.0
+    static let sadCareAfter = 10800.0
+    static let weakAfter = 21600.0
+    static let sickAfter = 43200.0
+    static let weakNeed = 35.0
+    static let sickFood = 25.0
+    static let sickHygiene = 30.0
+    static let rhythmHorizon = 259200.0
     static let weights: [String: Double] = ["contact": 0.3, "play": 0.25, "fullness": 0.2, "energy": 0.15, "hygiene": 0.1]
 }
 // END GENERATED EMOTION RULES

@@ -118,6 +118,9 @@ static func report_away(pet: PetState, from: float, now: float, was_resting: boo
 	events.append("Nowy zapach przy oknie przyciągnął ciekawski nos." if float(pet.traits.curiosity) >= 0.55 and not pet.resting and id != "window_watch" else "Miękki kocyk okazał się dobrym miejscem na spokojną chwilę.")
 	if now - from >= 4 * 3600:
 		events.append("Brakowało mi naszych wspólnych zabaw." if misses_company else "Przez chwilę w pokoju było zupełnie cicho.")
+	if pet.care_episode.get("prolonged", false) and not CareEpisode.kind(pet, now).is_empty():
+		var condition: String = {"sad": "Brakowało mi bliskości. Zrobiło mi się smutno.", "weak": "Zabrakło mi sił. Odpoczywałam, czekając na Ciebie.", "sick": "Poczułam się źle i położyłam się w legowisku."}[pet.care_episode.kind]
+		events[events.size() - 1] = condition
 	pet.life.away_report = {"from": from, "until": now, "events": events}
 	pet.add_journal_entry("away_%d" % int(now), "Kiedy Cię nie było", "\n".join(PackedStringArray(events)), now)
 	return true

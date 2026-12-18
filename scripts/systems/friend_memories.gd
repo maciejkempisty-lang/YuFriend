@@ -3,7 +3,7 @@ extends RefCounted
 # A friend keeps an important gesture and the most recent ending even after
 # the short activity feed has rolled over. Both endings remain in the journal.
 const STYLE := preload("res://scripts/systems/character_style.gd")
-const DOGS := ["figa","bruno","luna"]
+const DOGS := ["figa","bruno","luna","mika"]
 const FLOWERS := ["Tulipan","Malwa","Len"]
 const TALES := {
 	"figa": {
@@ -27,6 +27,34 @@ const TALES := {
 		"paths":[["Piłka dla Figi",["door","open","return"],"Figa ma nową piłkę i zaprasza do gry!","care"],
 			["Skarb dla Bruna",["door","track","dig"],"Bruno odkrył prezent w swojej kryjówce.","explore"]]}
 }
+const EPISODES := {
+	"arrival":{"who":"mika","title":"Nowa na podwórku","first":"hold","ask":"Mika zerka zza furtki. Jak ją powitamy?",
+		"paths":[["Siadam obok",["sit","hold","paw"],"Mika podeszła i oparła łapkę o moją.","close"],
+			["Toczę piłkę",["return","hold","catch"],"Mika złapała piłkę. Teraz sama ją przynosi!","care"]]},
+	"lesson":{"who":"mika","title":"Pierwsza lekcja","first":"bow","ask":"Mika chce się czegoś nauczyć. Co jej pokażemy?",
+		"paths":[["Daj łapkę",["sit","paw","paw"],"Mika wita się teraz łapką.","lead"],
+			["Mały płotek",["hold","jump","jump"],"Mika sama ruszyła na tor!","sport"]]},
+	"lost":{"who":"bruno","title":"Kto zgubił zabawkę?","first":"track","ask":"W trawie leży kłębek. Bruno czuje też zapach paczki.",
+		"paths":[["Do kota",["track","dig","return"],"Kot odzyskał kłębek i zaprosił nas do turlania.","care"],
+			["Do furtki",["parcel","door","open"],"W paczce był drugi kłębek! Bruno zapamiętał schowek.","explore"]]},
+	"roles":{"who":"figa","title":"Dzień zamiany ról","first":"pass","ask":"Figa oddaje prowadzenie. Co teraz?",
+		"paths":[["Prowadzę",["route","jump","pass"],"Poprowadziłam Figę. Teraz czeka na mój znak.","lead"],
+			["Zmieniamy się",["hold","pass","catch"],"Figa odkryła, jak przyjemnie podawać na zmianę.","care"]]},
+	"surprise":{"who":"luna","title":"Przyjęcie niespodzianka","first":"parcel","ask":"Luna znalazła paczkę. Co przygotujemy dla przyjaciół?",
+		"paths":[["Prezent",["door","open","return"],"Luna rozdała piłki. Zaczęło się wielkie turlanie!","joke"],
+			["Cichy piknik",["track","sit","lie"],"Znalazłyśmy cichy zakątek. Luna chętnie tam wraca.","close"]]}
+}
+const FOLLOW := {
+	"arrival":["roam","relay"],"lesson":["mirror","baton"],"lost":["trail","dig"],
+	"roles":["race","relay"],"surprise":["relay","roam"]
+}
+
+static func tale(key: String) -> Dictionary:
+	return EPISODES.get(key,TALES.get(key,{}))
+
+static func latest(p: PetState, who: String) -> String:
+	return p.social.get("friends_memory",{}).get("latest",{}).get(who,"")
+
 const REPLIES := {
 	"figa":["Figa czeka na rewanż przy płotkach.","Figa zaprasza do wspólnej sztafety."],
 	"bruno":["Bruno czeka, aż wskażesz drogę.","Bruno chce znów pokazać Ci trop."],
@@ -39,9 +67,12 @@ const OFFERS := {"figa":["race","baton"], "bruno":["dig","trail"], "luna":["roam
 static func valid(data: Variant) -> bool:
 	if not data is Dictionary: return false
 	for k in data:
-		if k not in ["paths","gestures","garden"] or not data[k] is Dictionary: return false
+		if k not in ["paths","gestures","garden","latest"] or not data[k] is Dictionary: return false
 	for k in data.get("paths",{}):
-		if k not in TALES or not PetState.valid_count(data.paths[k]) or data.paths[k] > 1: return false
+		if tale(k).is_empty() or not PetState.valid_count(data.paths[k]) or data.paths[k] > 1: return false
+	for who in data.get("latest",{}):
+		var id: Variant = data.latest[who]
+		if id not in EPISODES or EPISODES[id].who != who or not data.get("paths",{}).has(id): return false
 	for k in data.get("gestures",{}):
 		if k not in DOGS or data.gestures[k] not in ["help","turn","rest","present"]: return false
 	if data.has("garden"):
@@ -73,10 +104,12 @@ static func reply(p: PetState, who: String) -> String:
 	var memory := gesture(p,who)
 	var text := ""
 	if end >= 0: text = REPLIES[who][end]
-	if memory == "help": return {"bruno":"Bruno pamięta pomoc. Dziś sam wskaże trop.","figa":"Figa pamięta pomoc i zwalnia przy przeszkodach.","luna":"Luna pamięta pomoc. Poczeka na Twój ruch."}[who]
+	if memory == "help": return {"mika":"Mika pamięta, jak jej pomogłaś. Próbuje sama!","bruno":"Bruno pamięta pomoc. Dziś sam wskaże trop.","figa":"Figa pamięta pomoc i zwalnia przy przeszkodach.","luna":"Luna pamięta pomoc. Poczeka na Twój ruch."}[who]
 	if who == "figa" and memory == "turn": return "Figa pamięta swoją kolej. Teraz sama oddaje Ci piłkę."
 	if memory == "present": return "Figa przynosi piłkę z paczki!" if who == "figa" else "Bruno chce pokazać, gdzie schował prezent."
 	if memory == "rest" and who == "luna": return "Luna znów czeka na Ciebie w cieniu."
+	var id := latest(p,who)
+	if not id.is_empty(): return EPISODES[id].paths[path(p,id)][2]
 	return text
 
 static func offer(p: PetState, who: String) -> String:
@@ -86,6 +119,8 @@ static func offer(p: PetState, who: String) -> String:
 	if who == "bruno" and memory in ["help","present"]: return "trail"
 	if memory == "help": return "baton" if who == "figa" else "mirror"
 	if memory == "rest" and who == "luna": return "roam"
+	var id := latest(p,who)
+	if not id.is_empty(): return FOLLOW[id][path(p,id)]
 	if end >= 0 and who in OFFERS: return OFFERS[who][end]
 	return ""
 
@@ -93,11 +128,17 @@ static func finish(p: PetState, who: String, branch: int, day: int) -> String:
 	var d: Dictionary = p.social.get("friends_memory",{})
 	if not d.has("paths"): d.paths = {}
 	d.paths[who] = branch
+	var friend: String = tale(who).get("who",who)
+	if who in EPISODES:
+		if not d.has("latest"): d.latest = {}
+		d.latest[friend] = who
+	elif d.has("latest"): d.latest.erase(who)
 	p.social.friends_memory = d
-	var ending: Array = TALES[who].paths[branch]
-	var title: String = TALES[who].title
+	var ending: Array = tale(who).paths[branch]
+	var title: String = tale(who).title
 	p.remember("ending_%s_%d" % [who,branch],title + " · " + ending[0],ending[2])
-	STYLE.note(p,ending[3],who,day)
+	STYLE.note(p,ending[3],friend,day)
+
 	if who == "post": keep(p,"figa" if branch == 0 else "bruno","present")
 	return ending[2]
 

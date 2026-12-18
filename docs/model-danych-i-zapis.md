@@ -4,11 +4,21 @@
 
 ## Format danych
 
-Stan jednego psa w buildzie 81 to JSON z polami `schema_version` równym 19 oraz `pet` zawierającym dane psa. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
+Stan jednego psa w buildzie 85 to JSON z polami `schema_version` równym 19 oraz `pet` zawierającym dane psa. Syntetyczne przykłady poprzednich formatów to [zapis-v2.json](przyklady/zapis-v2.json) i [zapis-v1.json](przyklady/zapis-v1.json); nie są kopiami danych gracza. Testy sprawdzają ich migrację do bieżącego formatu.
 
 Źródłem formatu jest [PetState.to_dict() i from_dict()](../scripts/model/pet_state.gd). Wersję i obsługę plików określa [SaveSystem](../scripts/systems/save_system.gd).
 
 ### Bieżące rozszerzenia v19
+
+- [Wersja 85](wdrozenie-85.md) dodaje opcjonalne `emotion.care_gap` w zakresie 0–43 200 sekund czuwania. Przy braku pola licznik zaczyna od zera i uwzględnia czas od zapisanego `emotion.at`. Pusty stan emocji nie nalicza dawnych zaległości. Czas bez wspólnej aktywności pozostaje w `emotion.lonely`.
+- Opcjonalne `care_episode.prolonged` o wartości `true` odróżnia skutek długiej przerwy od zdarzenia losowego. Smutek i osłabienie po przerwie mają `until = 0`. Przy chorobie gra utrwala dawkę, etap i termin zakończenia odpoczynku. Po poprawie pole znika. Powrót do gry sam w sobie nie zeruje tych danych.
+- Sześć wspólnych aktywności ma własne klucze w `social.activities`. Wcześniejsze zliczenia treningu pozostają bez zmian, ponieważ dawny zapis nie pozwala ich bezpiecznie rozdzielić.
+
+- [Wersja 84](wdrozenie-82-84.md) czyta zapis v19 również bez `social.development`. Stare cechy, postępy w nauce, preferencje i identyfikatory pozostają przy tym samym psie.
+- `development.talents` przechowuje sześć liczników od 0 do 3. `log` zawiera najwyżej 12 par `day` i `deed`. Profil pokazuje do pięciu różnych obserwacji. Wygaśnięcie propozycji ani czas poza aplikacją nie zmieniają talentów.
+- `development.friends` ma oddzielny wpis dla każdego poznanego gościa. Pamięta pierwsze spotkanie, powitanie, pomoc, wspólny sukces, przygodę, ostatni dzień okazania troski i częstości zabaw. `mentor` mieści etap poznawania Miki od 0 do 5. Dawne wpisy dziennika mogą potwierdzić wcześniejsze spotkanie. `friends_memory.paths` zapisuje też wybory w pięciu nowych historiach. `latest` wiąże gościa z ostatnią z tych historii.
+- `development.courses` ma do trzech kluczy tekstowych od `0` do `2`. Tor ma nazwę do 18 znaków i od jednej do dziewięciu przeszkód. Pole `cell` wskazuje unikatowe miejsce od 0 do 8, `type` jeden z siedmiu rodzajów. Kolejność tablicy określa trasę. Szkic staje się częścią zapisu po dotknięciu **Zapisz tor**. Wczytanie i zapis przechodzą przez [walidację](../scripts/systems/development.gd).
+- Przy aktualizacji zachowaj kopię całego katalogu Documents. Starsze wydania mogą nie rozpoznać Miki lub identyfikatorów nowych aktywności w rozszerzeniach wspólnego schematu.
 
 - [Wersja 81](wdrozenie-79-81.md) dodaje opcjonalne pola w `social`. Zapis v19 bez tych pól wczytuje się bez inicjalizowania sztucznych spotkań. Zapis po rozegraniu nowych gier wymaga wersji obsługującej ich identyfikatory.
 - `style` mieści 24 ostatnie doświadczenia. Wpis zawiera styl, dzień i identyfikator znajomego lub pusty tekst dla aktywności bez gościa. W trójkę jedno doświadczenie ma też pole `other`. Do pamięci trafiają najwyżej dwa identyczne wpisy dziennie. Uwzględniane są dwa najsilniejsze style z co najmniej dwóch dni i z wynikiem od trzech. Wybór zajęcia z konkretnym psem liczy podwójnie wspólne doświadczenia. Upływ czasu nie usuwa wpisów.

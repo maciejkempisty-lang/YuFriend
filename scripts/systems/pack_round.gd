@@ -62,6 +62,14 @@ var funny_moment := ""
 var turns := 0
 var expert := false
 var free_mode := false
+var deeds: Array = []
+var rescue := false
+var recall := false
+var revision := 0
+
+func prioritize(deed: String) -> void:
+	deeds.erase(deed)
+	deeds.push_front(deed)
 
 func setup(p: PetState, game: String, one: String, two: String, gentle: bool, rank: int, random: RandomNumberGenerator) -> void:
 	kind = game
@@ -74,6 +82,9 @@ func setup(p: PetState, game: String, one: String, two: String, gentle: bool, ra
 	tired = p.needs.energy < 40 or p.fatigue >= 50 or p.life.mood == "sleepy"
 	expert = N.stage(p,"together") >= 2
 	leader = 0 if styles == "lead" else rng.randi_range(1,2)
+	if N.Growth.Dev.has(p,"leader") or (game == "band" and N.Growth.Dev.has(p,"rhythm")): leader = 0
+	rescue = N.Growth.Dev.has(p,"reflex")
+	recall = N.Growth.Dev.has(p,"memory")
 	tempo = (0.85 if "luna" in dogs else 0.75) - (level-1)*0.07 + (0.08 if expert else 0.0)
 	free_mode = kind == "pack"
 	match game:
@@ -238,7 +249,9 @@ func prompt() -> String:
 		"jump","duck","turn":
 			text = names[actor] + " · " + {"jump":"niski płotek","duck":"niska belka","turn":"slalom między tyczkami"}[action]
 		"balance": text = "Przesuń niższy róg koca w górę lub wybierz go poniżej."
-		"song": text = "Powtórz rytm · ruch %d z %d" % [echo+1,rhythm.size()]
+		"song":
+			text = "Powtórz rytm · ruch %d z %d" % [echo+1,rhythm.size()]
+			if recall: text += " · " + RHYTHM[rhythm[echo]]
 		"basket": text = "Pod którym krzakiem widać rączkę koszyka?"
 		"spread": text = "Rozwiń koc. Przeciągnij od łapki do obręczy."
 		"place": text = "Co trafi na koc? " + TOYS[target] + "."
@@ -258,9 +271,12 @@ func choose(key: String) -> void:
 	if free_mode:
 		if key == "finish":
 			if elapsed >= 2: finished = true
-		elif key in COMMANDS or key in ["ball","pet"]: _free(key)
+		elif key in COMMANDS or key in ["ball","pet"]:
+			prioritize({"stay":"wait","pet":"help","ball":"share"}.get(key,"lead"))
+			_free(key)
 		return
 	if key == "slow":
+		prioritize("slow")
 		assisted = true
 		calm = true
 		hint = ""
@@ -277,10 +293,16 @@ func choose(key: String) -> void:
 			if key == "assist":
 				assisted = true
 				key = "spread"
+	if action == "pass" and rescue and key in ["0","1","2"] and key != expected and ready():
+		rescue = false
+		key = expected
+		deeds.append("help")
 	if key != expected or not ready():
 		_miss("Poczekaj na zielony sygnał." if key == expected else "Spójrz jeszcze raz. Powtarzamy tylko ten ruch.")
 		if action == "song": _replay()
 		return
+	var learned: String = {"pass":"pass","track":"trail","song":"beat","balance":"help","stay":"wait","rest":"rest","spread":"share","together":"lead","jump":"brave","duck":"brave","turn":"brave"}.get(action,"")
+	if learned != "" and learned not in deeds: deeds.append(learned)
 	if action in COMMANDS and action not in commands: commands.append(action)
 	sound = {"pass":"ball_bounce","track":"brush","basket":"brush","balance":"step","spread":"parcel","place":"step","together":"pet_happy","jump":"step","fetch":"ball_roll","drop":"parcel"}.get(action,"")
 	if action == "song":

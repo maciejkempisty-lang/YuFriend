@@ -10,6 +10,14 @@ const CONTENT_AFTER := 1800.0
 const LONGING_AFTER := 3600.0
 const SAD_AFTER := 7200.0
 const LONGING_LIMIT := 18000.0
+# Two missed wake windows invite contact. Three call for a shared moment.
+# Physical care has a separate clock: play alone doesn't fill the bowl.
+const SAD_CARE_AFTER := 10800.0
+const WEAK_AFTER := 21600.0
+const SICK_AFTER := 43200.0
+const WEAK_NEED := 35.0
+const SICK_FOOD := 25.0
+const SICK_HYGIENE := 30.0
 const SETTLING_SECONDS := 60.0
 const REWARD_INTERVAL := 30.0
 const WELCOME_LEVEL := 80.0
@@ -21,6 +29,7 @@ var awake_seconds := 0.0
 var rewards: Dictionary = {}
 var reunion_left := 0.0
 var lonely_seconds := 0.0
+var care_gap := 0.0
 var settling_left := 0.0
 var saved_at := 0.0
 
@@ -33,8 +42,9 @@ static func valid_saved(value: Variant) -> bool:
 	if not value.get("parts") is Dictionary or value.parts.size() != WEIGHTS.size(): return false
 	for key in WEIGHTS:
 		if not PetState.valid_number(value.parts.get(key)) or value.parts[key] < 0 or value.parts[key] > 100: return false
-	for key in ["zone", "offset", "awake_until", "pause_until", "settling_left"]:
+	for key in ["zone", "offset", "awake_until", "pause_until", "settling_left", "care_gap"]:
 		if value.has(key) and not PetState.valid_number(value[key]): return false
+	if value.get("care_gap", 0) < 0 or value.get("care_gap", 0) > SICK_AFTER: return false
 	if value.get("settling_left", 0) < 0 or value.get("settling_left", 0) > SETTLING_SECONDS: return false
 	if absf(float(value.get("zone", 0))) > 86400: return false
 	if float(value.get("offset", 0)) < -30 or float(value.get("offset", 0)) > 180: return false
@@ -60,6 +70,7 @@ func begin(pet: PetState, away: float = 0.0, project_absence: bool = true) -> vo
 	joy = 0
 	awake_seconds = 0
 	lonely_seconds = 0
+	care_gap = 0
 	settling_left = 0
 	rewards.clear()
 	for key in WEIGHTS: parts[key] = maxf(WELCOME_LEVEL, float(pet.needs[key]))
@@ -68,6 +79,7 @@ func begin(pet: PetState, away: float = 0.0, project_absence: bool = true) -> vo
 		parts = pet.emotion.parts.duplicate(true)
 		joy = float(pet.emotion.joy)
 		lonely_seconds = float(pet.emotion.lonely)
+		care_gap = float(pet.emotion.get("care_gap", 0))
 		settling_left = float(pet.emotion.get("settling_left", 0))
 		awake_seconds = float(pet.emotion.awake)
 		saved_at = float(pet.emotion.at)
@@ -98,7 +110,7 @@ func save_into(pet: PetState, local_now: float = -1.0) -> void:
 	var pause_until := now
 	if pet.resting and not DailyRhythm.should_sleep(pet, local_now):
 		pause_until += float(pet.rhythm.get("manual_left", maxf(0, (NeedsSystem.WAKE_ENERGY - float(pet.needs.energy)) / 0.8)))
-	pet.emotion = {"zone": float(Time.get_time_zone_from_system().bias) * 60, "offset": pet.rhythm.offset_minutes, "awake_until": pet.rhythm.awake_until, "pause_until": pause_until, "parts": parts.duplicate(true), "joy": joy, "lonely": lonely_seconds, "awake": awake_seconds, "at": saved_at}
+	pet.emotion = {"zone": float(Time.get_time_zone_from_system().bias) * 60, "offset": pet.rhythm.offset_minutes, "awake_until": pet.rhythm.awake_until, "pause_until": pause_until, "parts": parts.duplicate(true), "joy": joy, "lonely": lonely_seconds, "care_gap": care_gap, "awake": awake_seconds, "at": saved_at}
 
 	if settling_left > 0: pet.emotion.settling_left = settling_left
 
@@ -114,6 +126,7 @@ func returned(pet: PetState, away: float) -> void:
 
 func shared_time(kind: String, amount: float = 6.0) -> void:
 	add_joy(kind, amount)
+	if kind in ["feed", "clean", "medicine", "care_company"]: care_gap = 0
 	if kind == "pet":
 		# Even after days away, the first stroke should be felt. A full activity
 		# or cuddle gives more relief than a brief greeting.
@@ -141,8 +154,19 @@ func advance(seconds: float, awake: bool) -> void:
 	awake_seconds += seconds
 	settling_left = maxf(0, settling_left - seconds)
 	lonely_seconds = minf(LONGING_LIMIT, lonely_seconds + seconds)
+	care_gap = minf(SICK_AFTER, care_gap + seconds)
 	joy *= pow(0.5, seconds / JOY_HALF_LIFE)
 	reunion_left = maxf(0, reunion_left - seconds)
+
+# A deterministic forecast used at boot, resume and during play. A sleeping
+# dog can still show an earlier condition but never accrues more awake time.
+static func care_needed(needs: Dictionary, lonely: float, gap: float) -> String:
+	if gap >= SICK_AFTER and needs.fullness <= SICK_FOOD and needs.hygiene <= SICK_HYGIENE:
+		return "sick"
+	if gap >= WEAK_AFTER and minf(needs.fullness, needs.hygiene) <= WEAK_NEED:
+		return "weak"
+	if lonely >= SAD_CARE_AFTER: return "sad"
+	return ""
 
 func add_joy(kind: String, amount: float) -> void:
 	if not is_finite(amount) or amount <= 0: return

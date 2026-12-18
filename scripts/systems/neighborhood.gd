@@ -3,11 +3,12 @@ extends RefCounted
 # Old sightings and friend milestones remain authoritative. New fields appear
 # only after the first meeting, completed activity or lesson that needs them.
 const Growth := preload("res://scripts/systems/social_growth.gd")
-const DOGS := ["figa", "bruno", "luna"]
-const NEW := ["figa", "bruno", "luna", "post", "gardener"]
-const ALL := ["figa", "bruno", "luna", "post", "gardener", "cat", "bird", "butterfly"]
-const NAMES := {"figa": "Figa", "bruno": "Bruno", "luna": "Luna", "post": "Listonosz", "gardener": "Ogrodniczka", "cat": "Kot sąsiada", "bird": "Ptak przy płocie", "butterfly": "Motyl przy płocie"}
+const DOGS := ["figa", "bruno", "luna", "mika"]
+const NEW := ["figa", "bruno", "luna", "post", "gardener", "mika"]
+const ALL := ["figa", "bruno", "luna", "post", "gardener", "cat", "bird", "butterfly", "mika"]
+const NAMES := {"mika": "Mika", "figa": "Figa", "bruno": "Bruno", "luna": "Luna", "post": "Listonosz", "gardener": "Ogrodniczka", "cat": "Kot sąsiada", "bird": "Ptak przy płocie", "butterfly": "Motyl przy płocie"}
 const BIO := {
+	"mika": "Młoda corgi. Z początku trzyma się blisko płotu. Pokaż jej, jak się bawić.",
 	"figa": "Border collie. Zaczyna od ukłonu i uwielbia biegać za piłką.",
 	"bruno": "Beagle z dobrym nosem. Chętnie pokaże, gdzie szukać.",
 	"luna": "Spokojna owczarka. Lubi wolniejsze tempo i odpoczynek w cieniu.",
@@ -19,19 +20,21 @@ const BIO := {
 }
 const GAMES := {"relay": "Piłka na zmianę", "mirror": "Naśladuj mnie", "trail": "Tajemniczy trop", "race": "Psi wyścig", "seek": "Chowany z przyjaciółmi", "rope": "Lina w duecie"}
 const LIKES := {
+	"mika": ["mirror", "relay", "seek"],
 	"figa": ["relay", "mirror", "race", "rope"], "bruno": ["trail", "seek", "relay", "rope"], "luna": ["mirror", "trail", "seek", "race"]
 }
 const COMMANDS := {"together": "Razem", "heel": "Do nogi", "leave": "Zostaw", "fetch": "Przynieś", "drop": "Puść", "find": "Szukaj", "bed": "Na miejsce", "five": "Piątka", "weave": "Slalom"}
 const LEVELS := ["Nieznajomy", "Znajomy", "Kolega", "Przyjaciel", "Najlepszy przyjaciel"]
 const STAGES := ["Nauka", "Samodzielność", "Skupienie", "Mistrzostwo"]
 const MENTORS := {"together": "luna", "heel": "luna", "leave": "cat", "fetch": "post", "drop": "figa", "find": "bruno", "bed": "luna", "five": "post", "weave": "figa"}
-const SCENARIOS := {"figa": "stay", "bruno": "find", "luna": "bed", "post": "sit", "gardener": "find", "cat": "leave", "bird": "stay", "butterfly": "come"}
-const RITUALS := {"figa": "Dwa ukłony na powitanie", "bruno": "Wspólne węszenie", "luna": "Drzemka na trawie", "post": "Piątka na powitanie", "gardener": "Nasza sadzonka", "cat": "Odpoczynek obok kota", "bird": "Nasza melodia", "butterfly": "Taniec wśród kwiatów"}
+const SCENARIOS := {"mika": "sit", "figa": "stay", "bruno": "find", "luna": "bed", "post": "sit", "gardener": "find", "cat": "leave", "bird": "stay", "butterfly": "come"}
+const RITUALS := {"mika": "Ukłon i pierwsza łapka", "figa": "Dwa ukłony na powitanie", "bruno": "Wspólne węszenie", "luna": "Drzemka na trawie", "post": "Piątka na powitanie", "gardener": "Nasza sadzonka", "cat": "Odpoczynek obok kota", "bird": "Nasza melodia", "butterfly": "Taniec wśród kwiatów"}
 
 static func games() -> Dictionary:
 	return GAMES.merged(Growth.EXTRAS)
 
 static func title(key: String) -> String:
+	if key in Growth.Dev.GAMES: return Growth.Dev.GAMES[key]
 	if key in Growth.GROUP: return Growth.GROUP[key]
 	if key == "pack": return "Swobodnie w trójkę"
 	if key == "outing": return "Historia z wyborem"
@@ -53,14 +56,14 @@ static func valid(data: Variant) -> bool:
 		for k in ["day", "days", "rounds"]:
 			if not PetState.valid_number(f.get(k)) or f[k] != floor(f[k]) or f[k] < 0: return false
 		if f.day > 10000000 or f.days > 5 or f.rounds > PetState.MAX_EVENT_COUNT or not f.get("last") is String: return false
-		if f.last not in ["", "meet", "lesson", "ritual", "story", "roam","pack","outing","plant"] and f.last not in Growth.GROUP and not games().has(f.last): return false
+		if f.last not in ["", "meet", "lesson", "ritual", "story", "roam","pack","outing","plant"] and f.last not in Growth.Dev.GAMES and f.last not in Growth.GROUP and not games().has(f.last): return false
 	for key in data.get("academy", {}):
 		var step: Variant = data.academy[key]
 		if not COMMANDS.has(key) and key not in PetState.TRICK_KEYS: return false
 		if not PetState.valid_count(step) or step > 4: return false
 	for game in data.get("records", {}):
 		var rec: Variant = data.records[game]
-		if (not games().has(game) and game not in Growth.GROUP) or not rec is Dictionary: return false
+		if (not games().has(game) and game not in Growth.GROUP and game not in Growth.Dev.PLAY) or not rec is Dictionary: return false
 		for k in ["best", "plays", "level"]:
 			if not PetState.valid_count(rec.get(k)): return false
 		if rec.best > 5 or rec.level > 3 or rec.level < 1: return false
@@ -122,7 +125,7 @@ static func next_guest(pet: PetState, regular: String) -> String:
 		if not d.has("turn") and level(pet, "bird") >= 3 and level(pet, "cat") >= 3 and level(pet, "butterfly") >= 3: return NEW[0]
 		return regular
 	var idx := int(d.get("next", 0))
-	# Rotate through all five, including a return visit from a favorite.
+	# Rotate through all six, including a return visit from a favorite.
 	var preferred := favorite(pet)
 	if preferred in DOGS and level(pet, preferred) >= 3:
 		if idx == 0: return preferred
@@ -155,8 +158,9 @@ static func meet(pet: PetState, guest: String, local_time: float, activity: Stri
 	if not d.has("friends"): d.friends = {}
 	d.friends[guest] = {"day": maxi(latest, day), "days": days, "rounds": rounds, "last": activity if activity != "meet" else f.get("last", "")}
 	pet.social.neighborhood = d
-	var liked: bool = activity in LIKES.get(guest, []) or activity == {"figa": "baton", "bruno": "dig", "luna": "dance"}.get(guest, "-")
+	var liked: bool = activity in LIKES.get(guest, []) or activity == {"figa": "baton", "bruno": "dig", "luna": "dance", "mika": "coach"}.get(guest, "-")
 	Growth.bond(pet, guest, day, activity, liked, activity != "meet")
+	Growth.Dev.meeting(pet, guest, day, activity)
 	pet.remember("visitor_%s_met" % guest, NAMES[guest], "Pierwsze spotkanie na podwórku.")
 	if guest in YardVisitors.KINDS and day > latest and days <= 3:
 		pet.remember("visitor_%s_calm_%d" % [guest, day], NAMES[guest] + " · spokojne spotkanie", "Spędziliśmy spokojną chwilę przy płocie.")

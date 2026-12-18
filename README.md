@@ -11,9 +11,13 @@ Pokój wypełnia wysokość ekranu. W widoku 390 × 844 na scenę nad panelem op
 
 Zrzuty z wersji komputerowej, wykonane na syntetycznym zapisie testowym.
 
-## Stan na 16 grudnia 2026
+## Stan na 18 grudnia 2026
 
-**YuFriend 0.1.0 (81) · zapis v19.** [Pakiety 79–81](docs/wdrozenie-79-81.md) dodają sześć stylów osobowości, pamięć gestów, pięć historii z wyborami, ogródek z ogrodniczką i gry dla trzech psów. Zacznij od **Pobaw się → Znajomi → W trójkę**. W **Akademii** wypróbuj komendę **Razem**.
+**YuFriend 0.1.0 (85) · zapis v19.** [Powrót po nieobecności, widget i audyt zabaw](docs/wdrozenie-85.md). Po dłuższej przerwie Gloria może potrzebować towarzystwa, posiłku, wody, kocyka lub leku. Dotknij jej nastroju w nagłówku, żeby sprawdzić, od czego zacząć. Widget pokazuje prognozę na podstawie ostatniego zapisu.
+
+**YuFriend 0.1.0 (84) · zapis v19.** [Pakiety 82–84](docs/wdrozenie-82-84.md) wprowadzają Mikę, sześć talentów, pięć historii z wyborami, sześć gier, zabawę w czwórkę i edytor torów. Na podwórku wybierz **Pobaw się → Znajomi → Nowe zabawy**. [Porównaj wygląd pięciu psów](docs/images/yu84-postacie.png).
+
+[Pakiety 79–81](docs/wdrozenie-79-81.md) dodają sześć stylów osobowości, pamięć gestów, pięć historii z wyborami, ogródek z ogrodniczką i gry dla trzech psów. Zacznij od **Pobaw się → Znajomi → W trójkę**. W **Akademii** wypróbuj komendę **Razem**.
 
 [Pakiety 76–78](docs/wdrozenie-76-78.md) rozwijają charakter psa i znajomości. Dotknij imienia, żeby poznać nowe cechy i zwyczaje. W **Pobaw się → Znajomi** znajdziesz pięć historii, dwanaście gier w parze i swobodną zabawę z Figą, Brunem lub Luną.
 
@@ -126,7 +130,7 @@ Stan trafia do `user://pet.json`, a poprzedni poprawny zapis do `user://pet.json
 
 Obecny format zapisu to **v19**. Poniżej opisano historyczne przejście do v4. Wersja 3 otrzymuje pustą pamięć reakcji i liczniki zabaw, zachowując psa, postęp oraz `life`; oryginał zostaje w `pet.json.v3`. Wersja 2 otrzymuje deterministyczne dziwactwa, stan odkryć, nastrój i relację z nieobecności; oryginał zostaje w `pet.json.v2`. Odczyt wersji 1 zachowuje psa i postęp, uzupełnia nowe pola osobowości i zabezpiecza oryginał w `pet.json.v1`. Dotyczy to również odzyskiwania ze starszej kopii `.bak`. Jeżeli `.v1` jest cudzym lub nieprawidłowym zapisem, gra zachowuje go i tworzy własną kopię `.v1.<SHA-256 źródła>`; ten konflikt nie blokuje gry. Rzeczywisty błąd utworzenia lub sprawdzenia kopii nadal chroni oryginał przed nadpisaniem.
 
-Zapis następuje po istotnych działaniach, okresowo i przy zamykaniu/wstrzymaniu. Uszkodzony główny plik jest odzyskiwany z poprawnej kopii. Nierozpoznanej nowszej wersji ani dwóch uszkodzonych plików gra nie nadpisuje: pokazuje komunikat i blokuje dalsze zmiany. Nieobecność jest liczona maksymalnie jako 8 godzin, potrzeby mają łagodną dolną granicę, a wyuczone komendy pozostają zachowane.
+Zapis następuje po istotnych działaniach, okresowo i przy zamykaniu/wstrzymaniu. Uszkodzony główny plik jest odzyskiwany z poprawnej kopii. Nierozpoznanej nowszej wersji ani dwóch uszkodzonych plików gra nie nadpisuje: pokazuje komunikat i blokuje dalsze zmiany. Gra odtwarza potrzeby z ostatnich 72 godzin rytmu snu i czuwania. Pasywny spadek zatrzymuje się na 15%. Gloria zachowuje opanowane komendy, osiągnięcia i więź.
 
 Nie uruchamiaj równolegle dwóch zwykłych instancji na tym samym zapisie. Do podglądu z osobnym stanem służy parametr `-- --qa`; testy używają własnych katalogów i usuwają swoje dane po zakończeniu.
 
@@ -174,7 +178,7 @@ Dwa ostatnie testy otwierają okno i zapisują zrzuty do `test-results/`. Obejmu
 
 Dodano natywny widget: mały z najpilniejszą potrzebą, średni z pięcioma potrzebami i nastrojem oraz prostokątny na ekran blokady. Pokazuje psa z bieżącego zapisu, uwzględnia sen i upływ czasu. Eksport z widgetem: `sh tools/export_ios.sh`. [Instrukcja dodania, synchronizacja i zakres testów](docs/widget-ios.md).
 
-W ustawieniach gry na iPhonie można włączyć **Przypomnienia od pieska**: najwyżej dwa dziennie, w godzinach 09:00–21:00, na podstawie prognozy potrzeb. Powrót do gry anuluje oczekujące komunikaty. Domyślnie wyłączone; wymagają zgody systemowej. [Reguły, trwałość limitu i weryfikacja](docs/powiadomienia-ios.md).
+W ustawieniach gry na iPhonie można włączyć **Przypomnienia od pieska**: do czterech na dobę przy pobudkach w godzinach 09:00–21:00. Najwyżej dwa z nich dotyczą kontaktu i zabawy. Powrót do gry anuluje oczekujące komunikaty. Domyślnie wyłączone; wymagają zgody systemowej. [Reguły, trwałość limitu i weryfikacja](docs/powiadomienia-ios.md).
 
 ## Kolejne etapy
 

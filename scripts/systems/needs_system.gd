@@ -2,7 +2,9 @@ class_name NeedsSystem
 extends RefCounted
 
 const WAKE_ENERGY := 85.0
+# The older, unscheduled model remains the fallback for legacy snapshots.
 const MAX_OFFLINE_SECONDS := 8.0 * 3600.0
+const RHYTHM_HORIZON := 259200.0
 const LOSS_PER_HOUR := {"fullness": 7.0, "energy": 5.0, "hygiene": 3.0, "play": 7.0, "contact": 5.0}
 
 static func advance(pet: PetState, seconds: float, offline: bool = false) -> void:
@@ -66,8 +68,11 @@ static func advance_manual_nap(pet: PetState, seconds: float) -> void:
 		_advance_chunk(pet, seconds - rest, true)
 
 static func catch_up_rhythm(pet: PetState, now: float, local_now: float) -> float:
-	var elapsed := clampf(now - pet.last_seen_at, 0, MAX_OFFLINE_SECONDS)
-	var cursor := local_now - maxf(0, now - pet.last_seen_at)
+	var elapsed := clampf(now - pet.last_seen_at, 0, RHYTHM_HORIZON)
+	# At three days the four draining needs have reached their floor. Use
+	# the latest windows so energy still matches the current sleep cycle.
+	var cursor := local_now - elapsed
+	if now - pet.last_seen_at > RHYTHM_HORIZON: pet.rhythm.erase("manual_left")
 	var remaining := elapsed
 	if not pet.resting: pet.rhythm.erase("manual_left")
 	# Hour boundaries include every sleep/wake transition, even with a half-hour offset.
@@ -88,7 +93,7 @@ static func catch_up_rhythm(pet: PetState, now: float, local_now: float) -> floa
 			_advance_chunk(pet, step, true)
 		cursor += step
 		remaining -= step
-	# Needs freeze after eight hours; the displayed rhythm still follows today's clock.
+	# The current schedule determines the pose, including at a boundary.
 	if DailyRhythm.should_sleep(pet, local_now): pet.rhythm.erase("manual_left")
 	pet.resting = DailyRhythm.should_sleep(pet, local_now) or pet.rhythm.has("manual_left")
 	pet.last_seen_at = maxf(pet.last_seen_at, now)

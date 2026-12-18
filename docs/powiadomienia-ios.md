@@ -6,7 +6,11 @@ Od buildu 11 ustawienia są panelem wewnątrz gry, mieszczącym się w bezpieczn
 
 Powiadomienie ma imię psa w tytule i krótkie zaproszenie w pierwszej osobie, np. „Burczy mi w brzuchu. Zjemy coś?”. Dotknięcie otwiera grę. Nie wymaga internetu, konta ani serwera.
 
-## Reguły — automatyczny sen, 22 listopada 2026
+## Zdrowie i opieka od wersji 85
+
+Przy prognozowanej chorobie planista może poprosić o zajrzenie do Glorii, jeśli tego dnia nie było jeszcze przypomnienia. Prośba o lek wymaga potwierdzonej choroby w zapisie i pojawia się najwyżej raz na dany epizod. Przy smutku Gloria prosi o bliskość. Pilne karmienie lub pielęgnacja mają pierwszeństwo przed zaproszeniem do zabawy. Obowiązują dotychczasowe ustawienia zgody, limity i cisza nocna.
+
+## Reguły automatycznego snu
 
 - Prognoza korzysta z `PetSnapshot.projected`, zgodnego z rytmem i potrzebami Godota.
 - Dla zapisów v17 wiadomości „Już nie śpię!” są planowane na najbliższe pobudki według harmonogramu psa, co najmniej minutę po wyjściu z gry. Zawierają aktualną prośbę o wyjście albo najniższą potrzebę poniżej 60 punktów. Nie proszą o ręczne usypianie.

@@ -20,6 +20,7 @@ var offered := false
 
 func posture() -> String:
 	if phase == "together": return "joy"
+	if kind == "mika": return "paw" if offered else "sit"
 	if kind == "luna": return "lie"
 	if kind == "bruno": return "sniff"
 	if kind == "figa": return "bow" if not offered else "joy"
@@ -44,6 +45,7 @@ static func reaction_for(traits: Dictionary, guest: String, familiarity: int = 0
 	# Young, excitable dogs can bark. Patience and recognition open up quieter greetings.
 	if comfort > 0 or (traits.patience >= 0.5 and (guest in Neighbors.NEW or traits.sociability >= 0.6)):
 		match guest:
+			"mika": return "bow" if comfort >= 1 else "calm"
 			"figa": return "bow" if comfort > 0 else "bark"
 			"bruno": return "sniff" if comfort > 0 else "curious"
 			"luna": return "lie" if comfort >= 2 else "calm"
@@ -102,6 +104,8 @@ func start(s: GameSession, guest: String, scheduled := false) -> bool:
 		s.clip_requested.emit("walk")
 	else:
 		s.clip_requested.emit({"bark":"bark_stand", "wary":"head_tilt_stand", "listen":"head_tilt_stand", "sniff":"sniff", "bow":"play_bow", "paw":"give_paw", "lie":"lie_down", "sit":"sit_down"}.get(reaction, "tail_wag_stand"))
+	if guest in Neighbors.DOGS and s.attention_available and reaction not in ["shy","wary","lie"]:
+		s.sound_requested.emit("voice_"+guest)
 	if guest == "bird" and s.attention_available: s.sound_requested.emit("bird_call")
 	s.say(hint())
 	s.visitor_appeared.emit()
@@ -118,7 +122,7 @@ func hint() -> String:
 		if invitation.begins_with(Neighbors.NAMES[kind]) or kind == "cat": return invitation
 		return Neighbors.NAMES[kind] + " · " + invitation
 	if kind in Neighbors.NEW and reaction not in ["shy", "wary"]:
-		return Neighbors.NAMES[kind] + (" · Znowu razem! " if familiar else " · ") + str({"figa": "Zaprasza do piłki.", "bruno": "Złapał trop!", "luna": "Czeka w cieniu.", "post": "Paczka dla nas!", "gardener": "Przyniosła nasiona."}[kind])
+		return Neighbors.NAMES[kind] + (" · Znowu razem! " if familiar else " · ") + str({"mika": "Wygląda zza płotu.", "figa": "Zaprasza do piłki.", "bruno": "Złapał trop!", "luna": "Czeka w cieniu.", "post": "Paczka dla nas!", "gardener": "Przyniosła nasiona."}[kind])
 	var text: String = {"bow":"Zaprasza ukłonem", "lie":"Kładzie się obok", "sit":"Siada spokojnie", "sniff":"Poznaje zapach", "listen":"Nasłuchuje", "paw":"Podaje łapę", "wary": "Zna ten zapach, obserwuje ostrożnie", "shy": "Cofa się niepewnie", "bark": "Szczeka z emocji", "curious": "Podchodzi zaciekawiona", "calm": "Spokojnie obserwuje"}[reaction]
 	return "%s · %s%s" % [Neighbors.NAMES[kind], "Znowu razem! " if familiar else "", text]
 

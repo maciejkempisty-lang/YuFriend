@@ -19,7 +19,8 @@ const PLAY := {
 const TO_STYLE := {
 	"cups":"explore","cups2":"explore","cuddle":"close","ball":"lead","training":"sport",
 	"tug":"joke","tag":"joke","frisbee":"sport","bubbles":"joke","freestyle":"lead",
-	"yard_course":"sport","timed_course":"sport"
+	"yard_course":"sport","timed_course":"sport",
+	"waterjet":"joke","sneak":"explore","balloon":"sport","detect":"explore","fort":"lead","coach":"care"
 }
 const SHOW := {"spin":"spin","roll":"roll","paw":"give_paw","bow":"play_bow","sit":"sit_down","lie":"lie_down","bark":"bark_stand"}
 
@@ -28,8 +29,8 @@ static func valid(values: Variant) -> bool:
 	for entry in values:
 		if not entry is Dictionary or entry.size() != (4 if entry.has("other") else 3) or entry.get("style") not in STYLES: return false
 		if entry.has("other"):
-			if entry.other not in ["figa","bruno","luna"] or entry.get("friend") not in ["figa","bruno","luna"] or entry.other == entry.friend: return false
-		if entry.get("friend") not in ["","figa","bruno","luna","cat","post","gardener","butterfly","bird"]: return false
+			if entry.other not in ["figa","bruno","mika","luna"] or entry.get("friend") not in ["figa","bruno","mika","luna"] or entry.other == entry.friend: return false
+		if entry.get("friend") not in ["","figa","bruno","mika","luna","cat","post","gardener","butterfly","bird"]: return false
 		if not PetState.valid_count(entry.get("day")): return false
 	return true
 
@@ -86,7 +87,7 @@ static func best_trick(p: PetState) -> String:
 
 static func choose_game(p: PetState, who: String, last: String, turn: int, suggestion := false) -> String:
 	var style := dominant(p, who)
-	var choices: Array = PLAY.get(style, {"figa":["relay","baton","race"],"bruno":["dig","trail","seek"],"luna":["roam","mirror","dance"]}.get(who,[])).duplicate()
+	var choices: Array = PLAY.get(style, {"figa":["relay","baton","race"],"bruno":["dig","trail","seek"],"luna":["roam","mirror","dance"],"mika":["mirror","roam","relay"]}.get(who,[])).duplicate()
 	if choices.is_empty(): return "meet"
 	if p.life.mood == "curious" and "dig" not in choices: choices.push_front("dig")
 	if suggestion or turn % 3 != 0: choices.erase(last)

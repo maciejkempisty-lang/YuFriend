@@ -31,7 +31,7 @@ func _initialize() -> void:
 
 func _test_sleep_regeneration() -> void:
 	var now := Time.get_unix_time_from_system()
-	var local_start := 20803 * 86400.0 + 7 * 3600
+	var local_start := floorf(now / 86400.0) * 86400.0 + 7 * 3600
 	var awake := PetState.create(222, now)
 	awake.needs.energy = 100
 	awake.resting = true
@@ -241,7 +241,7 @@ func _test_session() -> void:
 		sad.pet.care_episode = CareEpisode._new_state(sad.pet, CareEpisode.SAD, Time.get_unix_time_from_system(), 0)
 		sad.stroke_in_room(36, CuddleSystem.BODY)
 		sad.end_room_stroke()
-		check(CareEpisode.kind(sad.pet).is_empty() and sad.feeling_label() == "Zadowolona", "free stroke comforts sadness immediately")
+		check(CareEpisode.kind(sad.pet).is_empty() and sad.feeling_label() == ("Markotna" if energy == 20 else "Zadowolona"), "comfort clears sadness but still signals exhaustion")
 		check((sad.episode.recovery_choice == "ball") == (energy == 90), "tired dog does not promise a game after stroking")
 		sad.free()
 	var session := game()

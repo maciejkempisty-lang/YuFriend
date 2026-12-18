@@ -13,7 +13,7 @@ static func suggestions(pet: PetState, local_seconds: float, wellbeing: Wellbein
 	var album := {"id": "album", "title": "Wasze wspomnienia", "detail": "Możesz zajrzeć do wspólnego Albumu.", "button": "Otwórz Album"}
 	if not first.is_empty():
 		var request: Array = CareEpisode.request(pet) if first == "care" else CompanionVoice.NEEDS[first]
-		return [{"id": "together", "title": "Chwila z pieskiem", "detail": request[0], "action": request[1], "button": request[2] if not request[1].is_empty() else "Do pieska"}, album]
+		return [{"id": "together", "title": "Chwila z pieskiem", "detail": CompanionVoice.condition_detail(pet), "action": request[1], "button": request[2] if not request[1].is_empty() else "Do pieska"}, album]
 	if DailyRhythm.phase(pet, local_seconds) == "night":
 		return [{"id": "rest", "title": "Spokojny wieczór", "detail": "Pora odpocząć. Wspólne zabawy mogą poczekać.", "button": "Czas odpocząć"}, album]
 	var lonely := wellbeing.misses_company() if wellbeing != null else float(pet.emotion.get("lonely", 0)) >= WellbeingSystem.LONGING_AFTER

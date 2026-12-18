@@ -7,6 +7,10 @@ parser.add_argument("--check", action="store_true")
 args = parser.parse_args()
 source = (root / "scripts/systems/wellbeing_system.gd").read_text()
 names = {"JOY_LIMIT": "joyLimit", "JOY_HALF_LIFE": "joyHalfLife", "CONTENT_AFTER": "contentAfter", "LONGING_AFTER": "longingAfter", "SAD_AFTER": "sadAfter", "LONGING_LIMIT": "longingLimit", "SETTLING_SECONDS": "settlingSeconds"}
+names.update({"SAD_CARE_AFTER": "sadCareAfter", "WEAK_AFTER": "weakAfter", "SICK_AFTER": "sickAfter",
+              "WEAK_NEED": "weakNeed", "SICK_FOOD": "sickFood", "SICK_HYGIENE": "sickHygiene"})
+source += "\n" + (root / "scripts/systems/needs_system.gd").read_text()
+names["RHYTHM_HORIZON"] = "rhythmHorizon"
 lines = ["// BEGIN GENERATED EMOTION RULES", "private enum EmotionRules {"]
 for key, name in names.items():
     value = re.search(r"const " + key + r" := ([0-9.]+)", source).group(1)

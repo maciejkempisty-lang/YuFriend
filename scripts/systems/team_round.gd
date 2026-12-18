@@ -5,6 +5,8 @@ const Growth := preload("res://scripts/systems/social_growth.gd")
 const Friends := preload("res://scripts/systems/friend_memories.gd")
 const Pair := preload("res://scripts/systems/duo_adventure.gd")
 const Trio := preload("res://scripts/systems/pack_round.gd")
+const Dev := preload("res://scripts/systems/development.gd")
+const Adventures := preload("res://scripts/systems/yard_adventure.gd")
 const Lesson := preload("res://scripts/systems/academy_lesson.gd")
 const MIRROR := ["sit", "bow", "paw", "spin", "lie"]
 const OBSTACLES := ["jump", "left", "right"]
@@ -33,6 +35,7 @@ var clue := 0
 var calm := true
 var held := false
 var pointer := ORIGIN
+var goal_tap := false
 var helper := false
 var primary := ""
 var lesson := Lesson.new()
@@ -64,6 +67,16 @@ var response := ""
 var ending := -1
 var garden_stage := 0
 var request_hint := false
+var talents := {}
+var rescued := false
+var team_pace := false
+var slowed := false
+
+static func group_game(key: String) -> bool:
+	return key in Trio.INTRO or key in Dev.GAMES
+
+static func graded(key: String) -> bool:
+	return key in N.games() or key in Growth.GROUP or key in Dev.PLAY
 
 func _cue(id: String) -> void:
 	cue_event += 1
@@ -111,23 +124,31 @@ func cancel() -> void:
 	lesson.held = false
 	result = ""
 
-static func blocked(s: GameSession) -> String:
+static func blocked(s: GameSession, starting := true) -> String:
 	if not s.active or s.pet == null or not s.writable or s.suspended: return "Wróć do aktywnej gry."
 	if s.is_sleeping() or DailyRhythm.should_sleep(s.pet, s._local_now()): return "Wrócimy do zabawy po drzemce."
-	if not CareEpisode.kind(s.pet).is_empty(): return CareEpisode.refusal(s.pet)
-	if s.pet.needs.energy < 28 or s.pet.fatigue >= 75: return "Najpierw chwila odpoczynku."
-	if s.pet.needs.fullness < 25: return "Najpierw coś do jedzenia."
+	# Natural hunger or a dirty coat may cross the threshold while the
+	# player is waiting for praise. Let the current round settle once.
+	if starting or not CareEpisode.kind(s.pet).is_empty() or CareEpisode.urgent(s.pet) == "energy":
+		var issue := CareEpisode.play_issue(s.pet)
+		if not issue.is_empty(): return issue
 	if s.in_yard and DailyRhythm.phase(s.pet, s._local_now()) == "night": return "Na dworze już ciemno."
 	return ""
 
-func start(s: GameSession, what: String, who: String, gentle := true, command := "", reverse := false, seed_value := 0, unscored := false, second := "") -> bool:
-	if active() or s.storage == null or not blocked(s).is_empty() or s.busy(false) or who not in N.ALL: return false
-	if what in Trio.INTRO:
+func start(s: GameSession, what: String, who: String, gentle := true, command := "", reverse := false, seed_value := 0, unscored := false, second := "", config := {}) -> bool:
+	if active() or s.storage == null or not blocked(s).is_empty() or s.busy(false) or (who not in N.ALL and not (what == "custom" and who == "")): return false
+	if what == "custom":
+		if not Adventures.valid_route(who,config) or not second.is_empty(): return false
+	elif group_game(what):
 		if who not in N.DOGS or second not in N.DOGS or who == second: return false
 	elif not second.is_empty(): return false
-	if what == "outing" and who not in Friends.TALES: return false
+	if what == "party" and (command not in N.DOGS or command in [who,second]): return false
+	if what == "coach" and "mika" not in [who,second]: return false
+	if what == "outing":
+		if command.is_empty() and who not in Friends.TALES: return false
+		if not command.is_empty() and (command not in Friends.EPISODES or Friends.EPISODES[command].who != who): return false
 	if what == "plant" and (who != "gardener" or command not in ["0","1","2"]): return false
-	if what not in ["meet", "lesson", "ritual", "story", "roam","plant","outing"] and not N.games().has(what) and what not in Trio.INTRO: return false
+	if what not in ["meet", "lesson", "ritual", "story", "roam","plant","outing"] and not N.games().has(what) and not group_game(what): return false
 	if what == "story" and (who not in Growth.STORIES or Growth.chapter(s.pet, who) >= 3): return false
 	if what != "lesson" and not s.in_yard: return false
 	if what == "lesson" and not (s.in_yard or s.training_view_active): return false
@@ -164,7 +185,11 @@ func start(s: GameSession, what: String, who: String, gentle := true, command :=
 	ritual = what == "ritual"
 	pair = Pair.new()
 	trio = Trio.new()
-	casual = (unscored and (game in N.games() or game in Growth.GROUP)) or game == "pack"
+	talents = Dev.data(s.pet).get("talents",{}).duplicate()
+	rescued = false
+	team_pace = who=="figa" and Dev.memory(s.pet,who).has("care")
+	slowed = false
+	casual = (unscored and graded(game)) or game in ["pack","party","custom","neighbors"]
 	saved = false
 	replay_suggestion = ""
 	friend_level = N.level(s.pet, who)
@@ -190,21 +215,26 @@ func start(s: GameSession, what: String, who: String, gentle := true, command :=
 	race_time = 0
 	opponent = 0
 	lesson = Lesson.new()
-	if game in Trio.INTRO:
-		trio.setup(s.pet,game,guest,second,calm,level,rng)
+	if group_game(game):
+		if game in Dev.GAMES:
+			var activity := Adventures.new()
+			activity.configure(s.pet,game,guest,second,calm,level,rng,command,config)
+			trio = activity
+		else: trio.setup(s.pet,game,guest,second,calm,level,rng)
 		_enter("group")
 		_group_sync()
 		s.changed.emit()
 		return true
 	if game in Growth.EXTRAS or game in ["story","roam","outing"]:
-		pair.setup(s.pet, game, guest, calm, level, rng, friend_level)
+		pair.setup(s.pet, game, guest, calm, level, rng, friend_level, command if game == "outing" else "")
 		_enter("adventure")
 		s.changed.emit()
 		return true
 	match game:
 		"plant": _enter("water")
 		"relay":
-			if guest == "figa" and response in ["turn","present"] and not reverse: _play("return_ball","free",1.3)
+			if guest == "mika" and (Dev.mentor(s.pet)>=2 or Friends.path(s.pet,"arrival")==1) and not reverse: _play("return_ball","free",1.3)
+			elif guest == "figa" and response in ["turn","present"] and not reverse: _play("return_ball","free",1.3)
 			else: _enter("greet")
 		"mirror":
 			limit = mini(5, level + 1)
@@ -231,7 +261,7 @@ func start(s: GameSession, what: String, who: String, gentle := true, command :=
 			_enter("lesson")
 		"ritual":
 			match guest:
-				"figa": _enter("bow")
+				"figa","mika": _enter("bow")
 				"luna": _enter("rest")
 				"post":
 					lesson.setup(s.pet, "five", rng)
@@ -249,6 +279,9 @@ func start(s: GameSession, what: String, who: String, gentle := true, command :=
 					_enter("song")
 		"meet":
 			match guest:
+				"mika":
+					if Dev.mentor(s.pet) >= 2: _play("return_ball","bow",1.3)
+					else: _enter("bow")
 				"post":
 					if ending >= 0:
 						pair.setup(s.pet, "mail", guest, true, 1, rng, friend_level)
@@ -261,7 +294,7 @@ func start(s: GameSession, what: String, who: String, gentle := true, command :=
 					_enter("song")
 				"butterfly": _enter("flower")
 				"cat":
-					if ending == 0: _play("yarn","yarn_back",1.2)
+					if ending == 0 or Friends.path(s.pet,"lost") == 0: _play("yarn","yarn_back",1.2)
 					elif ending == 1: _play("wait","rest",1.2)
 					else: _enter("cat")
 				"luna": _enter("rest")
@@ -287,6 +320,7 @@ func _enter(p: String) -> void:
 	time = 0
 	feedback = ""
 	held = false
+	goal_tap = false
 	pointer = ORIGIN
 	motion = ""
 	if phase in ["pull", "relax"]: duration = (1.12 if linked else rng.randf_range(0.9, 1.55)) / speed()
@@ -314,7 +348,8 @@ func mirror_period() -> float:
 	return (1.42 if calm else 1.18 - level * 0.09) + (0.25 if guest == "luna" else 0.0) + (0.16 if linked else 0.0)
 
 func speed() -> float:
-	return {"figa": 1.12, "bruno": 1.0, "luna": 0.84}.get(guest, 1.0)
+	if team_pace: return 0.98
+	return {"figa": 1.12, "bruno": 1.0, "luna": 0.84, "mika":0.92}.get(guest, 1.0)
 
 func window() -> float:
 	return (2.65 - level * 0.25 + (0.20 if linked else 0.0)) / speed()
@@ -326,14 +361,14 @@ func tug_ready() -> bool:
 	return time >= duration and (calm or time <= duration + 0.95 - level * 0.09)
 
 func clue_visible() -> bool:
-	if calm or helper or guest == "bruno" or linked or not feedback.is_empty(): return true
+	if talents.get("nose",0) == 3 or calm or helper or guest == "bruno" or linked or not feedback.is_empty(): return true
 	return fmod(time, 2.4) < 1.30 - 0.16 * level
 
 func step(delta: float) -> void:
 	if not active() or delta <= 0 or phase == "praise": return
 	time += delta
 	if offer_help() and time < 1.4:
-		if (style.empathy >= 55 or disposition == "care") and time >= 0.85:
+		if (style.empathy >= 55 or disposition == "care" or talents.get("kind",0)==3) and time >= 0.85:
 			assisted_friend = true
 			friend_waits = false
 			feedback = "Już razem! Wracamy do zabawy."
@@ -394,6 +429,7 @@ func touch(event: String, p: Vector2) -> void:
 		return
 	if event == "cancel":
 		held = false
+		goal_tap = false
 		lesson.release(p, true)
 		return
 	if phase == "lesson":
@@ -404,9 +440,15 @@ func touch(event: String, p: Vector2) -> void:
 	if phase == "pass":
 		if event == "down":
 			held = p.distance_to(ORIGIN) <= 0.135
+			goal_tap = p.distance_to(GOAL) <= 0.125
+		elif event == "move" and p.distance_to(GOAL) > 0.16: goal_tap = false
 		if held: pointer = p.clamp(Vector2.ZERO, Vector2.ONE)
-		if event == "up":
+		if event == "up" and (held or goal_tap):
+			goal_tap = false
 			var hit := p.distance_to(GOAL) <= 0.125
+			if not hit and held and not rescued and talents.get("reflex",0)==3 and p.distance_to(GOAL)<=0.25:
+				rescued = true
+				hit = true
 			if hit: _pass()
 			elif held: _wrong("Wyceluj bliżej obręczy.")
 		return
@@ -432,6 +474,7 @@ func choose(action: String) -> void:
 		return
 	if phase == "adventure":
 		if action == "slow":
+			slowed = not calm
 			pair.calm = true
 			calm = true
 			helper = true
@@ -564,6 +607,9 @@ func choose(action: String) -> void:
 		"water":
 			if action == "water": _play("water", "praise")
 		"rest", "cat", "bow":
+			if guest=="mika" and ritual and turn==1 and phase=="bow":
+				if action in ["paw","bow"]: _play("paw","praise",1.2)
+				return
 			if action == {"rest": "lie", "cat": "wait", "bow": "bow"}[phase]:
 				turn += 1
 				_play(action, "bow" if ritual and action == "bow" and turn < 2 else "praise", 1.8 if action != "bow" else 1.0)
@@ -575,11 +621,11 @@ func choose(action: String) -> void:
 				else: feedback = "Jeszcze %d." % (clue + 1 - turn)
 
 func caption() -> String:
-	if game in Trio.INTRO: return N.title(game)
+	if group_game(game): return N.title(game)
 	if game == "lesson":
 		if phase == "lesson" and lesson.key in Lesson.CASES: return "Która komenda?"
 		return lesson.label()
-	if game == "outing": return Friends.TALES[guest].title
+	if game == "outing": return Friends.tale(pair.story_id).title
 	if game == "plant": return Friends.FLOWERS[flower]
 	if game == "story": return Pair.CHAPTERS[guest][pair.chapter][0]
 	if N.games().has(game) or game == "roam": return N.title(game)
@@ -590,6 +636,10 @@ func hint() -> String:
 	if phase == "group": return trio.prompt()
 	if phase == "adventure": return pair.prompt()
 	if request_hint: return "Przechyla główkę. Pokażesz jej ten ruch?"
+	if guest=="mika" and ritual and phase=="bow" and turn==1: return "Mika już czeka. Teraz łapka!"
+	if guest == "mika" and phase == "bow": return "Mika obserwuje Cię przy płocie. Pokaż jej ukłon."
+	if guest == "mika" and phase == "movie" and motion == "return_ball": return "Mika sama przyniosła piłkę!"
+	if rescued and phase == "movie" and motion == "send": return "Jeszcze zdążyła! Złapała piłkę w ostatniej chwili."
 	if phase == "movie" and motion == "return_ball": return "Figa oddaje piłkę. Zaczynasz!"
 	if phase == "movie" and motion == "yarn": return "Kot sam przyniósł kłębek!"
 	if phase == "yarn_back": return "Potocz kłębek z powrotem do kota."
@@ -605,6 +655,7 @@ func hint() -> String:
 	if phase == "watch": return "Zapamiętaj · %d/%d · %s" % [shown + 1, sequence.size(), TrainingSystem.LABELS[sequence[shown]]]
 	if phase == "lead": return "Twój pokaz · wybierz ruch %d z %d" % [index + 1, limit]
 	if phase == "movie" and motion.begins_with("copy_"): return "%s powtarza · %s" % [N.NAMES[guest], TrainingSystem.LABELS[primary]]
+	if phase == "imitate" and talents.get("memory",0)==3: return "Pamiętam! Teraz · " + TrainingSystem.LABELS[sequence[index]]
 	if phase == "imitate": return "Teraz razem · ruch %d z %d" % [index + 1, sequence.size()]
 	if ritual and phase == "bow" and turn == 1: return "I jeszcze jeden ukłon, jak zawsze!"
 	if phase == "song": return "Ptak podskoczył przy płocie. Wystukaj tyle razy, ile widzisz nut."
@@ -631,7 +682,7 @@ func hint() -> String:
 	}.get(phase, "")
 
 func allowed(s: GameSession) -> bool:
-	if not blocked(s).is_empty() or s.storage == null or s.storage.path != save_path: return false
+	if not blocked(s, false).is_empty() or s.storage == null or s.storage.path != save_path: return false
 	if owner != s.pet.pet_id or s.activity != "club": return false
 	return s.in_yard or (game == "lesson" and s.training_view_active)
 
@@ -691,18 +742,18 @@ func praise(s: GameSession) -> bool:
 	var before := p.to_dict()
 	var local := s._local_now()
 	var now := Time.get_unix_time_from_system()
-	var previous := N.level(p, guest)
-	if s.in_yard: N.meet(p, guest, local, game)
+	var previous := N.level(p, guest) if not guest.is_empty() else 0
+	if s.in_yard and not guest.is_empty(): N.meet(p, guest, local, game)
 	var report := ""
-	var scored := not casual and (game in N.games() or game in Growth.GROUP)
-	var group := game in Trio.INTRO
+	var scored := not casual and graded(game)
+	var group := group_game(game)
+	var day := PersonalitySystem.day_of(local)
+	var deeds := _decisions()
 	if group:
-		var second: String = trio.dogs[2]
-		N.meet(p,second,local,game)
-		Growth.record(p,second,local,game,"rest" if trio.rested else "together",false,0)
-		var flavor: String = {"triangle":"lead","scouts":"explore","course":"sport","band":"joke","blanket":"care","picnic":"close"}.get(game,"close" if trio.rested else ("joke" if trio.playful else "lead"))
-		Growth.Style.note(p,flavor,guest,PersonalitySystem.day_of(local),second)
-		var friends := str(N.NAMES[guest]) + " i " + str(N.NAMES[second])
+		for id in trio.dogs.slice(2):
+			N.meet(p,id,local,game)
+			Growth.record(p,id,local,game,"rest" if trio.rested else "together",false,0)
+		var friends := ", ".join(trio.names)
 		p.remember("group_" + game, N.title(game),friends + " · " + trio.keepsake)
 		if trio.playful: p.remember("pack_playful","Podwórkowe wygłupy",friends + " · " + trio.funny_moment)
 	if scored:
@@ -719,7 +770,7 @@ func praise(s: GameSession) -> bool:
 		if game == "race" and not calm: report = "%d/5 · %.1f s · %s" % [grade, race_time, "Wygrana!" if race_time <= opponent else "Drugi pies był szybszy."]
 		if not group: p.remember("park_" + game, N.title(game), "Pierwsza wspólna runda · " + N.NAMES[guest])
 	elif game == "outing":
-		report = Friends.finish(p,guest,pair.branch,PersonalitySystem.day_of(local))
+		report = Friends.finish(p,pair.story_id,pair.branch,PersonalitySystem.day_of(local))
 	elif game == "plant":
 		Friends.plant(p,flower,PersonalitySystem.day_of(local))
 		report = Friends.garden_text(p)
@@ -729,7 +780,7 @@ func praise(s: GameSession) -> bool:
 	elif casual or game == "roam": report = "Miła chwila razem · bez punktów"
 	elif game == "ritual":
 		p.remember("ritual_" + guest, N.RITUALS[guest], "To już nasz zwyczaj.")
-	if s.in_yard:
+	if s.in_yard and not guest.is_empty():
 		var event := "first" if previous == 0 else "together"
 		if used_stay or (game == "lesson" and primary == "stay"): event = "turn"
 		if mistakes > 0: event = "retry"
@@ -742,9 +793,16 @@ func praise(s: GameSession) -> bool:
 				var color: String = ["kremowy", "różowy", "błękitny"][blossom]
 				if p.remember("butterfly_flower_" + str(blossom), "Motyl na łące", "Motyl pokazał nam " + color + " kwiatek."):
 					report = "Nowe odkrycie · " + color + " kwiatek"
-		Growth.record(p, guest, local, game, event, swapped or pair.lead, flower)
+		Growth.record(p, guest, local, game, event, swapped or pair.lead, flower, "" if deeds.is_empty() else deeds[0])
 	elif game == "lesson" and not helper:
 		Growth.grow(p, PersonalitySystem.day_of(local), ["confident","persistent"] if lesson.combined else ["persistent"])
+	if s.in_yard:
+		var players := trio.dogs.slice(1) if group else [guest]
+		var won := scored and mistakes == 0 and not helper and (game != "race" or calm or race_time <= opponent)
+		for person in players:
+			Dev.remember_round(p, person, day, game, deeds, won, players.size()>1)
+		var traits := Dev.observe(p,day,deeds,guest,players[1] if players.size()>1 else "",game != "outing")
+		if not traits.is_empty(): Growth.grow(p,day,traits)
 	if game == "lesson" or scored:
 		var eligible := now - float(p.social.last_reward_at) >= TouchPlaySystem.REWARD_INTERVAL
 		# Lessons have the ordinary fatigue cost. Games share the play cooldown.
@@ -756,16 +814,18 @@ func praise(s: GameSession) -> bool:
 					if key in N.COMMANDS: N.learn(p, key, not helper and mistakes == 0, false)
 			var detail := _training(s, local)
 			if not detail.is_empty(): report = detail if report.is_empty() else report + " · " + detail
-			s.wellbeing.shared_time("club")
 		else: report += " · przerwa w nagrodach"
+		# A second completed round is still company, even without points.
+		s.wellbeing.shared_time("club", 6.0 if eligible or game == "lesson" else 0.0)
 		var key: String = {"triangle":"ball","scouts":"cups","course":"yard_course","band":"freestyle","picnic":"cups2","blanket":"tug","rope": "tug", "relay": "ball", "race": "timed_course", "seek": "cups", "trail": "cups", "baton": "yard_course", "disc": "frisbee", "dig": "cups", "chase": "tag", "dance": "freestyle", "mail": "training"}.get(game, "training")
+		if game in Dev.PLAY: key = game
 		SharedActivities.record(p, key, now, not s.in_yard)
 	if game in ["roam","story","outing","plant"] or casual:
 		SharedActivities.rest_after(p, now)
 		s.wellbeing.shared_time("club")
 	if game == "lesson" and helper: report += " · z pomocą"
 	if report.is_empty(): report = N.describe(p, guest)
-	elif N.level(p, guest) > previous: report += " · " + N.LEVELS[N.level(p, guest)]
+	elif not guest.is_empty() and N.level(p, guest) > previous: report += " · " + N.LEVELS[N.level(p, guest)]
 	if not s.commit_action(before, "Nie udało się zapisać spotkania."):
 		result = "Błąd zapisu. Postępy pozostały bez zmian."
 		trophy = false
@@ -778,3 +838,25 @@ func praise(s: GameSession) -> bool:
 	s.sound_requested.emit("success")
 	s.changed.emit()
 	return true
+
+func _decisions() -> Array:
+	var list := trio.deeds.duplicate()
+	if game == "outing":
+		var path: Array = Friends.tale(pair.story_id).paths[pair.branch]
+		list.append({"sport":"brave","lead":"lead","close":"rest","care":"share","explore":"trail","joke":"cheer"}[path[3]])
+		if pair.story_id == "lesson": list.append("teach")
+	if game == "relay" and not helper and not rescued: list.append("pass")
+	if game == "mirror" and not helper: list.append("lead" if swapped else "copy")
+	if game in ["trail","dig","scouts"] and not helper: list.append("trail")
+	if game == "dance" and not helper: list.append("beat")
+	if game == "disc" and not helper: list.append("pass")
+	if game == "race" and not calm: list.append("brave")
+	if game=="neighbors" and trio.watch_only: return []
+	if game == "roam" and pair.action in ["sit","paw"]: list.append("lead")
+	if pair.rested or (guest=="luna" and game in ["ritual","meet"]): list.push_front("rest")
+	if list.is_empty() and group_game(game) and game!="neighbors": list.append("rest" if trio.rested else ("cheer" if trio.playful else "lead"))
+	if used_stay: list.push_front("wait")
+	if mistakes > 0 and not (trio.free_mode or game=="roam"): list.push_front("retry")
+	if slowed: list.push_front("slow")
+	if assisted_friend or pair.helped: list.push_front("help")
+	return list

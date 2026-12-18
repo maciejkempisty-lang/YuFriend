@@ -63,6 +63,25 @@ const Growth := preload("res://scripts/systems/social_growth.gd")
 const Social := preload("res://scripts/systems/neighborhood.gd")
 signal social_visit_requested(guest: String)
 var last_habit := ""
+var home_idea := ""
+
+func can_answer_idea() -> bool:
+	return not home_idea.is_empty() and active and writable and not suspended and not in_yard and not is_sleeping() and not busy() and not sleep_warning and invitation.is_empty() and CareEpisode.priority(pet).is_empty() and cooldowns.get("idea",0)>0
+
+func answer_idea(id: String) -> bool:
+	if not can_answer_idea() or id not in ["trail","lead","mischief"]: return false
+	var before := pet.to_dict()
+	var day := PersonalitySystem.day_of(_local_now())
+	Growth.grow(pet,day,Growth.Dev.observe(pet,day,[id]))
+	if not commit_action(before,"Nie udało się zapisać zabawy."): return false
+	home_idea = ""
+	player_activity()
+	_cancel_motion()
+	_sequence_id = "idea"
+	_sequence = Growth.home_sequence(pet,{"trail":"trail","lead":"gift","mischief":"hide"}[id],"",ball_position.call())
+	_advance_behavior()
+	say({"trail":"Zajrzyjmy razem za kosz!","lead":"Patrz, tutaj ją schowałam!","mischief":"Jeszcze jedna kryjówka!"}[id])
+	return true
 var just_woke := false
 var club := preload("res://scripts/systems/team_round.gd").new()
 signal home_drink_started
@@ -144,6 +163,7 @@ func _apply_care_effects(action: String, changes: Dictionary, by_player: bool = 
 	care_completed.emit(action, gains)
 
 func start(save_path: String = "user://pet.json", allow_new: bool = true) -> void:
+	home_idea = ""
 	storage = SaveSystem.new(save_path)
 	var loaded := storage.load_pet()
 	if not allow_new and loaded.status == "new":
@@ -164,6 +184,7 @@ func start(save_path: String = "user://pet.json", allow_new: bool = true) -> voi
 	episode.note_absence(self, seen, now, _local_now())
 	NeedsSystem.catch_up_rhythm(pet, now, _local_now())
 	wellbeing.begin(pet, away)
+	episode.reconcile(self, now, _local_now())
 	PracticeSystem.sync(pet, _local_now())
 	var news := _reflect()
 	var report := _update_life(seen, now, was_resting)
@@ -303,12 +324,16 @@ func is_care_trial() -> bool:
 
 func feeling_state() -> int:
 	var which := CareEpisode.kind(pet)
-	if which.is_empty(): return maxi(1, WellbeingSystem.state(wellbeing.score()))
+	if which.is_empty():
+		if not is_sleeping() and not care_before_company().is_empty(): return 1
+		return maxi(1, WellbeingSystem.state(wellbeing.score()))
 	return 1 if pet.care_episode.stage > 0 else 0
 
 func feeling_label() -> String:
 	var which := CareEpisode.kind(pet)
-	if which.is_empty(): return wellbeing.display_label(is_sleeping())
+	if which.is_empty():
+		if not is_sleeping() and not care_before_company().is_empty() and not wellbeing.misses_company(): return "Markotna"
+		return wellbeing.display_label(is_sleeping())
 	var label: String = CareEpisode.LABELS[which]
 	if which == CareEpisode.SICK and pet.care_episode.stage == 1: label = "Zdrowieję"
 	if pet.care_episode.get("from_absence", false): label = "Stęskniona"
@@ -376,6 +401,8 @@ func _reflect() -> String:
 
 func reunion_greeting(away: float) -> Dictionary:
 	var which := CareEpisode.kind(pet)
+	if pet.resting and not which.is_empty():
+		return {"text": "%s śpi. %s" % [pet.pet_name, CareEpisode.summary(pet)], "clip": "sleep"}
 	if not pet.resting and CareEpisode.priority(pet) == "care":
 		if which == CareEpisode.SAD:
 			if pet.care_episode.stage == 1:
@@ -681,8 +708,8 @@ func _pet() -> bool:
 
 func act(action: String, by_player: bool = true) -> bool:
 	if not writable or suspended: return false
-	if action in ["play", "toys"] and not CareEpisode.kind(pet).is_empty():
-		say(CareEpisode.refusal(pet))
+	if action in ["play", "toys"] and not CareEpisode.play_issue(pet).is_empty():
+		say(CareEpisode.play_issue(pet))
 		return false
 	if by_player and action in ["pet", "feed", "rest", "play", "toys", "window", "door", "clean"]:
 		player_activity()
@@ -965,6 +992,7 @@ func flush(keep_pending: bool = false) -> bool:
 
 func suspend_session() -> void:
 	if in_bath: cancel_bath()
+	home_idea = ""
 	if not active or suspended: return
 	wellbeing.observe(pet, not is_sleeping() and emotional_foreground)
 	_cancel_invitation()
@@ -989,6 +1017,7 @@ func resume_session() -> void:
 	episode.note_absence(self, seen, now, _local_now())
 	NeedsSystem.catch_up_rhythm(pet, now, _local_now())
 	wellbeing.returned(pet, away)
+	episode.reconcile(self, now, _local_now())
 	PracticeSystem.sync(pet, _local_now())
 	suspended = false
 	activity = "sleep" if is_sleeping() else "idle"
@@ -1488,6 +1517,9 @@ func _advance_behavior() -> void:
 		if _sequence_id.begins_with("own_") and writable and not suspended:
 			var id := _sequence_id.trim_prefix("own_")
 			Growth.notice(pet, id)
+			if id == "hide":
+				home_idea = id
+				cooldowns["idea"] = 35.0
 			Growth.grow(pet, PersonalitySystem.day_of(_local_now()), ["independent"] if id != "gift" else ["empathy"])
 		var event: String = {"window": "window", "door": "door", "toys": "play"}.get(_sequence_id, "")
 		_sequence_id = ""

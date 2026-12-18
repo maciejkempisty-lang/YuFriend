@@ -249,5 +249,72 @@
         ]
       }
     ]
+  },
+  "friends_84": {
+    "provider": "ElevenLabs",
+    "interface": "ElevenCreative Sound Effects",
+    "model": "v3",
+    "generated_on": "2026-12-16",
+    "duration": 1,
+    "prompt_influence": 1.0,
+    "loop": false,
+    "enhance": false,
+    "prompts": [
+      "One small splash of fresh water into a shallow puddle, bright liquid droplets scatter and settle. Close clean water foley isolated in silence. No voices, music or background.",
+      "Soft single hollow bonk of an inflated latex balloon gently tapped into the air. Warm bouncy rubber resonance, intact balloon. Dry close recording on silence, no pop or hiss, no music or voice.",
+      "Thick cotton blanket being unfolded once with a gentle soft fabric flap and a short rustle. Clean dry isolated foley, silence, no voice, music or background.",
+      "Quick hollow scuffle through a flexible nylon play tunnel. Two muffled taps and a flutter of nylon with a short tubelike resonance. Close natural foley, no voices, no animal vocalizations or music.",
+      "One short padded landing on a small wooden platform. Gentle hollow woody thump with a tiny tap and short decay. Isolated studio foley, no squeaks or voices, no animal vocalizations or music.",
+      "A young cheerful border collie gives a single bright medium pitched playful woof. Friendly, short and clear, realistic canine voice, dry close recording, isolated on silence. No growls, people or music.",
+      "A gentle large shepherd dog gives one soft low rounded woof as a friendly greeting. Warm reassuring natural canine voice. Isolated on silence. No growling, people, music or other sounds.",
+      "Tiny corgi puppy gives one sweet high curious yip rising into a soft, short inquisitive whimper. Playful and gentle. Natural puppy voice close on silence, no crying, distress, humans or music.",
+      "Happy puppy gives two tiny joyful squeaky chirrups with a soft rising pitch. Natural short dog vocalization, affectionate, quiet and sweet, no barking, crying, human voices, music or ambience."
+    ],
+    "samples": {
+      "yard_splash.wav": {
+        "prompt": 1,
+        "variant": 2
+      },
+      "yard_balloon.wav": {
+        "prompt": 2,
+        "variant": 2
+      },
+      "yard_blanket.wav": {
+        "prompt": 3,
+        "variant": 1
+      },
+      "yard_tunnel.wav": {
+        "prompt": 4,
+        "variant": 1
+      },
+      "yard_platform.wav": {
+        "prompt": 5,
+        "variant": 1
+      },
+      "voice_figa.wav": {
+        "prompt": 6,
+        "variant": 1
+      },
+      "voice_bruno.wav": {
+        "prompt": 6,
+        "variant": 2
+      },
+      "voice_luna.wav": {
+        "prompt": 7,
+        "variant": 1
+      },
+      "voice_mika.wav": {
+        "prompt": 8,
+        "variant": 1
+      },
+      "yard_whine.wav": {
+        "prompt": 8,
+        "variant": 2
+      },
+      "yard_happy.wav": {
+        "prompt": 9,
+        "variant": 1
+      }
+    }
   }
 }

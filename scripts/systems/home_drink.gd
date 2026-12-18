@@ -53,7 +53,9 @@ func advance(s: GameSession, delta: float) -> void:
 		var before := s.pet.to_dict()
 		var added := s.pet.remember("home_drink", "Świeża woda w domu", "Pierwsza spokojna przerwa przy misce z wodą.")
 		var cared: bool = CareEpisode.kind(s.pet) == CareEpisode.WEAK and s.pet.care_episode.stage == 0
-		if cared: s.pet.care_episode.stage = 1
+		if cared:
+			s.pet.care_episode.stage = 1
+			s.wellbeing.care_gap = 0
 		if (added or cared) and not s.flush():
 			s.pet = PetState.from_dict(before)
 			finish(s, "Woda wypita, ale nie udało się zapisać wspomnienia.")

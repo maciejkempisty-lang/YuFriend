@@ -28,7 +28,8 @@ func block(x: float, y: float, w: float, h: float, color: String) -> void:
 func _draw() -> void:
 	var beat := sin(elapsed * 5)
 	if kind in preload("res://scripts/systems/neighborhood.gd").NEW:
-		draw_set_transform(Vector2.ZERO, 0, Vector2(-1.6, 1.6))
+		var unit := 0.84 if kind in preload("res://scripts/systems/neighborhood.gd").DOGS else 1.6
+		draw_set_transform(Vector2.ZERO, 0, Vector2(-unit,unit))
 		preload("res://scripts/ui/neighbor_art.gd").paint(self, kind, posture, elapsed)
 		draw_set_transform(Vector2.ZERO)
 		if at_fence and kind == "figa":

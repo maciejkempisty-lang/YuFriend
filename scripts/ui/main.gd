@@ -735,6 +735,8 @@ func _refresh_companion(delta: float = 0.0) -> void:
 	if companion_card == null or session.pet == null: return
 	companion_card.visible = not session.home_drink.active() and not session.yard_rest.active() and not session.course.active() and not session.timed_course.active() and not str(session.invitation.get("kind", "")).begins_with("yard_") and not session.portal_active and not session.visitors.active() and not session.water.active() and session.attention_available and not session.suspended and not session.hide_game.active() and not room.overview
 	var data := companion_voice.describe(session, delta if companion_card.visible and companion_card.modulate.a > 0 else 0.0)
+	if data.kind in ["thought","memory"] and session.can_answer_idea():
+		data = {"kind":"thought","text":"Schowałam piłkę przy koszu. Zgadniesz gdzie?","action":"idea","label":"Zobacz","enabled":true}
 	if data.kind == "care" and bubble_left > 0 and session.last_message == CareEpisode.refusal(session.pet):
 		data.text = session.last_message
 	if data != companion_data:
@@ -790,6 +792,15 @@ func _companion_act() -> void:
 	if not companion_card.visible or companion_data.is_empty(): return
 	# Recheck the current state: the need or invitation may have changed since touch-down.
 	var current := companion_voice.describe(session)
+	if companion_data.action == "idea" and session.can_answer_idea() and current.kind in ["thought","memory"]:
+		var ui := ProgressionPanels.panel(self,"Gdzie jest piłka?")
+		for pair in [["trail","Poszukajmy razem"],["lead","Pokaż, gdzie jest"],["mischief","Pozwól jej się pobawić"]]:
+			var key: String = pair[0]
+			ui.box.add_child(_button(pair[1],func():
+				ui.dialog.hide()
+				session.answer_idea(key)))
+		ui.dialog.popup()
+		return
 	if current.action != companion_data.action or not current.enabled:
 		_refresh_companion()
 		return
@@ -1397,8 +1408,8 @@ func open_activity(kind: String) -> void:
 	else: session.start_touch_game(kind)
 
 func _aim_ball() -> void:
-	if not CareEpisode.kind(session.pet).is_empty():
-		session.say(CareEpisode.refusal(session.pet))
+	if not CareEpisode.play_issue(session.pet).is_empty():
+		session.say(CareEpisode.play_issue(session.pet))
 		return
 	_select_tab("care")
 	room.focus_left = 0
@@ -1989,6 +2000,7 @@ func _refresh() -> void:
 	name_label.text = "Piesek" if naming_pending else pet.pet_name
 	wellbeing_button.text = session.feeling_label()
 	wellbeing_button.feeling = session.feeling_state()
+	wellbeing_button.condition = CareEpisode.kind(pet)
 	wellbeing_button.sleeping = session.is_sleeping()
 	wellbeing_button.tooltip_text = "Samopoczucie · dotknij, żeby dowiedzieć się, co pomoże"
 	wellbeing_button.accessibility_name = "Samopoczucie: " + wellbeing_button.text
@@ -2601,9 +2613,9 @@ func _room_care_action(action: String) -> void:
 	if action == "tug" and session.invitation.get("kind") == "tug":
 		session.accept_invitation()
 		return
-	if action in ["yard_fetch", "play"] and not CareEpisode.kind(session.pet).is_empty():
+	if action in ["yard_fetch", "play"] and not CareEpisode.play_issue(session.pet).is_empty():
 		if CareEpisode.kind(session.pet) == CareEpisode.SAD: room._clear_ball_from_pet()
-		session.say(CareEpisode.refusal(session.pet))
+		session.say(CareEpisode.play_issue(session.pet))
 		return
 	if action == "drink":
 		session.home_drink.start(session)
@@ -2876,6 +2888,7 @@ func _show_garden() -> void:
 
 func _build_cuddle_dialog() -> void:
 	wellbeing_dialog = AcceptDialog.new()
+	wellbeing_dialog.dialog_autowrap = true
 	wellbeing_dialog.ok_button_text = "Zamknij"
 	wellbeing_dialog.min_size = Vector2i(280, 150)
 	add_child(wellbeing_dialog)
@@ -2920,10 +2933,14 @@ func _show_wellbeing() -> void:
 	if session.is_sleeping():
 		explanation = "Przed drzemką tęskniłam za Tobą. Przytulimy się po pobudce." if session.wellbeing.misses_company() else "Teraz śpię. Po pobudce dam Ci znać, czego potrzebuję."
 	elif CareEpisode.priority(session.pet) == "care": explanation = CareEpisode.request(session.pet)[0]
+	var condition := CareEpisode.kind(session.pet)
+	if not condition.is_empty():
+		explanation = CompanionVoice.condition_detail(session.pet)
+		if session.is_sleeping(): explanation = "Teraz śpię. Po pobudce będę potrzebowała pomocy.\n\n" + explanation
 	wellbeing_dialog.title = "Samopoczucie · " + wellbeing_button.text
 	wellbeing_dialog.dialog_text = explanation
 	wellbeing_dialog.popup()
-	_position_dialog(wellbeing_dialog, Vector2i(320, 200))
+	_position_dialog(wellbeing_dialog, Vector2i(320, 246 if not condition.is_empty() else 200))
 
 func _show_visitor_interactions() -> void:
 	if not session.visitors.active() or not session.in_yard: return

@@ -3,6 +3,7 @@ extends RefCounted
 # A separate, lazy extension of social. Existing traits, habits and the seed stay intact.
 const Style := preload("res://scripts/systems/character_style.gd")
 const Friends := preload("res://scripts/systems/friend_memories.gd")
+const Dev := preload("res://scripts/systems/development.gd")
 const GROUP := {
 	"triangle":"Piłka w trójkącie", "scouts":"Wielkie podchody", "course":"Drużynowe agility",
 	"blanket":"Przeprowadzka zabawek", "band":"Psia orkiestra", "picnic":"Wielki piknik"
@@ -27,11 +28,11 @@ const QUIRKS := {
 	"trail": "Tropi zapachy po pokoju", "tap": "Zaprasza łapką",
 	"peek": "Zagląda do miski z dwóch stron", "rest": "Prosi o spokojną chwilę"
 }
-const DOGS := ["figa", "bruno", "luna"]
-const GUESTS := ["figa", "bruno", "luna", "cat", "bird", "butterfly", "post", "gardener"]
+const DOGS := ["figa", "bruno", "luna", "mika"]
+const GUESTS := ["figa", "bruno", "luna", "mika", "cat", "bird", "butterfly", "post", "gardener"]
 const FIELDS := ["trust", "affinity", "team"]
 const MOMENTS := ["outing", "plant", "pack", "meet", "lesson", "ritual", "story", "roam", "relay", "mirror", "trail", "seek", "race", "rope"]
-const STYLE := {"figa": "play_bow", "bruno": "sniff", "luna": "lie_down"}
+const STYLE := {"mika": "give_paw", "figa": "play_bow", "bruno": "sniff", "luna": "lie_down"}
 const LIMIT := 8
 
 static func data(p: PetState) -> Dictionary:
@@ -67,7 +68,7 @@ static func valid(d: Variant) -> bool:
 		if guest not in GUESTS or not b is Dictionary: return false
 		for k in b:
 			if k == "last":
-				if b[k] not in MOMENTS and b[k] not in EXTRAS and b[k] not in GROUP: return false
+				if b[k] not in MOMENTS and b[k] not in EXTRAS and b[k] not in GROUP and b[k] not in Dev.GAMES: return false
 			elif k == "flower":
 				if guest != "gardener" or not PetState.valid_count(b[k]) or b[k] > 2: return false
 			else:
@@ -82,7 +83,7 @@ static func valid(d: Variant) -> bool:
 	if not d.get("album", []) is Array or d.get("album", []).size() > LIMIT: return false
 	for m in d.get("album", []):
 		if not m is Dictionary or m.size() != 4 or m.get("guest") not in GUESTS: return false
-		if m.get("activity") not in MOMENTS and m.get("activity") not in EXTRAS and m.get("activity") not in GROUP: return false
+		if m.get("activity") not in MOMENTS and m.get("activity") not in EXTRAS and m.get("activity") not in GROUP and m.get("activity") not in Dev.GAMES: return false
 		if not PetState.valid_count(m.get("day")) or m.get("event") not in ["turn", "help", "retry", "rest", "first", "together", "chapter", "end"]: return false
 	return true
 
@@ -158,7 +159,7 @@ static func bond(p: PetState, who: String, day: int, activity: String, liked: bo
 	d.bonds[who] = b
 	p.social.growth = d
 
-static func record(p: PetState, who: String, local: float, activity: String, event: String, led: bool, flower: int) -> void:
+static func record(p: PetState, who: String, local: float, activity: String, event: String, led: bool, flower: int, decision := "") -> void:
 	var day := maxi(0, PersonalitySystem.day_of(local))
 	var d := data(p)
 	if not d.has("bonds") or not d.bonds.has(who) or day > PetState.MAX_EVENT_COUNT: return
@@ -184,7 +185,7 @@ static func record(p: PetState, who: String, local: float, activity: String, eve
 	if led or activity in ["baton", "dance", "disc", "story"]: traits.append("confident")
 	grow(p, day, traits)
 	Friends.keep(p, who, event)
-	if activity not in GROUP and activity not in ["pack","outing"]:
+	if decision.is_empty() and activity not in GROUP and activity not in Dev.GAMES and activity not in ["pack","outing"]:
 		var preference := ""
 		if event in ["help","turn"]: preference = "care"
 		elif event == "rest": preference = "close"
@@ -219,6 +220,7 @@ static func profile(p: PetState) -> String:
 	if not learned.is_empty():
 		lines.append("\nWłasne zwyczaje")
 		for id in learned: lines.append("• " + QUIRKS[id])
+	lines.append(Dev.journal(p))
 	return "\n".join(lines)
 
 static func memory(m: Dictionary, name: String, title: String) -> String:
@@ -242,6 +244,10 @@ static func habit_choice(p: PetState, best: String, roll: int, last: String, wak
 	if p.needs.energy < 40 or p.fatigue >= 55 or p.life.mood == "sleepy": return "rest"
 	var v := values(p)
 	var options := ["peek", "trail", "gift", "roll", "tap", "hide", "bedside", "lookout"]
+	if Dev.has(p,"nose"): options.append("trail")
+	if Dev.has(p,"kind"): options.append("gift")
+	if Dev.has(p,"leader"): options.append("tap")
+	if Dev.recent(p,"mischief"): options.append("hide")
 	if v.independent >= 45: options.append("trail")
 	if v.playful >= 43: options.append_array(["roll", "hide"])
 	if v.empathy >= 50: options.append("gift")

@@ -47,6 +47,7 @@ const ROAM := {
 	"sit":"Siadają razem.", "paw":"Łapki w górę!", "star":"Wypróbowują gwiazdkę z paczki."
 }
 var branch := -1
+var story_id := ""
 var kindness := ""
 var favorite_move := ""
 var kind := ""
@@ -90,17 +91,18 @@ var toy_x := 0.5
 var throw_from := Vector2(0.23,0.70)
 var character: Dictionary
 
-func setup(pet: PetState, game: String, who: String, gentle: bool, rank: int, rng: RandomNumberGenerator, friend_level: int) -> void:
+func setup(pet: PetState, game: String, who: String, gentle: bool, rank: int, rng: RandomNumberGenerator, friend_level: int, episode := "") -> void:
 	random = rng
 	kind = game
 	guest = who
+	story_id = who if episode.is_empty() else episode
 	calm = gentle
 	level = rank
 	character = G.values(pet)
 	friendly = friend_level >= 3 or int(G.relation(pet, who).get("team", 0)) >= 15
 	gift = G.chapter(pet, "post") == 3
 	resting = pet.fatigue >= 55 or pet.needs.energy < 40 or pet.life.mood == "sleepy"
-	var tempo: float = {"figa": 0.90, "bruno": 1.0, "luna": 1.16}.get(guest, 1.0)
+	var tempo: float = {"figa": 0.90, "bruno": 1.0, "luna": 1.16, "mika": 1.25 - G.Dev.mentor(pet)*0.04}.get(guest, 1.0)
 	pace = tempo * (1.0 if calm else 1.0 - 0.08 * (rank - 1))
 	var style := G.Style.dominant(pet,who)
 	lead = style == "lead" or (character.confident >= 50 and rng.randf() < 0.65)
@@ -111,7 +113,7 @@ func setup(pet: PetState, game: String, who: String, gentle: bool, rank: int, rn
 	if game == "baton" and G.Friends.path(pet,"figa") == 1 and who == "figa": pace *= 1.12
 	match game:
 		"outing":
-			plan = [G.Friends.TALES[who].first,"fork"]
+			plan = [G.Friends.tale(story_id).first,"fork"]
 			calm = true
 		"story":
 			chapter = G.chapter(pet, who)
@@ -119,7 +121,7 @@ func setup(pet: PetState, game: String, who: String, gentle: bool, rank: int, rn
 			calm = true
 		"roam":
 			action = "hello"
-			next_choice = "nap" if resting else {"figa":"invite","bruno":"watch","luna":"nap"}[guest]
+			next_choice = "nap" if resting else {"figa":"invite","bruno":"watch","luna":"nap","mika":"watch"}[guest]
 			favorite_move = {"close":"nap","explore":"watch","sport":"tag","lead":"invite","joke":"tug","care":"ball"}.get(style,"")
 			return
 		"baton":
@@ -229,7 +231,7 @@ func goal() -> Vector2:
 func choices() -> Array:
 	if finished or effect > 0: return []
 	if action == "fork":
-		var routes: Array = G.Friends.TALES[guest].paths
+		var routes: Array = G.Friends.tale(story_id).paths
 		return [["a",routes[0][0]],["b",routes[1][0]]]
 	if action == "help": return [["rescue","Pomóż"],["wait","Daj chwilę"]]
 	if kind == "roam":
@@ -248,7 +250,7 @@ func choices() -> Array:
 func prompt() -> String:
 	if effect > 0: return "Razem!" if action != "dig" else "Mamy skarb!"
 	if not issue.is_empty(): return issue
-	if action == "fork": return G.Friends.TALES[guest].ask
+	if action == "fork": return G.Friends.tale(story_id).ask
 	if kind == "outing" and guest == "cat" and action == "hold" and slot == 0:
 		return "Kot sam przynosi kłębek. Zaczekaj." if not ready() else "Teraz! Zostań przy kocie."
 	if action == "help": return "Drugi pies zgubił rytm. Pomożesz mu wrócić?"
@@ -286,7 +288,7 @@ func choose(key: String) -> void:
 	if action == "fork":
 		if key not in ["a","b"]: return
 		branch = 0 if key == "a" else 1
-		plan.append_array(G.Friends.TALES[guest].paths[branch][1])
+		plan.append_array(G.Friends.tale(story_id).paths[branch][1])
 		slot += 1
 		_begin()
 		return

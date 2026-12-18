@@ -89,6 +89,8 @@ def install(project: Path, godot: str, app_group: str | None = None):
         "Widget/PetWidget.swift": "sourcecode.swift",
         "Resources/puppy-idle.png": "image.png",
         "Resources/puppy-sleep.png": "image.png",
+        "Resources/puppy-sit_idle.png": "image.png",
+        "Resources/puppy-idle_lie.png": "image.png",
     }.items():
         files[filename] = add(filename, {"isa": "PBXFileReference", "lastKnownFileType": filetype,
                                          "path": filename, "sourceTree": "<group>"})
@@ -110,7 +112,7 @@ def install(project: Path, godot: str, app_group: str | None = None):
     sources = phase("sources", "PBXSourcesBuildPhase", [build_file(f, "widget") for f in
                     ("Shared/PetSnapshot.swift", "Widget/PetWidget.swift")])
     resources = phase("resources", "PBXResourcesBuildPhase", [build_file(f, "widget") for f in
-                      ("Resources/puppy-idle.png", "Resources/puppy-sleep.png")])
+                      files if f.startswith("Resources/")])
     frameworks = phase("frameworks", "PBXFrameworksBuildPhase", [])
     product = add("product", {"isa": "PBXFileReference", "explicitFileType": "wrapper.app-extension",
                               "includeInIndex": 0, "path": "YuFriendWidget.appex", "sourceTree": "BUILT_PRODUCTS_DIR"})

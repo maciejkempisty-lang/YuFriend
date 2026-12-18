@@ -23,12 +23,11 @@ struct PetProvider: TimelineProvider {
             completion(Timeline(entries: [PetEntry(date: now, status: nil)], policy: .after(now.addingTimeInterval(1800))))
             return
         }
-        // Always project from the original save; repeated reloads must not extend
-        // the game's eight-hour offline cap or repeatedly apply the same decay.
+        // Request an earlier refresh but keep three days of fallback entries.
         let entries = snapshot.widgetTimelineDates(from: now).map { date in
             PetEntry(date: date, status: snapshot.projected(at: date))
         }
-        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(8 * 3600))))
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(4 * 3600))))
     }
 }
 
@@ -57,30 +56,39 @@ struct PetWidgetView: View {
     }
 
     private func portrait(_ status: PetStatus) -> some View {
-        Image(uiImage: UIImage(named: status.resting ? "puppy-sleep" : "puppy-idle") ?? UIImage())
+        Image(uiImage: UIImage(named: status.portraitName) ?? UIImage(named: "puppy-idle") ?? UIImage())
             .resizable().interpolation(.none).scaledToFit()
             .accessibilityHidden(true)
     }
+    private func mood(_ status: PetStatus) -> some View {
+        HStack(spacing: 3) {
+            if let care = status.care {
+                Image(systemName: care.kind == "sick" ? "cross.case.fill" : (care.kind == "weak" ? "drop.fill" : "heart.fill"))
+                    .accessibilityHidden(true)
+                    .foregroundStyle(care.kind == "sick" && care.stage == 0 ? tint(15) : tint(45))
+            }
+            Text(status.moodLabel).lineLimit(1).minimumScaleFactor(0.7)
+        }.font(.caption2.weight(.medium))
+    }
+
     private func small(_ status: PetStatus) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(status.snapshot.name).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                    Text(status.moodLabel).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                    mood(status)
                 }
                 Spacer(minLength: 0)
                 Image(systemName: status.resting ? "moon.zzz.fill" : "pawprint.fill").foregroundStyle(.secondary)
             }
             portrait(status).frame(maxWidth: .infinity).frame(height: 52)
             Text(status.headline).font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
-            if let need = status.priorities.first, !status.stale {
+            if let need = status.featuredNeed {
                 HStack {
                     Label(need.title, systemImage: need.symbol)
                     Spacer(minLength: 2)
                     Text("\(Int(status.value(need).rounded()))%")
                 }.font(.caption2).foregroundStyle(tint(status.value(need)))
-            } else {
-                Text("Otwórz grę, by odświeżyć").font(.caption2)
             }
         }
     }
@@ -88,7 +96,7 @@ struct PetWidgetView: View {
         HStack(spacing: 14) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(status.snapshot.name).font(.headline).lineLimit(1).minimumScaleFactor(0.65)
-                Text(status.moodLabel).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                mood(status)
                 portrait(status).frame(maxWidth: .infinity).frame(height: 48)
                 Text(status.headline).font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8)
                 if status.stale {
@@ -118,17 +126,19 @@ struct PetWidgetView: View {
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("\(need.title), \(Int(status.value(need).rounded())) procent")
                 }
-                Text(status.stale ? "Zapis sprzed ponad 8 h" : "Stan szacowany")
-                    .font(.system(size: 9)).foregroundStyle(.secondary).lineLimit(1)
+                HStack(spacing: 3) {
+                    Text(status.stale ? "Otwórz grę" : "Prognoza ·")
+                    if !status.stale { Text(entry.date, style: .time).monospacedDigit() }
+                }.font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.75)
             }.frame(maxWidth: .infinity)
         }
     }
     private func accessory(_ status: PetStatus) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Label(status.snapshot.name, systemImage: status.resting ? "moon.zzz.fill" : "pawprint.fill")
-                .font(.headline).lineLimit(1)
-            Text(status.headline).font(.caption).lineLimit(1)
-            if let need = status.priorities.first, !status.stale {
+            Text(status.snapshot.name + " · " + status.moodLabel)
+                .font(.caption.weight(.bold)).lineLimit(1).minimumScaleFactor(0.72)
+            Text(status.headline).font(.caption).lineLimit(1).minimumScaleFactor(0.75)
+            if let need = status.featuredNeed {
                 Text("\(need.title) · \(Int(status.value(need).rounded()))%")
                     .font(.caption2)
             }

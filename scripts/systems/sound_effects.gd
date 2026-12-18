@@ -22,6 +22,17 @@ const GROUPS := {
 	"door": ["door_tap", 0, -13.0, 0.75],
 	"chirp": ["sparrow_note", 0, -24.0, 0.30],
 	"bird_call": ["sparrow_call", 0, -24.0, 3.0],
+	"voice_figa": ["voice_figa", 0, -18.0, 2.5],
+	"voice_bruno": ["voice_bruno", 0, -19.0, 2.5],
+	"voice_luna": ["voice_luna", 0, -17.0, 2.5],
+	"voice_mika": ["voice_mika", 0, -23.0, 2.5],
+	"happy": ["yard_happy", 0, -16.0, 1.6],
+	"whine": ["yard_whine", 0, -21.0, 2.5],
+	"splash": ["yard_splash", 0, -9.0, 0.6],
+	"balloon": ["yard_balloon", 0, -12.0, 0.6],
+	"blanket": ["yard_blanket", 0, -12.0, 0.85],
+	"tunnel": ["yard_tunnel", 0, -10.0, 0.8],
+	"platform": ["yard_platform", 0, -12.0, 0.5],
 }
 const MAX_VOICES := 4
 var enabled := true

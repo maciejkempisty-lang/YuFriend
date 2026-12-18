@@ -1,5 +1,18 @@
 # Efekty dźwiękowe YuFriend
 
+## Wersja 84 · 16 grudnia 2026
+
+W bibliotece są 42 nagrania WAV w 29 grupach. Do wersji 84 doszło jedenaście krótkich odgłosów przygotowanych w ElevenLabs Sound Effects v3. Użyto dziewięciu opisów, po jednej sekundzie, z wpływem 100%, bez pętli i automatycznego rozszerzania. Interfejs pokazywał 12 kredytów za generację. Wybrane warianty i parametry są w [generation.json](generation.json) pod kluczem `friends_84`, a pomiary w [processing.json](processing.json).
+
+| Nagranie | Kiedy słychać | Poziom |
+| --- | --- | --- |
+| `voice_figa`, `voice_bruno`, `voice_luna`, `voice_mika` | Powitanie przy płocie, zmiana lidera i spotkania psów | −18, −19, −17, −23 dB |
+| `yard_happy`, `yard_whine` | Radość po powodzeniu i prośba o powtórzenie | −16, −21 dB |
+| `yard_splash`, `yard_balloon`, `yard_blanket` | Skok przez wodę, podanie balonu, układanie bazy i koca | −9, −12, −12 dB |
+| `yard_tunnel`, `yard_platform` | Przejście przez tunel, wejście na podest | −10, −12 dB |
+
+Odsłuchano trzynaście wariantów. Dwa różne szczeknięcia z tej samej generacji przypisano Fidze i Brunowi. Zachowano oryginały w `source/`. Podczas gry działają wyłącznie lokalne pliki mono PCM16 48 kHz. Wspólne ograniczenia głośności, przerw, liczby głosów i zatrzymania w tle obowiązują też w klubie. Balans względem muzyki na fizycznym głośniku wymaga odsłuchu.
+
 ## Wersja 78 · 16 grudnia 2026
 
 Gra wczytuje 31 plików WAV w 18 grupach. Do 22 nagrań z pierwszego zestawu i późniejszego pomruku przy głaskaniu doszło osiem próbek z ElevenLabs Sound Effects v3. Wszystkie grają lokalnie.
