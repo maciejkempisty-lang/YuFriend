@@ -1,5 +1,37 @@
 # Test YuFriend na iPhonie
 
+## Wersja 104 · Razem na kocyk!
+
+18 grudnia 2026 · [Zasady i widoki gry](wdrozenie-104.md) · YuFriend 0.1.0 (104) · zapis v19
+
+Na Macu przeszło 67 zestawów testów logiki. Wśród nich 1367 kontroli układanki objęło 53 919 osiągalnych ustawień. Test dotykowy przeszedł po 372 kontrole w układach 320 × 640, 390 × 844 i 430 × 932. Zawiera gest kończący się poza planszą, przerwany gest, drugi palec, cofnięcie po wygranej, wybór planszy i odczyt rekordów po powrocie do menu.
+
+Gra i widget mają zgodne z wersją 103 identyfikatory, podpis zespołu i grupy aplikacji. Porównanie pakietów potwierdziło te same 142 skrypty gry w wersji zwykłej i testowej. Uruchomienie pakietu testowego w Godocie na Macu dało 373 poprawne kontrole. Pakiet zwykły przeszedł 887 kontroli na odrębnej kopii zapisu wersji 103.
+
+Osobny test na kopii z wersji 103 przeszedł 947 kontroli. Po dodaniu 31 wyników układanki wszystkie 26 poprzednich wartości w pliku rekordów pozostało bez zmian. Dwa autozapisy nastąpiły po 24,79 i 25,00 s. Za każdym razem suma SHA-256 pliku pet.json.bak odpowiadała poprzedniemu plikowi pet.json. Po ponownym uruchomieniu na kopii potwierdzono poprawność danych. Źródłowa kopia pozostała bez zmian.
+
+### Kontrola na urządzeniu
+
+Na iPhonie 15 Pro Max wersja 104 przeszła 373 kontrole z symulowanymi dotknięciami na osobnym profilu. Ukończono wszystkie 30 plansz najkrótszą drogą i rozwiązano zagadkę dnia w sześciu ruchach. Sprawdzono też odczyt rekordów po powrocie do menu. Test nie zmienił zapisu pupila ani wcześniejszych wyników gier.
+
+Przy instalacji zwykłej wersji wszystkie 49 plików w folderze Documents miało identyczne sumy SHA-256 przed aktualizacją i po niej. Autozapisy nastąpiły po 24,95 s i 25,01 s. Każda kopia zapasowa odpowiadała dokładnie poprzedniemu zapisowi. Po ponownym uruchomieniu potwierdzono zgodność osiągnięć, więzi, umiejętności, zdjęć, dziennika i rekordów z ostatnim zapisem wersji 103. Tryb próby pozostał wyłączony. Kopia pobrana po ponownym uruchomieniu przeszła 887 kontroli.
+
+### Powtórzenie testu
+
+1. Zweryfikuj sumy dwóch świeżych kopii folderu Documents i zgodność identyfikatora pupila. Zachowaj kopię poza projektem.
+2. Aktualizuj grę w miejscu. Na oddzielnym profilu testowym otwórz **Pobaw się → Bobik → Razem na kocyk!**. Sprawdź wszystkie 30 plansz i zagadkę dnia, a następnie porównaj dokumenty właściwego profilu sprzed testu i po nim.
+3. Uruchom zwykłą wersję 104. Po dwóch kolejnych autozapisach sprawdź, czy kopia zapasowa odtwarza poprzedni zapis. Po ponownym otwarciu porównaj osiągnięcia, więź, sztuczki, zdjęcia, dziennik, rekordy gier i stan próby.
+
+## Wersja 103 · Łapka, tup, nuta
+
+18 grudnia 2026 · [Zasady i zrzuty z iPhone’a](wdrozenie-103.md) · YuFriend 0.1.0 (103) · zapis v19
+
+Po autozapisie wersji 102 porównano sumy SHA-256 dwóch kopii wszystkich 49 plików. Pakiet wersji 103 przeszedł na kopii 887 kontroli. Potwierdzono zgodność podpisów, identyfikatorów i grup danych gry i widgetu. W wariancie testowym i docelowym wszystkie 137 skryptów gry było identycznych.
+
+Na iPhonie 15 Pro Max test z symulowanymi dotknięciami trwał 41,68 s. Przeszło 109 kontroli. Sprawdzono reakcje na dotknięcie i puszczenie poza bębenkiem, proporcje postaci, trzy rundy, rekord, edycję i odczyt melodii, bis oraz Duet z zamianą ról. Automat wykrył uruchomienie pięciu efektów dźwiękowych. Nie mierzono sygnału z głośnika. Test używał osobnego katalogu tymczasowego. Po teście pliki gry w głównym profilu były identyczne z kopią, odświeżyły się jedynie metadane przypomnień.
+
+Wersję użytkową zainstalowano bez usuwania aplikacji. Gra zapisała stan przy przejściu w tło. Po powrocie na ekran odnotowano dwa kolejne autozapisy po 24,90 s i 25,01 s w tym samym procesie. W obu przypadkach suma SHA-256 pliku `pet.json.bak` odpowiadała poprzedniemu `pet.json`. Po ponownym uruchomieniu potwierdzono zachowanie tożsamości, więzi, osiągnięć, Albumu, umiejętności, relacji, ogrodu i rekordów. Próba opieki pozostała nieaktywna. Kopia po drugim autozapisie przeszła 887 kontroli. Prywatne kopie znajdują się poza repozytorium.
+
 ## Wersja 102 · Piłka przez tunel z Bobikiem
 
 18 grudnia 2026 · [Zasady i zrzuty z iPhone’a](wdrozenie-102.md) · YuFriend 0.1.0 (102) · zapis v19

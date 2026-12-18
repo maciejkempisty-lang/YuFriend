@@ -10,7 +10,11 @@ const CAPTION := {"tunnel":"Trzy podania z Bobikiem!","detective":"Razem znaleź
 const PATHS := [Vector2(0.557,0.69), Vector2(0.57,0.56), Vector2(0.557,0.79)]
 const BALL_SPOT := Vector2(0.26,0.71)
 const EXIT_X := 0.823
-const BEAT := 0.63
+const BEAT := 0.62
+const NOTE_GLOW := 0.42
+const WINDOW := 0.185
+const SHORT_RIFFS := ["pbb","bpp","bpb","pbp","bbp","ppb"]
+const LONG_RIFFS := ["pbpb","bppb","pbbp","bbpp","ppbp","bppp","bpbb","ppbb","bpbp","pbbb"]
 var game := ""
 var phase := ""
 var variant := false
@@ -37,7 +41,11 @@ var message := ""
 var error := false
 var previous := -1
 var target := -1
-var patterns := ["pb","bpp","pbpb"]
+var patterns: Array[String] = []
+var beat_index := -1
+var next_note_at := 0.0
+var last_tap := 0.0
+var in_time := false
 var entered := ""
 var composition := ""
 var pulse := ""
@@ -64,7 +72,9 @@ func begin(key: String, known: String = "", extra:=false) -> void:
 	chosen_lane=-1
 	coached=false
 	role=""
-	score=known if known.length() in range(2,5) else "pbbp"
+	var valid_song := known.length() in range(2,5) and known.count("p")+known.count("b")==known.length()
+	score = known if valid_song else "pbbp"
+	perfect = 0
 	if game == "tunnel":
 		paths = PATHS.duplicate()
 		if randi_range(0,1):
@@ -75,7 +85,6 @@ func begin(key: String, known: String = "", extra:=false) -> void:
 		travel_direction = -1 if randi_range(0,1) else 1
 		lane = randi_range(0,1)
 		passes.clear()
-		perfect = 0
 	step=0
 	clean=true
 	error=false
@@ -84,18 +93,25 @@ func begin(key: String, known: String = "", extra:=false) -> void:
 	pulse_left=0
 	previous=-1
 	sound=""
-	patterns=["pb","bpp","pbpb"]
-	if known.length()>=2: patterns[0]=known.left(2)
-	if variant and game=="music":
-		patterns[0]=score
-		_phase("part","Wybierz, z kim zagrasz. Drugie z nas uzupełni rytm.")
-	else: _next()
+	if game=="music":
+		var previous_riffs := patterns
+		patterns = [score if variant else (known.left(2) if valid_song else "pb")]
+		for choices in [SHORT_RIFFS,LONG_RIFFS]:
+			var options: Array = choices.duplicate()
+			if previous_riffs.size()>patterns.size(): options.erase(previous_riffs[patterns.size()])
+			patterns.append(options.pick_random())
+		entered=""
+		beat_index=-1
+		if variant:
+			_phase("part","Stukaj z nami na zmianę, po jednej nucie.")
+			return
+	_next()
 
 func _next() -> void:
 	error=false
 	entered=""
 	if step==3:
-		if game=="music": _phase("compose","Ułóż własną odpowiedź. Wybierz od dwóch do czterech dźwięków.")
+		if game=="music": _phase("compose","Ułóż 2–4 dźwięki. Zagramy je dla Ciebie!")
 		else: _end()
 		return
 	match game:
@@ -118,7 +134,7 @@ func _next() -> void:
 
 func _end() -> void:
 	_phase("result",FINALES[game] if variant else CAPTION[game])
-	sound="success"
+	sound="duo_final" if game=="music" else "success"
 
 func spot(index: int) -> Vector2:
 	return Vector2(0.353,0.52 if index == 0 else 0.84)
@@ -269,18 +285,52 @@ func choose(index: int) -> void:
 		_phase("found","Jest! "+object+" chowa się w następnej kępce." if step<2 else "Znaleźliśmy go!")
 		sound="chirp"
 
+func phrase() -> String:
+	if phase in ["compose","lead_in","echo","result"]: return composition
+	return patterns[step]
+
+# A two-hit warm-up, an even triple and a short-long-short finale.
+# The same intervals drive playback, the bouncing star and scoring.
+func gap(after: int) -> float:
+	if phase in ["echo","lead_in"]: return 0.52
+	var seconds := BEAT
+	if step==1: seconds=0.56
+	elif step==2: seconds=0.76 if after==1 else 0.44
+	return seconds*(1.3 if error else 1.0)
+
+func beat_progress() -> float:
+	if phase!="repeat" or entered.is_empty(): return -1
+	return (time-last_tap)/gap(entered.length()-1)
+
 func _beat(key: String) -> void:
 	pulse=key
-	pulse_left=0.45
-	sound="step" if key=="p" else "ball_bounce"
+	pulse_left=NOTE_GLOW
+	sound=("duo_chord_" if phase=="echo" else "duo_")+key
 
 func _play_sequence(custom: bool) -> void:
 	entered=""
-	_phase("echo" if custom else "listen","Nasza odpowiedź!" if custom else ("Jeszcze raz, powoli…" if error else "Patrz i słuchaj…"))
-	_beat(composition[0] if custom else patterns[step][0])
+	coached=false
+	in_time=true
+	pulse_left=0
+	beat_index=-1
+	next_note_at=0.10 if custom else 0.55
+	_phase("echo" if custom else "listen","Wasza melodia w pełnym brzmieniu!" if custom else ("Wolniej. Patrz, który bębenek gra." if error else "Patrz, jak gwiazdka skacze w rytm."))
+
+func replay_music() -> void:
+	if game!="music": return
+	if phase in ["repeat","solo"]: _play_sequence(false)
+	elif phase=="result": _play_sequence(true)
+
+func undo_note() -> void:
+	if phase!="compose" or composition.is_empty(): return
+	composition=composition.left(-1)
+	pulse_left=0
+	message="Ułóż 2–4 dźwięki. Zagramy je dla Ciebie!"
+	rev+=1
 
 func play_custom() -> void:
-	if phase=="compose" and composition.length()>=2: _play_sequence(true)
+	if phase=="compose" and composition.length() in range(2,5):
+		_phase("lead_in","A teraz razem!")
 
 func pick_role(key: String) -> void:
 	if phase!="part" or key not in ["p","b"]: return
@@ -288,9 +338,8 @@ func pick_role(key: String) -> void:
 	_play_sequence(false)
 
 func player_turn() -> bool:
-	if entered.length()>=score.length(): return false
-	if score.contains("p") and score.contains("b"): return score[entered.length()]==role
-	return entered.length()%2==(0 if role=="p" else 1)
+	# The chosen lead determines who starts, not which instrument to tap.
+	return entered.length()<score.length() and entered.length()%2==(0 if score[0]==role else 1)
 
 func _duet_next() -> void:
 	coached=false
@@ -298,48 +347,76 @@ func _duet_next() -> void:
 		composition=score
 		_phase("lead_in","A teraz razem!")
 	elif player_turn():
-		_phase("solo","Twoja kolej. Który dźwięk uzupełni rytm?")
-	else: _phase("partner","Posłuchaj, teraz gra partner.")
+		_phase("solo","Twoja nuta! Stuknij w odpowiedni bębenek.")
+	else: _phase("partner","Teraz my. Zaraz Twoja kolej!")
 
 func _duet_note() -> void:
 	var key:=score[entered.length()]
 	entered+=key
 	_beat(key)
-	_phase("interval","Razem w rytmie…")
+	_phase("interval","Gramy na zmianę.")
+
+func music_hint() -> void:
+	if phase not in ["solo","repeat"]: return
+	coached=true
+	message="Stuknij w "+("łapkę Glorii." if phrase()[entered.length()]=="p" else "uszka Bobika.")
+	rev+=1
 
 func beat(key: String) -> void:
-	if key not in ["p","b"]: return
+	if game!="music" or key not in ["p","b"]: return
 	if phase=="solo":
 		if key==score[entered.length()]: _duet_note()
 		else:
 			clean=false
-			message="Spokojnie. Teraz "+("łapka." if score[entered.length()]=="p" else "tupnięcie.")
-			rev+=1
-	elif phase=="compose":
+			music_hint()
+	elif phase=="compose" and composition.length()<4:
 		composition+=key
 		_beat(key)
-		if composition.length()==4: _phase("lead_in","Teraz zagramy razem!")
-		else: rev+=1
+		if composition.length()==4: message="Gotowe! Zagraj całość albo cofnij nutę."
+		rev+=1
 	elif phase=="repeat":
 		_beat(key)
-		entered+=key
-		if not patterns[step].begins_with(entered):
-			error=true
+		if phrase()[entered.length()]!=key:
 			clean=false
-			_phase("retry","Prawie! Posłuchaj ponownie.")
-		elif entered==patterns[step]: _phase("matched","Tak! Gramy razem.")
-		else: rev+=1
+			if error:
+				in_time=false
+				music_hint()
+			else:
+				error=true
+				_phase("retry","Prawie! Zagramy to samo wolniej.")
+			return
+		if not entered.is_empty() and absf(time-last_tap-gap(entered.length()-1))>WINDOW:
+			in_time=false
+		last_tap=time
+		entered+=key
+		coached=false
+		if entered==phrase():
+			if in_time: perfect+=1
+			_phase("matched","W punkt! Gwiazdka za tempo." if in_time else "Dobra kolejność! Piątka dla Was!")
+		else:
+			message="Stuknij, gdy gwiazdka doleci do nuty." if in_time else "Dokończ w swoim tempie."
+			rev+=1
+
+func _advance_song() -> void:
+	if time<next_note_at: return
+	if beat_index+1<phrase().length():
+		beat_index+=1
+		_beat(phrase()[beat_index])
+		# A stalled frame must not swallow a note or fire two at once.
+		next_note_at=maxf(next_note_at+gap(beat_index),time+0.32)
+	elif phase=="echo": _end()
+	elif variant: _duet_next()
+	else: _phase("repeat","Powtórz rytm na bębenkach.")
 
 func advance(delta: float) -> void:
 	if not is_finite(delta) or delta <= 0: return
-	var before:=time
 	time+=delta
 	pulse_left=maxf(0,pulse_left-delta)
 	match phase:
 		"partner":
-			if time>=0.48: _duet_note()
+			if time>=0.36: _duet_note()
 		"interval":
-			if time>=0.53: _duet_next()
+			if time>=0.34: _duet_next()
 		"miss":
 			if time>=1.9:
 				coached=true
@@ -364,23 +441,12 @@ func advance(delta: float) -> void:
 				else: _phase("search","Wybierz kępkę na przecięciu obu wskazówek.")
 		"wind":
 			if time>=1.85: _phase("search","Od wskazanej kępki przesuń się o jedno pole zgodnie ze strzałką.")
-		"listen","echo":
-			var seq: String=composition if phase=="echo" else patterns[step]
-			var interval := BEAT*(1.3 if error else 1.0)
-			var n:=floori(time/interval)
-			if n<seq.length() and n>floori(before/interval): _beat(seq[n])
-			if time>=interval*seq.length()+0.38:
-				if phase=="echo": _end()
-				elif variant: _duet_next()
-				else: _phase("repeat","Twoja kolej. Powtórz rytm łapki i tupnięcia.")
+		"listen","echo": _advance_song()
 		"lead_in":
-			if time>=0.65: play_echo()
+			if time>=0.50: _play_sequence(true)
 		"retry":
 			if time>=1: _play_sequence(false)
 		"found","matched":
 			if time>=float({"found":1.65,"matched":1.1}[phase]):
 				step+=1
 				_next()
-
-func play_echo() -> void:
-	if phase=="lead_in": _play_sequence(true)

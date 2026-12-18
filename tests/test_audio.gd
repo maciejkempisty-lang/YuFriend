@@ -55,7 +55,7 @@ func _run() -> void:
 	app.session.sound_requested.connect(_hear)
 	app.room.sound_requested.connect(_hear)
 	check(app.effects.recordings.bark.size() == 3, "all three production bark recordings load")
-	for id in ["guitar","disc","earth","door","parcel","bird_call","chirp","voice_figa","voice_bruno","voice_luna","voice_mika","happy","whine","splash","balloon","blanket","tunnel","platform"]:
+	for id in ["duo_p","duo_b","duo_chord_p","duo_chord_b","duo_final","guitar","disc","earth","door","parcel","bird_call","chirp","voice_figa","voice_bruno","voice_luna","voice_mika","happy","whine","splash","balloon","blanket","tunnel","platform"]:
 		var bank: Array = app.effects.recordings[id]
 		check(bank.size()==(2 if id in ["disc","earth"] else 1),"production variants "+id)
 		for clip in bank:

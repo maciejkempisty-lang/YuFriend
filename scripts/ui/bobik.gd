@@ -292,7 +292,7 @@ func _rhythm(room: RoomView, delta: float) -> void:
 	if index!=beat_at:
 		beat_at=index
 		if tune[index]=="p": _respond(room,"give_paw")
-		room.sound_requested.emit("step" if tune[index]=="p" else "ball_bounce")
+		room.sound_requested.emit("duo_"+tune[index])
 	_travel(position,delta)
 	_pose(2 if tune[index]=="p" else (14 if fmod(clock-dance_start,0.55)<0.22 else 15))
 

@@ -2612,7 +2612,7 @@ func _process(delta: float) -> void:
 	play_view.rhythm_enabled = music.enabled and app_foreground and not session.suspended
 	if dancing: play_cue.disabled = not session.play.dance_listening()
 	if play_dialog.visible and session.play.kind == "frisbee": _frisbee_controls()
-	var quiet_music := not app_foreground or dancing
+	var quiet_music := not app_foreground or dancing or (bobik_panel.visible and bobik_panel.run.game=="music")
 	if music.backgrounded != quiet_music: music.set_backgrounded(quiet_music)
 	yard_menu.sync()
 	room.yard_course.pace(session.timed_course,room.animator)

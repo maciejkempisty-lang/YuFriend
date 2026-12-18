@@ -339,7 +339,7 @@ func variants() -> void:
 					check(r.phase=="found","leaf found")
 					await advance(1.9)
 			"music":
-				await press("rabbit")
+				await press("first")
 				check(r.score=="bp" and r.role=="b","whole saved rhythm")
 				await advance(2.4)
 				check(r.phase=="solo","my beat")

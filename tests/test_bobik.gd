@@ -363,7 +363,8 @@ func mechanics() -> void:
 	g.play_custom()
 	check(g.phase=="compose","at least two beats")
 	for c in "ppbp": g.beat(c)
-	check(g.composition=="bppb","four-beat bound")
+	check(g.composition=="bppb" and g.phase=="compose","four-beat bound, editable until confirmed")
+	g.play_custom()
 	wait_for(g,"result")
 
 	for rhythm in ["pp","bb","bbb","pbbp","pppp","bppb"]:

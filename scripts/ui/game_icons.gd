@@ -50,6 +50,7 @@ static var _cache: Dictionary = {}
 
 # Share illustrations across care actions, home games and yard suggestions.
 const ART := {
+	"blanket": '<rect x="2" y="5" width="20" height="14" rx="3" fill="#ff9875"/><path fill="#66d5bc" d="M12 5h7q3 0 3 3v8q0 3-3 3h-7z"/><path d="M5 19v2m4-2v2m6-2v2m4-2v2"/><path fill="#ffefc9" d="M12 16l-5-5a3 3 0 0 1 5-3 3 3 0 0 1 5 3Z"/>',
 	"seek": '<path fill="#79c093" d="M5 20a4 4 0 0 1-1-8 5 5 0 0 1 9-4 5 5 0 0 1 7 6q4 5-2 6Z"/><path fill="#e1a15e" d="M7 12Q4 7 7 4l4 4q6-1 6 6l-9 1Z"/><circle cx="11" cy="11" r="1" fill="#39324a"/><path fill="#b5de89" d="M3 19q-2-9 6-5 5-5 8 1 7-1 4 5H5Z"/>',
 	"detect": '<path d="m15 15 6 6" stroke-width="4"/><circle fill="#9adbd7" cx="10" cy="10" r="8"/><path fill="#fff4dd" stroke-width="1" d="M7 12q3-6 6 0c2 4-8 4-6 0Z"/><path d="M6 9V8m4-1V6m4 3V8" stroke-width="2"/>',
 	"balloon": '<path d="M12 16q-5 3 0 6M10 17l2-4 2 4Z" fill="#c37097"/><path d="M19 8c0 4-5 8-7 8S5 12 5 8a7 7 0 1 1 14 0Z" fill="#f28883"/><path stroke="#fff5dc" stroke-width="2" d="M8 8q0-3 3-4"/>',

@@ -6,10 +6,12 @@ const ICONS := {"tunnel":"ball","detective":"detect","music":"music"}
 var app: GameUI
 var run := Games.new()
 var field := preload("res://scripts/ui/bobik_field.gd").new()
+var blanket := preload("res://scripts/ui/blanket_panel.gd").new()
 var garden := preload("res://scripts/ui/seek_garden.gd").new()
 var seek_revision := -1
 var seek_best := 0
 var tunnel_best := 0
+var music_best := 0
 var card := PanelContainer.new()
 var rows := VBoxContainer.new()
 var actions := GridContainer.new()
@@ -47,6 +49,10 @@ func setup(ui: GameUI) -> void:
 	add_child(card)
 	card.add_theme_stylebox_override("panel",app._surface(24,12))
 	card.add_child(rows)
+	blanket.hide()
+	card.add_child(blanket)
+	blanket.setup(app,_blanket_ready)
+	blanket.back.connect(_home)
 	card.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
 	rows.add_theme_constant_override("separation",7)
 	var head := HBoxContainer.new()
@@ -65,6 +71,7 @@ func setup(ui: GameUI) -> void:
 	field.run=run
 	field.caption_font=app.bold_font
 	rows.add_child(field)
+	field.note_pressed.connect(_play_note)
 	garden.caption_font = app.bold_font
 	garden.hide()
 	rows.add_child(garden)
@@ -95,10 +102,11 @@ func _fit() -> void:
 	var safe:=app.safe_rect
 	last_safe=safe
 	var w:=minf(468,safe.size.x-16)
-	var extra := 50 if buttons.has("seek") and buttons.has("photo") else 0
+	if blanket.visible: blanket.fit(w-24,safe.size.y)
+	var extra := 50 if buttons.size()>4 and buttons.has("photo") else 0
 	field.custom_minimum_size.y=clampf(minf((w-24)*0.74,safe.size.y-368-extra),130,280)
-	if run.game=="tunnel":
-		var controls_height := 345 if run.phase=="result" else 238
+	if run.game in ["tunnel","music"]:
+		var controls_height := 345 if run.phase=="result" and run.game=="tunnel" else 238
 		field.custom_minimum_size.y = maxf(176,minf(w-24,safe.size.y-controls_height))
 	if garden.visible:
 		garden.custom_minimum_size.y = maxf(176,minf((w-24)*1.12,safe.size.y-224))
@@ -108,6 +116,9 @@ func _fit() -> void:
 func _can_play() -> bool:
 	var s:=app.session
 	return app.app_foreground and app.selected_tab=="care" and s.active and s.pet!=null and s.writable and not s.suspended and not s.is_sleeping() and not s.busy() and not s.in_bath and not s.wellbeing.misses_company() and CareEpisode.priority(s.pet).is_empty() and not DailyRhythm.should_sleep(s.pet,s._local_now())
+
+func _blanket_ready() -> bool:
+	return visible and blanket.visible and _same_pet() and _can_play() and not app.session.in_yard
 
 func _same_pet() -> bool:
 	var s:=app.session
@@ -142,6 +153,8 @@ func close() -> void:
 	if not visible: return
 	shot_token+=1
 	garden.stop()
+	blanket.hide()
+	rows.show()
 	field.show()
 	pending=false
 	field.reset_input()
@@ -161,6 +174,8 @@ func _switch() -> void:
 	_home()
 
 func _home() -> void:
+	blanket.hide()
+	rows.show()
 	field.reset_input()
 	run.game=""
 	run.phase=""
@@ -176,6 +191,7 @@ func _start(key: String) -> void:
 	settled=false
 	notice=""
 	run.begin(key,Memory.of(app.session.pet).get("rhythm",""),variants)
+	if key=="music": music_best=mini(3,SkillRecords.read(file,"bobik_rhythm").score)
 	if key=="tunnel": tunnel_best=mini(3,SkillRecords.read(file,run.tunnel_record()).score)
 	_render()
 
@@ -205,6 +221,7 @@ func _render() -> void:
 	old_revision=run.rev
 	_clear_actions()
 	field.reset_input()
+	field.sync_drums()
 	var pet:=app.session.pet
 	var home:=run.game.is_empty()
 	var titles:=Games.VARIANTS if variants else Games.TITLES
@@ -217,7 +234,10 @@ func _render() -> void:
 		var favorite:=Memory.favourite(pet,turn)
 		ribbon.text=pet.pet_name+" i Bobik"
 		hint.text="Wybierz wspólną zabawę. Możesz ją przerwać w każdej chwili." if favorite.is_empty() else "Lubimy razem grać w „%s”." % Games.TITLES[favorite]
-		if variants: hint.text="Odbierz piłkę, złap listek lub zagraj drugą część rytmu."
+		if variants: hint.text="Odbierz piłkę, złap listek lub zagraj z nami na zmianę."
+		if not app.session.in_yard:
+			var puzzle:=_action("blanket","Zagadka dnia" if variants else "Razem na kocyk!",false,"blanket")
+			puzzle.accessibility_name+=". Przesuń oboje na kocyk."
 		for k in Memory.GAMES:
 			var btn:=_action(k,titles[k],false,ICONS[k])
 			btn.accessibility_name+=". "+(Games.TITLES[k] if variants else Games.INTRO[k])
@@ -236,6 +256,13 @@ func _render() -> void:
 			hint.text = "Świetne zgranie całej trójki!" if points==3 else "Trzy piłki odebrane! Serce za wspólną próbę."
 			if run.perfect==3: hint.text="Trzy razy w punkt! Obrót i podskok na bis!"
 			_action("variant","Spokojny tunel" if variants else "Rewanż na kółkach")
+		elif run.game=="music":
+			actions.columns=2
+			ribbon.text="Zgrany duet!" if variants else "★ Za tempo %d/3  ·  Rekord %d/3" % [run.perfect,music_best]
+			hint.text="Wasz rytm, po jednej nucie na zmianę!" if variants else "Zagrajcie tę melodię na zmianę w Duecie."
+			if not variants and run.perfect==3: hint.text="Trzy gwiazdki! Teraz spróbujcie na zmianę."
+			_action("variant","Zagraj klasycznie" if variants else "Duet",true)
+			_action("bis","Bis!")
 		elif not variants: _action("variant",Games.VARIANTS[run.game])
 		if settled and not run.game in Memory.of(pet).get("pictures",[]) and pet.photos.size()<KeepsakeSystem.MAX_PHOTOS:
 			_action("picture","Zachowaj zdjęcie")
@@ -259,31 +286,38 @@ func _render() -> void:
 				if variants:
 					_action("wind","Powtórz wiatr").disabled=run.phase!="search"
 					_action("help","Pokaż trop").disabled=run.phase!="search"
-			"music":
-				actions.columns=2
-				if variants:
-					ribbon.text="Wybierz rolę" if run.role.is_empty() else ("Grasz z Glorią" if run.role=="p" else "Grasz z Bobikiem")
-					if run.phase=="part":
-						_action("gloria","Z Glorią",true,"ball")
-						_action("rabbit","Z Bobikiem",true,"music")
-					else:
-						for key in ["p","b"]:
-							_action(key,"Łapka" if key=="p" else "Tup",true).disabled=run.phase!="solo"
-						_action("listen","Od początku").disabled=run.phase!="solo"
-						_action("help","Podpowiedź").disabled=run.phase!="solo"
-				else:
-					_music_buttons()
+			"music": _music_buttons()
 	if not notice.is_empty(): hint.text=notice
 	_fit()
 	_fit.call_deferred()
 
 func _music_buttons() -> void:
-	for key in ["p","b"]:
-		_action(key,"Łapka" if key=="p" else "Tup",true).disabled=run.phase not in ["repeat","compose"]
-	if run.phase=="compose":
-		_action("reset","Od nowa").disabled=run.composition.is_empty()
-		_action("echo","Zagraj").disabled=run.composition.length()<2
-	else: _action("listen","Powtórz").disabled=run.phase!="repeat"
+	actions.columns=2
+	if run.phase=="part":
+		ribbon.text="Kto zaczyna?"
+		_action("first","Zaczynam",true)
+		_action("second","Wy zacznijcie")
+		return
+	for key in field.drums: buttons[key]=field.drums[key]
+	if run.phase in ["compose","lead_in","echo"]:
+		ribbon.text="Wasz koncert" if run.phase!="compose" else "Wasza melodia  ·  %d/4" % run.composition.length()
+		if not variants:
+			_action("undo","Cofnij nutę").disabled=run.phase!="compose" or run.composition.is_empty()
+			_action("echo","Zagraj",true).disabled=run.phase!="compose" or run.composition.length()<2
+			return
+	else:
+		var prompt: String = {"listen":"Posłuchaj","repeat":"Twoja kolej","retry":"Jeszcze raz","matched":"Brawo!","solo":"Twoja kolej","partner":"Nasza kolej","interval":"Na zmianę"}.get(run.phase,"Duet")
+		ribbon.text=prompt+"  ·  "+("Duet" if variants else "%d/3  ·  ★ %d" % [run.step+1,run.perfect])
+	_action("listen","Posłuchaj znów").disabled=run.phase not in ["repeat","solo"]
+	_action("help","Podpowiedź").disabled=run.phase not in ["repeat","solo"]
+
+func _play_note(key: String) -> void:
+	if run.game=="music": _pick(key,run.rev)
+
+func _play_sound() -> void:
+	if not run.sound.is_empty():
+		app.effects.play_effect(run.sound)
+		run.sound=""
 
 func _start_seek(hard: bool) -> void:
 	field.hide()
@@ -344,6 +378,13 @@ func _pick(id: String, rev: int) -> void:
 	if id=="seek" and run.game.is_empty() and app.session.in_yard:
 		_start_seek(false)
 		return
+	if id=="blanket" and run.game.is_empty() and not app.session.in_yard:
+		run.rev+=1
+		rows.hide()
+		blanket.open(file,variants)
+		_fit()
+		_fit.call_deferred()
+		return
 	if id in Memory.GAMES:
 		_start(id)
 		return
@@ -358,17 +399,20 @@ func _pick(id: String, rev: int) -> void:
 			if visible and swap: run.pick_role(next_role)
 		"lane0","lane1": run.catch_lane(0 if id=="lane0" else 1)
 		"wind": run.replay_wind()
-		"gloria","rabbit": run.pick_role("p" if id=="gloria" else "b")
+		"first": run.pick_role(run.score[0])
+		"second": run.pick_role("p" if run.score[0]=="b" else "b")
 		"help":
-			run.coached=true
-			run.message="Poszukaj listka w oznaczonej kępce." if run.game=="detective" else ("Łapka Glorii" if run.score[run.entered.length()]=="p" else "Tupnięcie Bobika")
-			run.rev+=1
-		"p","b": run.beat(id)
+			if run.game=="music": run.music_hint()
+			else:
+				run.coached=true
+				run.message="Poszukaj listka w oznaczonej kępce."
+				run.rev+=1
+		"p","b":
+			run.beat(id)
+			_play_sound()
 		"echo": run.play_custom()
-		"reset":
-			run.composition=""
-			run.rev+=1
-		"listen": run._play_sequence(false)
+		"undo": run.undo_note()
+		"listen","bis": run.replay_music()
 		"assist": run.assist_pass()
 		"photo": _store(moment,photo,caption)
 		"picture": _capture_result()
@@ -459,6 +503,9 @@ func _process(delta: float) -> void:
 		close()
 		return
 	if app.safe_rect!=last_safe: _fit()
+	if blanket.visible:
+		if app.session.in_yard: close()
+		return
 	if garden.visible:
 		if not app.session.in_yard:
 			close()
@@ -483,15 +530,16 @@ func _process(delta: float) -> void:
 			if run.time <= run.catch_time()+0.36:
 				hint.text="Złap, gdy złoty krąg dotknie łapki."
 			else: hint.text="Piłka czeka! Stuknij w nią lub wybierz tor."
-	if not run.sound.is_empty():
-		app.effects.play_effect(run.sound)
-		run.sound=""
+	_play_sound()
 	if run.phase=="result" and not settled and notice.is_empty():
 		settled=Memory.finish(app.session,run.game,run.composition,run.game not in chosen,run.variant)
 		if settled and run.game not in chosen: chosen.append(run.game)
 		if settled and run.game=="tunnel" and run.passes.size()==3:
 			var points:=run.passes.count(true)
 			if SkillRecords.write_duo(file,run.tunnel_record(),points): tunnel_best=maxi(tunnel_best,points)
+			else: notice="Nie udało się zapisać wyniku."
+		if settled and run.game=="music" and not variants:
+			if SkillRecords.write_duo(file,"bobik_rhythm",run.perfect): music_best=maxi(music_best,run.perfect)
 			else: notice="Nie udało się zapisać wyniku."
 		if not settled: notice="Zabawa skończona. Nie udało się zapisać wspomnienia."
 	if run.rev!=old_revision: _render()

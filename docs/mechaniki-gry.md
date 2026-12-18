@@ -67,6 +67,10 @@ Ukończona udana runda zwiększa zabawę o 18, bliskość o 6 i więź o 0,35, z
 
 W osobnej sekcji **Pobaw się → Bobik** znajdziesz [Piłkę przez tunel](wdrozenie-102.md). Po każdym z trzech podań pomóż Glorii odebrać piłkę wracającą od Bobika. Po partii możesz wybrać rewanż z ruchomym tunelem. Oba warianty zachowują osobne rekordy.
 
+W domu w **Pobaw się → Bobik → [Razem na kocyk!](wdrozenie-104.md)** jeden gest przesuwa obie postacie. Celem jest jednoczesne zajęcie pól łapki i uszu. Bobik przeskakuje poduszki i korzysta z tunelu pod stolikami. Gloria pcha złotą poduszkę. Do otwarcia bramki oboje muszą jednocześnie stanąć na przypisanych guzikach. Wybierz **Plansze**, żeby wrócić do dowolnej zagadki lub zagrać w zagadkę dnia. Ukończenie zapisuje osobisty rekord, a najkrótsza droga daje gwiazdkę.
+
+W tej samej sekcji wybierz [Łapka, tup, nuta](wdrozenie-103.md), żeby zagrać na bębenkach razem z Glorią i Bobikiem. Powtórz kolejność uderzeń. Trafienie w tempo daje dodatkową gwiazdkę. Po trzech rundach możesz ułożyć i zapisać własny rytm, a w Duecie odtworzyć go z przyjaciółmi po jednej nucie na zmianę.
+
 Bezpośrednio w pokoju można nadal przeciągnąć piłkę i puścić ją po łuku. Poza piłką przeciągnięcie przesuwa kamerę. Na podwórku w menu **Pobaw się** znajdziesz **Frisbee**, **Tor na czas**, **Chowany z Bobikiem** i **[Hop w liście!](wdrozenie-99.md)**. Żeby zagrać w kubki albo przeciągnąć linę, wróć do pokoju i wybierz **Pobaw się**. Zapamiętany układ sztuczek otwiera **Trening → Pokaz**.
 
 Gloria sama zaprasza do piłki, liny, szukania smakołyka lub bliskości i zapamiętuje reakcje. Zasady wyboru i odstępów opisuje [własna inicjatywa](osobowosc.md#własna-inicjatywa-i-pamięć-reakcji--etap-2).

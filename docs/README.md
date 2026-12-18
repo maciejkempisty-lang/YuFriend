@@ -2,6 +2,14 @@
 
 YuFriend to gra o opiece nad szczeniakiem golden retrievera, budowaniu więzi i uczeniu komend. Ten zestaw opisuje działający prototyp Godot oraz kolejne kroki jego rozwoju. Wcześniejsze plany opisuje [historia rozwoju gry](rozwoj-projektu.md).
 
+## YuFriend 0.1.0 (104) · 18 grudnia 2026 · zapis v19
+
+W [Razem na kocyk!](wdrozenie-104.md) Gloria i Bobik wracają na swój kocyk. 30 układanek i zagadka dnia łączą skoki, tunele, przesuwanie poduszek i wspólne otwieranie bramki.
+
+## YuFriend 0.1.0 (103) · 18 grudnia 2026 · zapis v19
+
+[Łapka, tup, nuta](wdrozenie-103.md) to domowy koncert Glorii i Bobika. Stukaj w bębenki, zbieraj gwiazdki za tempo i zagraj własną melodię w Duecie.
+
 ## YuFriend 0.1.0 (99) · 18 grudnia 2026 · zapis v19
 
 [Hop w liście!](wdrozenie-99.md) to trzy skoki Glorii na podwórku. Zgarniaj liście, wykorzystaj podmuch i popraw rekord na tej samej trasie.

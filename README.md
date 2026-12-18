@@ -14,6 +14,10 @@ Zrzuty z Godota na Macu pokazują [odświeżony interfejs po wersji 86](docs/int
 
 ## Stan na 18 grudnia 2026
 
+**YuFriend 0.1.0 (104) · zapis v19.** W domu wybierz **Pobaw się → Bobik → [Razem na kocyk!](docs/wdrozenie-104.md)**. Jednym ruchem prowadzisz oboje. Pokonaj 30 plansz, znajdź najkrótszą drogę i spróbuj zagadki dnia.
+
+**YuFriend 0.1.0 (103) · zapis v19.** W grze [Łapka, tup, nuta](docs/wdrozenie-103.md) powtórz rytm Glorii i Bobika na bębenkach, ułóż własną melodię i zagraj ją z nimi na zmianę. Wejdź w **Pobaw się → Bobik**.
+
 **YuFriend 0.1.0 (102) · zapis v19.** W [Piłce przez tunel](docs/wdrozenie-102.md) Gloria podaje piłkę, Bobik wybiera tor, a gracz pomaga złapać piłkę. Rewanż dodaje tunel na kółkach. Zobacz **Pobaw się → Bobik**.
 
 **YuFriend 0.1.0 (101) · zapis v19.** [Zabawy domowe w pakietach 100 i 101](docs/wdrozenie-101.md) obejmują nową grę **Skarpetki do pary!** i trudniejsze rewanże w kubkach i przeciąganiu liny. Wybierz **Spokojnie**, **Wyzwanie** albo **Mistrz**.

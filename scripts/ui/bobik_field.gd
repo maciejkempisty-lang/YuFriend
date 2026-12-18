@@ -1,5 +1,9 @@
 extends Control
 
+signal note_pressed(key: String)
+
+const Music := preload("res://scripts/ui/music_art.gd")
+
 # Native pixel art and the same PetAnimator used in the room. Hit geometry
 # shares its coordinates with the artwork at every screen size.
 const Games := preload("res://scripts/systems/bobik_games.gd")
@@ -19,6 +23,7 @@ var clip := ""
 var outside := false
 var caption_font: Font
 var lift := 0.0
+var drums := {}
 
 func _ready() -> void:
 	clip_contents=true
@@ -34,6 +39,41 @@ func _ready() -> void:
 	front.draw.connect(_props)
 	visibility_changed.connect(reset_input)
 	resized.connect(reset_input)
+	resized.connect(_place_drums)
+	for key in ["p","b"]:
+		var drum := Button.new()
+		drum.name="Drum_"+key
+		drum.accessibility_name="Łapka Glorii" if key=="p" else "Tupnięcie Bobika"
+		drum.action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
+		drum.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+		for style in ["normal","hover","pressed","disabled","hover_pressed"]:
+			drum.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+		drum.gui_input.connect(_drum_touch.bind(key))
+		drum.pressed.connect(note_pressed.emit.bind(key))
+		drums[key]=drum
+		add_child(drum)
+		drum.hide()
+	_place_drums()
+
+# A note can change phase and disable its own button on touch down.
+# Consume both edges so the native button never waits for a lost release.
+func _drum_touch(e: InputEvent, key: String) -> void:
+	if not (e is InputEventScreenTouch or e is InputEventMouseButton): return
+	drums[key].accept_event()
+	if e.device==InputEvent.DEVICE_ID_EMULATION or not e.pressed or e.canceled: return
+	if e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT: return
+	if not drums[key].disabled: note_pressed.emit(key)
+
+func _place_drums() -> void:
+	for key in drums:
+		var pad := Music.pad(size,key)
+		drums[key].position=pad.position
+		drums[key].size=pad.size
+
+func sync_drums() -> void:
+	for key in drums:
+		drums[key].visible=run.game=="music" and run.phase!="result"
+		drums[key].disabled=run.phase not in ["repeat","solo","compose"] or (run.phase=="compose" and run.composition.length()>=4)
 
 func reset_input() -> void:
 	finger=-1
@@ -154,9 +194,33 @@ func _process(delta: float) -> void:
 		action="sniff" if run.start_patch>=2 else "head_tilt_stand"
 		frame=25 if run.variant else 2
 		if run.phase=="found" and run.variant: frame=29
-	elif run.game=="music" and not won:
-		action="give_paw" if run.pulse=="p" and run.pulse_left>0 else "sit_idle"
-		frame=(14 if run.pulse_left>0.26 else 15) if run.pulse=="b" and run.pulse_left>0 else 2
+	elif run.game=="music":
+		h=minf(size.x*0.40,size.y*0.43)
+		dog=size*Vector2(0.265,0.634)
+		bunny=size*Vector2(0.738,0.634)
+		var pulse:=sin(PI*run.pulse_left/Games.NOTE_GLOW)
+		var playing:=won or (run.phase in ["matched","lead_in"] and run.pulse_left<=0)
+		action="tail_wag_sit" if playing else "sit_idle"
+		if playing:
+			var cycle:=fmod(maxf(0,run.time-(Games.NOTE_GLOW if run.phase=="matched" else 0.0)),2.4)
+			if won:
+				dog.x=size.x*0.374
+				bunny.x=size.x*0.663
+				action="spin" if run.time<1.1 and run.perfect==3 else ("play_bow" if cycle<1 else "tail_wag_stand")
+			frame=13
+			if cycle<0.6 and run.phase!="lead_in":
+				frame=16 if cycle<0.24 else 17
+				lift=sin(PI*cycle/0.6)*size.y*0.105
+		elif run.pulse_left>0:
+			if run.pulse=="p":
+				action="give_paw"
+				dog.y-=pulse*h*0.037
+			else:
+				frame=14 if run.pulse_left>0.23 else 15
+				lift=pulse*h*0.205
+		elif run.phase in ["repeat","solo","compose"]:
+			action="tail_wag_sit"
+			frame=2
 	elif won:
 		dog.x=size.x*0.40
 		bunny.x=dog.x+h*0.87
@@ -174,12 +238,18 @@ func _process(delta: float) -> void:
 	pup.scale=Vector2.ONE*h/maxf(1,pup.skin.display_height)
 	if action!=clip:
 		pup.remaining=0
+		if run.game=="music" and not won: pup.pose="sit"
 		pup.request_clip(action)
 		clip=action
+	if run.game=="music" and action=="give_paw" and pup.sprite.animation=="give_paw":
+		# Compress the full paw gesture into one strike, including repeated hits.
+		var progress:=1.0-run.pulse_left/Games.NOTE_GLOW
+		var frames:=pup.sprite.sprite_frames.get_frame_count("give_paw")
+		pup.sprite.set_frame_and_progress(mini(frames-1,1+floori(progress*frames)),0)
 	rabbit.frame=frame
 	rabbit.flip_h=run.phase in ["show","wind","search"] and run.start_patch%2==1
 	rabbit.position=(bunny-Vector2(0,lift)).round()
-	if run.game=="tunnel":
+	if run.game in ["tunnel","music"]:
 		rabbit.scale = Vector2.ONE*Bobik.SCALE*(pup.scale.y/RoomLayout.PUPPY_DISPLAY_SCALE)*1.12
 	else: rabbit.scale=Vector2.ONE*clampf(h/93.0,0.75,1.18)*1.75
 	queue_redraw()
@@ -187,6 +257,9 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	if run==null or size.y<2: return
+	if run.game=="music":
+		Music.room(self)
+		return
 	if run.game=="tunnel":
 		Tunnel.room(self)
 		return
@@ -257,6 +330,8 @@ func _props() -> void:
 	if run==null or not visible: return
 	if run.game=="tunnel":
 		Tunnel.props(self)
+	elif run.game=="music":
+		Music.props(self)
 	elif run.phase=="result":
 		_tag("Razem!",Vector2(size.x*0.5,25))
 	elif run.game=="detective":
@@ -267,17 +342,3 @@ func _props() -> void:
 			var ear:=index==run.step%2
 			var line:=("Ucho  " if ear else "Nos  ")+run.clue(index)
 			_tag(line,Vector2(size.x*(0.75 if ear else 0.25),20),run.phase!="show" or run.time<1.5+index*1.1)
-	elif run.game=="music":
-		var phrase:String=run.composition if run.phase in ["compose","lead_in","echo"] else (run.entered if run.phase=="repeat" else run.patterns[mini(2,run.step)])
-		if run.variant: phrase=run.score
-		var lit:=-1
-		if run.phase in ["listen","echo"]: lit=floori(run.time/(run.BEAT*(1.3 if run.error else 1.0)))
-		for i in 4:
-			var at:=Vector2(size.x/2+(i-1.5)*53,30)
-			if run.variant and run.phase in ["solo","interval","partner"] and i>=run.entered.length() and i<phrase.length():
-				var next:=i==run.entered.length()
-				if run.coached and next: _tag("Łap" if phrase[i]=="p" else "Tup",at)
-				elif next: _tag("?" if run.phase=="solo" else "…",at)
-				else: front.draw_circle(at,5,Color("62456688"))
-			elif i>=phrase.length(): front.draw_circle(at,5,Color("62456688"))
-			else: _tag("Łap" if phrase[i]=="p" else "Tup",at,lit==i or run.phase in ["repeat","compose"])
