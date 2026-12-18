@@ -9,6 +9,7 @@ func _ready() -> void:
 	custom_minimum_size = Vector2(120, 44)
 	alignment = HORIZONTAL_ALIGNMENT_LEFT
 	add_theme_font_size_override("font_size", 12)
+	add_theme_color_override("font_pressed_color", Color("6445bd"))
 	for state in ["normal", "hover", "pressed", "disabled"]:
 		var style := StyleBoxEmpty.new()
 		style.content_margin_left = 28
@@ -16,8 +17,8 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var center := Vector2(12, size.y / 2)
-	var ink := Color("52664c")
-	var face := Color("e6c993") if feeling >= 2 else Color("c9d3cf")
+	var ink := Color("4a3552")
+	var face := Color("ffd16e") if feeling >= 2 else Color("dad4e6")
 	match condition:
 		CareEpisode.SICK:
 			ink = Color("933826")
@@ -28,7 +29,8 @@ func _draw() -> void:
 		CareEpisode.SAD:
 			ink = Color("3b5671")
 			face = Color("c8deed")
-	draw_circle(center, 10, face)
+	draw_circle(center, 10, face, true, -1, true)
+	draw_circle(center, 10, ink, false, 1.25, true)
 	if condition == CareEpisode.SICK and feeling == 0:
 		draw_line(center + Vector2(6,-7), center + Vector2(12,-7), ink, 2)
 		draw_line(center + Vector2(9,-10), center + Vector2(9,-4), ink, 2)

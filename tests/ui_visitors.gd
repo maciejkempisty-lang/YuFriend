@@ -70,15 +70,12 @@ func run() -> void:
 	s.visitors.start(s, "bird")
 	app.sniff_button.pressed.emit()
 	await process_frame
-	var games: AcceptDialog
-	for child in app.get_children():
-		if child is AcceptDialog and child.title == "Zabawy w krzakach" and child.visible: games = child
-	check(games != null, "bush menu accessible during a visit")
-	if games != null:
-		for button in games.find_children("*", "Button", true, false):
-			if button.text == "Schowaj smakołyk": button.pressed.emit(); break
-	check(s.hide_game.active() and not s.visitors.active(), "first hide selection starts play during a visit")
-	s.cancel_hide()
+	check(app.club.visible and app.club.page=="partner" and not s.visitors.active(), "friends replace a visit at the first tap")
+	if app.club.visible:
+		app.club.buttons.figa.pressed.emit()
+		app.club.buttons.start.pressed.emit()
+		check(s.club.game == "seek" and s.club.active(), "hide selection starts the duo")
+		app.club.close()
 	s.visitors.begin_visit()
 	s.visitors.start(s, "cat")
 	app.room.look_at_world(Vector2(650, 315))

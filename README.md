@@ -5,15 +5,18 @@ Grywalny prototyp opieki nad szczeniakiem golden retrievera w Godocie. Dom, podw
 Pokój wypełnia wysokość ekranu. W widoku 390 × 844 na scenę nad panelem opieki przypada około 70% wysokości. Pięć przycisków pokazuje czynność i pierścień potrzeby. Aby zobaczyć także procenty, dotknij imienia psa i włącz **Pokaż liczby**. U góry znajdziesz również poziom więzi i ustawienia. Nawigacja **Dom / Trening / Album** pozostaje przy dolnej krawędzi bezpiecznego obszaru. W szerokim oknie sterowanie jest z boku.
 
 <p>
-  <img src="docs/images/ui65/room-430-day.png" width="260" alt="YuFriend — pokój i opieka nad pieskiem">
-  <img src="docs/images/ui65/yard-430-night.png" width="260" alt="YuFriend — wieczorne podwórko">
+  <img src="docs/images/interfejs-po-86/dom.png" width="230" alt="Pokój Glorii i wskaźniki potrzeb">
+  <img src="docs/images/interfejs-po-86/zabawy.png" width="230" alt="Pięć zabaw w domu">
+  <img src="docs/images/interfejs-po-86/znajomi.png" width="230" alt="Wybór psich znajomych na podwórku">
 </p>
 
-Zrzuty z wersji komputerowej, wykonane na syntetycznym zapisie testowym.
+Zrzuty z Godota na Macu pokazują [odświeżony interfejs po wersji 86](docs/interfejs-po-86.md) na syntetycznym zapisie. [Podgląd wersji 89](docs/wdrozenie-89.md) pokazuje Bobika i pięć zabaw na podwórku.
 
 ## Stan na 18 grudnia 2026
 
-**YuFriend 0.1.0 (86) · zapis v19.** [Pięć gier domowych](docs/wdrozenie-86.md) znajdziesz pod przyciskiem **Dom → Pobaw się**. Każda gra ma własny wynik, powtórkę i krótką instrukcję. Pozostałe zabawy są dostępne po wyjściu na podwórko, a zapamiętany pokaz w Treningu.
+**YuFriend 0.1.0 (89) · zapis v19.** [Bobik](docs/bobik.md) sam dba o siebie. Poczekaj chwilę przy piłce na dywanie i zobacz, jak zaprasza Glorię do zabawy. Wybierz **Podwórko → Pobaw się**, żeby wypróbować [pięć gier z pakietów 87–89](docs/wdrozenie-89.md). Starsze rekordy pozostają w zapisie.
+
+**YuFriend 0.1.0 (86) · zapis v19.** [Pięć gier domowych](docs/wdrozenie-86.md) znajdziesz pod przyciskiem **Dom → Pobaw się**. Każda gra ma własny wynik, powtórkę i krótką instrukcję. Zapamiętany pokaz jest dostępny w Treningu.
 
 **YuFriend 0.1.0 (85) · zapis v19.** [Powrót po nieobecności, widget i audyt zabaw](docs/wdrozenie-85.md). Po dłuższej przerwie Gloria może potrzebować towarzystwa, posiłku, wody, kocyka lub leku. Dotknij jej nastroju w nagłówku, żeby sprawdzić, od czego zacząć. Widget pokazuje prognozę na podstawie ostatniego zapisu.
 

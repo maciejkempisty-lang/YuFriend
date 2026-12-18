@@ -33,14 +33,27 @@ static func write(save_path: String, game: SkillPlaySystem) -> bool:
 	if config.save(path + ".tmp") != OK: return false
 	return DirAccess.rename_absolute(path + ".tmp", path) == OK
 
-static func write_course(save_path: String, seconds: float, stars: int, section := "agility") -> bool:
-	if section not in ["agility", "agility_clean", "agility_long", "agility_long_clean"]: return false
+static func write_course(save_path: String, seconds: float, stars: int, section := "agility", splits := [], taps := []) -> bool:
+	if section not in ["agility_87", "agility_87_clean", "agility", "agility_clean", "agility_long", "agility_long_clean"]: return false
 	if not is_finite(seconds) or seconds <= 0 or seconds >= 60 or stars < 1 or stars > 3: return false
 	var path := save_path + ".games.cfg"
 	var config := ConfigFile.new()
 	if config.load(path) not in [OK, ERR_FILE_NOT_FOUND]: return false
 	var old := read(save_path, section)
-	config.set_value(section, "seconds", seconds if old.seconds <= 0 else minf(old.seconds, seconds))
+	if old.seconds <= 0 or seconds < old.seconds:
+		config.set_value(section, "seconds", seconds)
+		if splits.size() == 3 and taps.size() == 3:
+			config.set_value(section, "splits", splits)
+			config.set_value(section, "taps", taps)
 	config.set_value(section, "stars", maxi(old.stars, stars))
 	if config.save(path + ".tmp") != OK: return false
 	return DirAccess.rename_absolute(path + ".tmp", path) == OK
+
+static func course_trace(save_path: String, key: String) -> Array:
+	var config := ConfigFile.new()
+	if config.load(save_path + ".games.cfg") != OK: return []
+	var trace: Variant = config.get_value("agility_87", key, [])
+	if not trace is Array or trace.size()!=3: return []
+	for value in trace:
+		if not PetState.valid_number(value) or value < 0 or value >= 60: return []
+	return trace

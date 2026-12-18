@@ -61,6 +61,7 @@ func _run() -> void:
 	s.pet.fatigue = 5
 	app._refresh()
 	await settle("dom-320")
+	check(not app.portrait.visible and app.name_label.is_visible_in_tree(), "small screens reserve the header for the name and bond")
 	check(not app.yard_bath_button.visible and app.grooming_button.is_visible_in_tree(), "80 percent hides direct bath")
 	check(app.care_buttons.clean.is_visible_in_tree() and not app.care_buttons.clean.show_number, "quick brush remains available without numbers")
 	check(app.care_buttons.clean.accessibility_name.contains("80 procent"), "screen reader retains actual percentage")
@@ -118,7 +119,7 @@ func _run() -> void:
 	for variant in ["cups", "cups2"]:
 		await tap(app.care_buttons.play)
 		var picker := app.play_menu
-		check(picker.suggestions.size() == 5 and picker.hint.text.contains("Sprytne kubki") and not picker.buttons.cups_menu.visible, "favorite remains visible without extra menu")
+		check(picker.suggestions.size() == 5 and picker.hint.text.contains("Sprytne kubki") and not picker.buttons.has("cups_menu"), "favorite remains visible without extra menu")
 		var before := s.pet.needs.duplicate()
 		await settle("kubki-320")
 		check(picker.page == "home" and picker.visible and s.pet.needs == before and not s.play.running(), "browsing costs nothing")
@@ -153,10 +154,15 @@ func _run() -> void:
 		await settle()
 		app._select_tab("care")
 		await settle("dom-" + str(width))
-		app._show_profile()
+		check(app.portrait.is_visible_in_tree() and not app.portrait.get_global_rect().intersects(app.name_label.get_global_rect()), "portrait and name have separate touch targets")
+		await tap(app.portrait)
+		check(app.profile_dialog.visible and app.profile_dialog.borderless, "portrait opens the profile card")
 		await settle("profil-" + str(width))
 		check(app.safe_rect.encloses(Rect2(app.profile_dialog.position, app.profile_dialog.size)), "profile fits phone")
-		app.profile_dialog.hide()
+		app.name_edit.text = "Mika"
+		for control in app.profile_dialog.get_ok_button().get_parent().get_children():
+			if control is Button and control.text == "Wróć": await tap(control)
+		check(not app.profile_dialog.visible and s.pet.pet_name == "Gloria", "leaving the profile cancels an unconfirmed rename")
 		app._show_play_menu()
 		await settle("wybor-" + str(width))
 		check(app.safe_rect.encloses(Rect2(app.play_menu.position, app.play_menu.size)), "suggestions fit phone")

@@ -45,7 +45,8 @@ func _run() -> void:
 		var g := s.play
 		s.in_yard = false
 		s.pet.yard_record = 6.0
-		check(picker._suggest() == ActivityAccess.HOME_GAMES, "same five indoor games even after reaching maximum distance")
+		picker.open()
+		check(picker.suggestions == ActivityAccess.HOME_GAMES, "same five indoor games even after reaching maximum distance")
 		s.pet.needs.energy = 36
 		picker.open()
 		check(picker.hint.text.contains("Trop smakołyka") and picker.home_buttons.cups.visible, "tired dog suggests a quiet indoor game")
@@ -54,16 +55,13 @@ func _run() -> void:
 		s.in_yard = true
 		app._show_play_menu()
 		await shot("suggest-%d" % width)
-		picker.more.pressed.emit()
-		await shot("all-%d" % width)
-		check(picker.extras.is_visible_in_tree() and picker.scroll.get_global_rect().encloses(picker.extras.get_global_rect()), "variant choice reachable")
-		picker.extras.pressed.emit()
-		await shot("extras-%d" % width)
-		check(picker.page == "extras" and picker.buttons.passes.visible, "passes visible")
-		picker.buttons.passes.pressed.emit()
+		check(picker.page == "yard" and not picker.buttons.has("passes"), "variants hidden in yard")
+		picker.hide()
+		# Exercise previously saved variants directly, outside the five current rows.
+		app._choose_play("passes")
 		await shot("passes-%d" % width)
 		check(g.kind == "passes" and app.play_view.puppy.visible, "passes with dog")
-		check(app.play_dialog.title == picker.CAPTIONS["passes"], "passes title matches picker")
+		check(app.play_dialog.title == picker.HOME["passes"][0], "passes title matches picker")
 		for i in 3:
 			app.play_view._down(g.passes.ORIGIN * app.play_view.size, 0)
 			app.play_view._move(g.passes.target() * app.play_view.size, 0)
@@ -76,8 +74,8 @@ func _run() -> void:
 			app._choose_play(variant)
 			await frames()
 			check(app.play_dialog.visible and app.safe_rect.encloses(Rect2(Vector2(app.play_dialog.position), Vector2(app.play_dialog.size))), "play window fits " + variant)
-			if variant in picker.EXTRAS:
-				check(app.play_dialog.title == picker.CAPTIONS[variant], "title matches picker " + variant)
+			if variant.ends_with("_alt"):
+				check(app.play_dialog.title == SkillPlaySystem.label(variant), "title matches picker " + variant)
 			match variant:
 				"tug_alt":
 					check(g.playful, "playful rope")

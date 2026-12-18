@@ -2,7 +2,13 @@
 
 YuFriend to gra o opiece nad szczeniakiem golden retrievera, budowaniu więzi i uczeniu komend. Ten zestaw opisuje działający prototyp Godot oraz kolejne kroki jego rozwoju. Wcześniejsze plany opisuje [historia rozwoju gry](rozwoj-projektu.md).
 
-## YuFriend 0.1.0 (85) · 18 grudnia 2026 · zapis v19
+## YuFriend 0.1.0 (89) · 18 grudnia 2026 · zapis v19
+
+[Pięć gier na podwórku i Bobik](wdrozenie-89.md) opisuje gesty, wybór drużyny, rewanże i zapis. Zobacz [12 klatek Bobika](images/build-89/bobik-sprity.png) i [pierwotny projekt postaci](bobik.md).
+
+## YuFriend 0.1.0 (86) · 18 grudnia 2026 · zapis v19
+
+[Pięć gier w domu](wdrozenie-86.md) opisuje sterowanie, gitarę i testy wydania 86. [Nowy interfejs po wersji 86](interfejs-po-86.md) zawiera porównanie ekranów i [podgląd dziewięciu postaci](images/interfejs-po-86/npc.png). [Pakiety 87–89](plan-87-89.md) zawierają pierwotny plan prac na podwórku.
 
 [Audyt samopoczucia, widgetu i zabaw](wdrozenie-85.md) opisuje różnice po 8, 24 i 48 godzinach, progi reakcji, kolejność opieki, poprawki gier oraz wyniki testów.
 

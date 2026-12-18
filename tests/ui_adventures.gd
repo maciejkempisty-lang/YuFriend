@@ -44,7 +44,7 @@ func run() -> void:
 	day = 103
 	await create_timer(1.1).timeout
 	labels = dialog.find_children("*", "Label", true, false)
-	check(labels.any(func(l): return l.text.contains("Zapachy i skarby")), "open suggestions refresh after midnight")
+	check(labels.any(func(l): return l.text.contains("Detektywi zapachów")), "open suggestions refresh after midnight")
 	buttons = dialog.find_children("*", "Button", true, false)
 	for button in buttons:
 		if button.text == "Do treningu": button.pressed.emit(); break

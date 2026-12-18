@@ -66,6 +66,7 @@ static func valid(data: Variant) -> bool:
 		if (not games().has(game) and game not in Growth.GROUP and game not in Growth.Dev.PLAY) or not rec is Dictionary: return false
 		for k in ["best", "plays", "level"]:
 			if not PetState.valid_count(rec.get(k)): return false
+		if rec.has("rally") and (game!="balloon" or not PetState.valid_count(rec.rally)): return false
 		if rec.best > 5 or rec.level > 3 or rec.level < 1: return false
 	return true
 
@@ -77,6 +78,7 @@ static func restore_counts(d: Dictionary) -> void:
 	for key in d.get("academy", {}): d.academy[key] = int(d.academy[key])
 	for rec in d.get("records", {}).values():
 		for k in ["best", "plays", "level"]: rec[k] = int(rec[k])
+		if rec.has("rally"): rec.rally = int(rec.rally)
 
 static func data(pet: PetState) -> Dictionary:
 	return pet.social.get("neighborhood", {})

@@ -23,6 +23,13 @@ func shot(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("/tmp/yuf-adventure-%s-%d.png" % [label, width])
 
+# Retired pages still render old rounds and records, but have no visible shortcut.
+func archived(key: String) -> void:
+	var c := app.club
+	check(not c.buttons.has(key), "retired shortcut hidden " + key)
+	c._pick(key,c.revision)
+	await frames()
+
 func press(key: String) -> void:
 	var c := app.club
 	if not c.buttons.has(key):
@@ -87,7 +94,7 @@ func _run() -> void:
 		c.close()
 		for key in r.Dev.PLAY:
 			c.open()
-			await press("adventures")
+			await archived("adventures")
 			await press(key)
 			await press("team_4")
 			await press("casual")
@@ -116,14 +123,14 @@ func _run() -> void:
 			fits("result "+key)
 			c.close()
 		c.open()
-		await press("neighbors")
+		await archived("neighbors")
 		await press("team_5")
 		fits("neighbors")
 		await press("help")
 		await shot("luna")
 		c.close()
 		c.open()
-		await press("party")
+		await archived("party")
 		await press("four_1")
 		await press("rope")
 		await shot("party")
@@ -137,7 +144,7 @@ func _run() -> void:
 		check(c.shot_taken and s.pet.photos[0].caption.contains("Mika"),"four dog photo")
 		c.close()
 		c.open()
-		await press("tracks")
+		await archived("tracks")
 		await press("slot_1")
 		await press("tool_ring")
 		swipe(c.field,c.design.center(2),c.design.center(2))

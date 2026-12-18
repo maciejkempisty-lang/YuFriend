@@ -96,6 +96,7 @@ var tag_x := 0.5
 var tag_from := 0.5
 var tag_target := 0.8
 var disk_power := 0.5
+var throw_preview := false
 var jumped := false
 var jump_at := 0.0
 var shot_score := 0
@@ -110,7 +111,8 @@ var best_record: Dictionary = {}
 
 func catch_progress() -> float: return clampf(0.68 + wind * 0.10, 0.5, 0.85)
 func disk_position_at(t: float) -> Vector2:
-	return Vector2(lerpf(0.18, 0.78, t) + wind * 0.10 * sin(t * PI), 0.65 - sin(t * PI) * 0.40)
+	var arc := sin(t*PI)
+	return Vector2(lerpf(0.18, 0.63 + 0.30 * disk_power, t) + wind * 0.10 * arc, lerpf(0.40,0.65,t) - (0.18+0.15*disk_power)*arc)
 func disk_attached() -> bool:
 	return caught and phase in ["flight", "land", "result"]
 
@@ -358,7 +360,8 @@ func dog_point() -> Vector2:
 	if kind == "frisbee":
 		var t := clampf(elapsed / flight_duration(), 0, 1) if phase == "flight" else (1.0 if phase in ["land", "result"] else 0.0)
 		var lift := sin(clampf((elapsed - jump_at) / 0.6, 0, 1) * PI) * 0.24 if jumped and phase == "flight" else 0.0
-		return Vector2(disk_position_at(t).x - 0.04, 0.78 - lift)
+		var crouch := 0.035 if phase=="flight" and not jumped and absf(elapsed-jump_target()) < 0.22 else 0.0
+		return Vector2(disk_position_at(t).x - 0.04, 0.78 - lift + crouch)
 	return super.dog_point()
 
 func flight_duration() -> float: return 1.8 + disk_power * 1.2
@@ -445,6 +448,10 @@ func press(point: Vector2) -> void:
 		_pressed_cup = cup_at(point)
 
 func move(point: Vector2) -> void:
+	if kind == "frisbee" and phase == "aim" and held and _valid_point(point):
+		throw_preview = point.distance_to(_press_point) >= 0.12
+		if throw_preview: disk_power = clampf(point.distance_to(_press_point), 0.15, 0.85)
+		return
 	if home_round and kind == "cups":
 		trail.move(self, point)
 		return
@@ -470,7 +477,9 @@ func release(point: Vector2, cancelled: bool = false) -> void:
 		return
 	if not held: return
 	held = false
-	if cancelled or not _valid_point(point): return
+	if cancelled or not _valid_point(point):
+		throw_preview = false
+		return
 	if kind == "passes" and point.distance_to(passes.ORIGIN) > 0.09:
 		passes.launch(point)
 		phase = "return"
@@ -493,8 +502,10 @@ func release(point: Vector2, cancelled: bool = false) -> void:
 		stars = (2 if assisted or eliminated >= 0 else 3) if selected_cup == treat_cup else 0
 		_finish(stars > 0)
 	elif kind == "frisbee" and phase == "aim":
-		if point.distance_to(_press_point) < 0.12: return
-		disk_power = clampf(point.distance_to(_press_point), 0.15, 0.85)
+		if not throw_preview:
+			if point.distance_to(_press_point) < 0.12: return
+			disk_power = clampf(point.distance_to(_press_point), 0.15, 0.85)
+		throw_preview = false
 		_begin_flight()
 
 func hint() -> String:
@@ -545,10 +556,12 @@ func hint() -> String:
 	if kind == "cups2" and phase == "guess" and eliminated >= 0 and not assisted: return "Przekreślony jest pusty. Wybierz z dwóch lub poproś o nos."
 	if kind == "tag": return "%d s · %d/3. %s" % [ceili(clock_left), score, "TERAZ! Dotknij pieska w ukłonie." if phase == "bow" else ("Zmyłka — poczekaj na napis TERAZ!" if phase == "feint" else "Poczekaj na pełny ukłon i napis TERAZ!")]
 	if kind == "cups2": return {"show": "Zapamiętaj kubek ze smakołykiem.", "shuffle": "Śledź kubek podczas tasowania…", "guess": "Wskaż kubek lub poproś o podpowiedź (2 zamiast 3 gwiazdek).", "hint": "Piesek węszy przy właściwym kubku."}.get(phase, "")
+	if phase=="flight" and not jumped and absf(elapsed-jump_target()) < 0.20: return "Teraz! Dotknij Skacz!"
 	return "Rzut %d/5 · Wiatr %s %d%% · %s" % [mini(rounds + 1, 5), "→" if wind >= 0 else "←", roundi(absf(wind) * 100), {"aim": "Przeciągnij i puść, żeby rzucić dyskiem.", "flight": "Złapany! Lądujemy z dyskiem." if caught else ("Skok!" if jumped else "Dotknij Skacz, zanim dysk dotrze do znacznika!"), "land": feedback}.get(phase, "")]
 
 func reset() -> void:
 	super.reset()
+	throw_preview = false
 	best_record = {}
 	score = 0
 	rounds = 0

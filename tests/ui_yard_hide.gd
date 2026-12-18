@@ -40,12 +40,13 @@ func run() -> void:
 	game.pet.yard_record = 4.5
 	var identity := game.pet.pet_id
 	app._toggle_yard(false)
-	app.sniff_button.pressed.emit()
+	# The old solo games stay covered as archived modes outside the new picker.
+	OutdoorPanels._show_yard_games(app)
 	await process_frame
 	var menu: AcceptDialog
 	for child in app.get_children():
 		if child is AcceptDialog and child.title == "Zabawy w krzakach": menu = child
-	check(menu != null and menu.visible, "bush toolbar opens three-game menu")
+	check(menu != null and menu.visible, "legacy menu still loads")
 	await shot("menu")
 	menu.get_child(0).get_child(1).pressed.emit()
 	await process_frame

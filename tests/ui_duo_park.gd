@@ -22,6 +22,13 @@ func shot(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("/tmp/yuf-park-%s-%d.png" % [label, width])
 
+# Retired pages still render old rounds and records, but have no visible shortcut.
+func archived(key: String) -> void:
+	var c := app.club
+	check(not c.buttons.has(key), "retired shortcut hidden " + key)
+	c._pick(key,c.revision)
+	await frames()
+
 func press(key: String) -> void:
 	var c := app.club
 	if not c.buttons.has(key):
@@ -111,7 +118,7 @@ func _run() -> void:
 		check(note != null and note.size.x > 220 and note.get_line_count()<6, "readable shared memory")
 		c.close()
 		c.open()
-		await press("yard")
+		await archived("yard")
 		await press("free_luna")
 		r.advance(s,3.8)
 		await shot("rest")
@@ -125,7 +132,7 @@ func _run() -> void:
 		c.close()
 		for game in r.Growth.EXTRAS:
 			c.open()
-			await press("games")
+			await archived("games")
 			if game=="baton": await shot("games")
 			await press(game)
 			await press("bruno")

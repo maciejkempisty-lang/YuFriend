@@ -63,22 +63,19 @@ func _initialize() -> void:
 	check(s.pet.needs == snapshot.needs and s.pet.bond == snapshot.bond, "no reward before water crossing")
 	s.water.finish(s)
 	s.pet.social.last_offer_at = 0
-	check(s.offer_initiative("yard_hide", now), "offer hide")
+	check(not s.offer_initiative("yard_hide", now), "retired solo hide stays out of offers")
+	check(s.offer_initiative("yard_ball", now), "offer fetch")
 	snapshot = s.pet.to_dict()
 	s.decline_invitation()
 	for key in snapshot:
 		if key != "last_seen_at": check(s.pet.to_dict()[key] == snapshot[key], "declining is harmless: " + key)
 	check(not s.offer_initiative("yard_ball", now + 1), "shared cooldown prevents invitation spam")
 	s.pet.social.last_offer_at = 0
-	check(s.offer_initiative("yard_hide", now), "offer hide again")
-	check(s.accept_invitation() and s.hide_game.active(), "accepted hide uses existing game")
-	check(s.pet.social.responses.cups.accepted == 1, "accepted search learns existing preference")
-	s.cancel_hide()
-	s.pet.social.last_offer_at = 0
 	check(s.offer_initiative("yard_ball", now), "offer fetch")
 	var aimed := [false]
 	s.ball_aim_requested.connect(func(): aimed[0] = true)
 	check(s.accept_invitation() and aimed[0], "accepted fetch opens throw control")
+	check(s.pet.social.responses.ball.accepted == 1, "accepted fetch learns existing preference")
 	s.pet.needs.energy = 27
 	check(YardInvitations.options(s).is_empty(), "tired dog never proposes play")
 	s.pet.needs.energy = 90

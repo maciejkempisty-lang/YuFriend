@@ -14,6 +14,12 @@ func _initialize() -> void:
 	for index in 100: check_same(voice.describe(game).text == quiet.text)
 	check(voice.describe(game, 44).text == quiet.text, "refresh and short pauses keep the same thought")
 	check(before == game.pet.to_dict(), "reading the voice does not change the pet or its journal")
+	game.pet.life.mood = "curious"
+	check(voice.describe(game).action == "window", "window is available in the room")
+	game.in_yard = true
+	check(voice.describe(game).action.is_empty() and not voice.describe(game).text.contains("oknem"), "outdoor curiosity never routes to the indoor window")
+	game.in_yard = false
+	check(voice.describe(game).action == "window", "returning home restores the window")
 	for key in CompanionVoice.NEEDS:
 		reset_needs(game)
 		game.pet.needs[key] = 25

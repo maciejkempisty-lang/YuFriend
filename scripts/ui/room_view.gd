@@ -36,6 +36,7 @@ var decorations := RoomArtwork.new()
 var guitar_notes := RoomArtwork.new()
 var fence_visitor := FenceVisitorView.new()
 var ambient_life := AmbientLifeView.new()
+var bobik := preload("res://scripts/ui/bobik.gd").new()
 var yard_water := YardWaterView.new()
 var yard_weather := YardWeatherView.new()
 var yard_course := YardCourseView.new()
@@ -227,6 +228,7 @@ func _ready() -> void:
 	catch_ring.points = ring
 	puppy.add_child(catch_ring)
 	catch_ring.hide()
+	actors.add_child(bobik)
 	actors.add_child(puppy)
 	shadow.kind = "shadow"
 	puppy.add_child(shadow)
@@ -265,6 +267,7 @@ func _ready() -> void:
 	# physical-pixel alignment computed below, even at e.g. 1080 / 390 scale.
 	display.centered = false
 	add_child(display)
+	add_child(bobik.detail)
 	throw_power.add_theme_font_size_override("font_size", 14)
 	throw_power.add_theme_color_override("font_color", Color("24483d"))
 	throw_power.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -431,6 +434,7 @@ func _pointer_up(point: Vector2, id: int, cancelled: bool = false) -> void:
 	_stroke_candidate = false
 	if cancelled: return
 	if ball_drag and _dragged:
+		if bobik.gentle_return(self,_throw_target): return
 		if _throw_target.distance_to(ball_world) >= 40: ball_thrown.emit(_throw_target)
 		return
 	if _dragged and not overview: room_viewed.emit(Vector2(camera_center().x, RoomLayout.FLOOR_Y + 50))
@@ -458,6 +462,9 @@ func _interact(point: Vector2) -> void:
 		look_at_world(screen_to_world(point))
 		return
 	var action := action_at(point)
+	if action == "bobik":
+		bobik.tap()
+		return
 	if action == "guitar":
 		_play_guitar()
 		return
@@ -478,6 +485,7 @@ func _play_guitar() -> void:
 	guitar_notes.show()
 	var rise := guitar_notes.create_tween()
 	var phrase := float(SoundEffects.GROUPS.guitar[3])
+	bobik.music(phrase)
 	rise.tween_property(guitar_notes, "position:y", guitar_notes.position.y - 96, phrase)
 	rise.parallel().tween_property(guitar_notes, "modulate:a", 0.0, 0.7).set_delay(phrase - 0.7)
 	rise.tween_callback(guitar_notes.hide)
@@ -496,6 +504,7 @@ func action_at(point: Vector2) -> String:
 		if catch_active and Rect2(pet_world - Vector2(90, 170) * presentation_scale, Vector2(180, 190) * presentation_scale).has_point(where): return "catch"
 		if ball_touch_rect().has_point(point): return "play"
 		if _hits_pet(where): return "pet"
+		if bobik.can_interact and bobik.touch_rect(self).has_point(point): return "bobik"
 		var place := yard_place_at(point)
 		return "" if place.is_empty() else "yard_" + place
 	if ball_touch_rect().has_point(point): return "play"
@@ -508,6 +517,7 @@ func action_at(point: Vector2) -> String:
 	if _hits_pet(where): return "rest" if animator.pose == "sleep" else "pet"
 	# The painted door extends behind the guitar. Leave its handle accessible.
 	if guitar_rect().has_point(point): return "guitar"
+	if bobik.can_interact and bobik.touch_rect(self).has_point(point): return "bobik"
 	for id in RoomLayout.STATIONS:
 		if id != "ball" and station_touch_rect(id).has_point(point): return RoomLayout.STATIONS[id].action
 	if Rect2(pet_world - Vector2(100, 190) * presentation_scale, Vector2(200, 200) * presentation_scale).has_point(where): return "pet"
@@ -774,6 +784,7 @@ func show_overview() -> void:
 	return_button.hide()
 
 func focus_pet(close_up: bool = false) -> void:
+	bobik.yield_focus()
 	overview = false
 	camera_manual = false
 	if close_up:
@@ -803,7 +814,13 @@ func _update_camera(delta: float) -> void:
 	if zoom_level != wanted_zoom: _apply_pixel_scale(wanted_zoom)
 	if not camera_manual:
 		var y := _world_bottom() - _visible_world_size().y * 0.5
-		var desired := _clamp_camera(Vector2(pet_world.x, y))
+		var follow_x := pet_world.x
+		# Frame the two animals only during their little pass. Manual camera,
+		# close-ups, walks and care keep the normal camera immediately.
+		if zoom_level == 1 and not moving and bobik.sharing():
+			var half := _visible_world_size().x*0.5
+			follow_x += clampf(bobik.DEN.x+46-half-pet_world.x,0,maxf(0,half-104))
+		var desired := _clamp_camera(Vector2(follow_x, y))
 		_set_camera_center(_follow_position.lerp(desired, 1.0 - exp(-6.0 * delta)))
 	else:
 		_set_camera_center(_follow_position)
@@ -1017,6 +1034,7 @@ func _drop_ball(roll: float) -> void:
 	_ball_lift = ball_motion.drop_height
 
 func _sync_layers() -> void:
+	bobik.present(self)
 	for id in yard_nodes:
 		# Keep the existing visibility of props while the course is unfolded.
 		yard_nodes[id].visible = in_yard and (id not in ["shade", "puddle", "sprinkler"] or not yard_course.playing)

@@ -1,5 +1,19 @@
 # Test YuFriend na iPhonie
 
+## Wersja 89 · Bobik i pięć gier na podwórku
+
+18 grudnia 2026 · [Gry, sterowanie i zrzuty ekranów](wdrozenie-89.md) · YuFriend 0.1.0 (89) · zapis v19
+
+**Aktualizacja z 86 do 89.** Zbudowano grę i widget z lokalnego projektu na gałęzi `main`. Zespół podpisujący, identyfikatory aplikacji i wspólna grupa danych pozostały takie same. Zabezpieczono prywatną kopię dokumentów Glorii. Obie instalacje wykonano na miejscu, każdą poprzedzając osobną kopią. W obu porównaniach przed pierwszym otwarciem zgadzało się 49 z 49 sum SHA-256.
+
+**Próba na iPhonie 15 Pro Max.** Wariant testowy używał osobnego katalogu tymczasowego. Porównanie pakietów potwierdziło identyczną treść 114 skompilowanych skryptów gry. Na ekranie 1290 × 2796 przeszło 131 ze 131 sprawdzeń z symulowanym dotykiem i sterowanym czasem. Sprawdzono spotkanie z Bobikiem, pięć zabaw, rewanże i odczyt wyników. Po próbie właściwy zapis Glorii i jego kopia były identyczne jak przed nią. Usługa przypomnień odświeżyła dwa pliki pomocnicze. Zmieniły się czas obserwacji i kolejność kluczy w pliku stanu, ustawienia zostały takie same.
+
+**Zwykła wersja 89.** Po przywróceniu zwykłego uruchamiania potwierdzono zapis przy przejściu w tło oraz dwa pełne automatyczne zapisy w osobnych przedziałach obserwacji. Trwały odpowiednio 24,9 i 25,0 s. Za każdym razem suma pliku `pet.json.bak` odpowiadała poprzedniemu `pet.json`. Po zamknięciu i ponownym uruchomieniu gry kopia wciąż dokładnie odpowiadała drugiemu autozapisowi. Zachowały się identyfikator Glorii, więź 224,5, 100 osiągnięć, 110 wpisów w albumie, zdjęcie, 9 umiejętności, znajomości, ogród, liczniki i rekordy. Próba opieki jest wyłączona. Zmieniły się czas, rytm dnia, potrzeby, samopoczucie i czas ostatniej propozycji zabawy. W grze podczas drzemki było widać Bobika obok legowiska.
+
+**Po ponownym uruchomieniu** potwierdzono jeszcze dwa kolejne autozapisy bez przechodzenia w tło. Odstępy wyniosły 24,93 s i 25,02 s. W obu przypadkach plik zapasowy był identyczny z poprzednim głównym zapisem. Licznik przytuleń wzrósł o jedno względem kopii sprzed instalacji. Oba autozapisy zachowały nową wartość. Pozostałe liczniki aktywności, osiągnięcia i wpisy w albumie pozostały bez zmian.
+
+**Dodatkowa kontrola na Macu.** Podpisany pakiet na prywatnej kopii danych po ponownym otwarciu przeszedł 871 kontroli. Testy widgetu obejmowały 7035 sprawdzeń i 1055 porównań z Godotem. Obserwacja widżetu na ekranie początkowym oraz ocena gry przez niezależnych graczy pozostają poza tym testem.
+
 ## Wersja 86 · pięć gier w domu
 
 18 grudnia 2026 · [Gry, zrzuty ekranów i scenariusz próby na telefonie](wdrozenie-86.md) · YuFriend 0.1.0 (86) · zapis v19

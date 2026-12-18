@@ -66,10 +66,22 @@ static func layout(a: A,t: float,result: bool) -> Dictionary:
 		poses[3-a.tutor] = "joy" if a.effect>0 else "sit"
 		for i in 3:
 			if poses[i]=="spin": faces[i] = sin(7*t)>0
+	elif a.kind == "balloon":
+		var progress := a.height_progress()
+		var landing := a.landing_x()
+		pts[a.from].x = lerpf(pts[a.from].x,landing,minf(1,progress*1.5))
+		poses[a.from] = "paw" if a.ready() else "run"
+		poses[a.target] = "run" if a.effect>0 else "paw"
+		pts[a.target].y -= arc*0.085
+		var distance := 0.09 if a.dogs[a.target]=="figa" else (0.02 if a.dogs[a.target]=="mika" and a.close_passes<2 else 0.05)
+		pts[a.target].x += signf(a.from-a.target)*distance*(1-u if a.effect>0 else progress)
+		for i in 3: faces[i] = i < a.target if i != a.target else i < a.from
 	elif a.kind in ["detect","fort"]:
 		for i in 3:
 			pts[i].y = 0.42 if a.kind=="detect" else (0.32 if i==1 else 0.55)
 			poses[i] = "sniff" if a.kind=="detect" else "sit"
+			if a.kind=="detect" and i==a.guide: poses[i] = "paw"
+			if a.kind=="detect" and i==0 and a.wrong_turn: poses[i] = "sniff"
 			if a.action=="inside" and a.effect>0: pts[i] = pts[i].lerp(Vector2(0.37+i*0.13,0.66),u)
 	else:
 		poses[a.target] = "run" if a.effect>0 else "paw"
@@ -217,8 +229,18 @@ static func props(f: Control, a: A, result: bool) -> void:
 				c.draw_circle(drop,10,BLUE)
 				c.draw_circle(drop-Vector2(3,3),4,PAPER)
 			else:
-				var pt: Vector2 = a.LINE[a.from].lerp(a.LINE[a.target],u if a.effect>0 else 0.0)*s
-				pt.y = s.y*(0.24-0.12*sin(PI*u))+wave*5
+				var progress := a.height_progress()
+				var pt := Vector2(lerpf(a.LINE[a.from].x,a.landing_x(),progress)*s.x, s.y*(0.105+0.34*progress*progress))
+				if a.effect>0:
+					pt = pt.lerp(Vector2(target.x,s.y*0.105),u) - Vector2(0,0.1*s.y*sin(u*PI))
+				var foot := Vector2(pt.x,s.y*0.73)
+				c.draw_line(foot-Vector2(7+progress*13,0),foot+Vector2(7+progress*13,0),Color("2a443e99"),5)
+				if a.ready() and a.effect<=0:
+					f._ring(pt,20+wave)
+					c.draw_line(foot-Vector2(9,8),foot+Vector2(9,-8),PAPER,3)
+				if "bruno" in a.dogs and a.effect<=0:
+					var src: Vector2 = a.LINE[a.dogs.find("bruno")]*s
+					c.draw_dashed_line(src+Vector2(0,18),target-Vector2(0,27),PAPER,2,6)
 				c.draw_line(pt,pt+Vector2(3,25),PAPER,2)
 				c.draw_circle(pt,16,RUST)
 				c.draw_circle(pt,14,Color("fb8165"))
@@ -228,18 +250,28 @@ static func props(f: Control, a: A, result: bool) -> void:
 			c.draw_dashed_line(s*Vector2(0.14,0.9),s*Vector2(0.85,0.9),PAPER,2,5)
 			_flag(c,s*Vector2(0.80,0.16),"!" if a.watching() else "›",SUN if a.watching() else Color("8bebaf"))
 		"trace","identify":
-			for i in 3:
-				var token: Vector2 = a.LINE[i]*Vector2(s.x,0)+Vector2(0,s.y*0.49)
-				c.draw_circle(token,13,PAPER)
-				f._paw(token+Vector2(0,3),TOKENS[i],0.92)
-				_flag(c,token+Vector2(14,-6),str(i+1),SUN)
-			for i in a.track.size():
+			if a.action=="identify":
+				for i in 3:
+					var token := Vector2(a.LINE[i].x*s.x,s.y*0.48)
+					_track_mark(f,c,token,a.mark_at(i))
+			for i in range(mini(4,a.index)+1):
 				var pt: Vector2 = a.track[i]*s
-				if i>0 and i<=a.index: c.draw_line(a.track[i-1]*s,pt,PAPER,3)
-				if i==a.index or i==a.index+1: f._ring(pt,16+2*wave)
-				f._paw(pt,TOKENS[a.clue_color])
-			if a.held and a.index<4: c.draw_line(s*a.track[a.index],a.pointer*s,PAPER,3)
-			if a.action=="identify": _flag(c,s*Vector2(0.50,0.79),str(a.clue_color+1),SUN)
+				if i>0: c.draw_line(a.track[i-1]*s,pt,PAPER,3)
+				if i==a.index: f._ring(pt,17+2*wave)
+				_track_mark(f,c,pt,a.mark_at(a.clue_color))
+			if a.index<4:
+				var fork := a.forks[a.index]*s
+				var next: Vector2 = a.track[a.index+1]*s
+				if a.index == 2 and a.rabbit_listens:
+					var here := Vector2(s.x*0.50,s.y*0.44)
+					var cel := 2 if next.y < fork.y else 4
+					c.draw_texture_rect_region(preload("res://assets/sprites/bobik/bobik.png"), Rect2(here-Vector2(16,16),Vector2(32,32)),Rect2(cel*44,0,44,44))
+				for option in [fork,next]:
+					c.draw_dashed_line(s*a.track[a.index],option,Color("fff0caab"),2,3)
+				_track_mark(f,c,next,a.mark_at(a.clue_color))
+				_track_mark(f,c,fork,a.mark_at((a.clue_color+1+a.index%2)%3))
+				if a.wrong_turn: f._ring(a.track[a.index]*s,21+wave)
+				if a.held: c.draw_line(s*a.track[a.index],a.pointer*s,PAPER,3)
 		_:
 			if a.kind=="coach":
 				var who := 0 if a.training=="show" else a.tutor
@@ -270,3 +302,13 @@ static func lawn(f: Control, texture: Texture2D, original: Vector2, crop: Vector
 		var pos := Vector2(6+fposmod(i*43,size.x-10),size.y-5-i%3)
 		f.draw_rect(Rect2(pos,Vector2(6,5)),Color("77974b"))
 		f.draw_rect(Rect2(pos+Vector2(2,-3),Vector2(2,3)),PAPER if i%3==0 else Color("87a74d"))
+
+static func _track_mark(f, c: Node2D, pt: Vector2, symbol: int) -> void:
+	c.draw_circle(pt,13,PAPER)
+	f._paw(pt+Vector2(-1,2),TOKENS[symbol],0.84)
+	var at := pt + Vector2(10,-10)
+	c.draw_circle(at,10,INK)
+	match symbol:
+		0: c.draw_arc(at,5,0,TAU,18,Color.WHITE,2)
+		1: c.draw_colored_polygon(PackedVector2Array([at+Vector2(-6,4),at+Vector2(6,4),at-Vector2(0,6)]),Color.WHITE)
+		2: c.draw_line(at-Vector2(6,0),at+Vector2(6,0),Color.WHITE,3)

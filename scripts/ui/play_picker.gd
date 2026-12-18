@@ -1,7 +1,6 @@
 extends AcceptDialog
 
-# At home the same five games stay in predictable positions. The yard
-# retains its full catalogue and its own suggestions.
+# Both locations keep their five touch targets in a stable order.
 const HOME := {
 	"passes": ["Trzy podania", "Traf piłką do obręczy", "ball", "f7e6cc"],
 	"tug": ["Przeciąganie liny", "Puść na sygnał", "rope", "e2ecda"],
@@ -9,29 +8,60 @@ const HOME := {
 	"cups2": ["Sprytne kubki", "Śledź smakołyk", "cups", "dee9ee"],
 	"freestyle": ["Psi freestyle", "Zatańcz w rytm", "music", "ebe4f4"],
 }
-const EXTRAS := ["passes", "tug_alt", "tag_alt", "bubbles_alt", "agility_long"]
-const DETAILS := {"passes": "3 rzuty · celność", "tug_alt": "5 wymian · zmienny rytm", "bubbles_alt": "30 s · lewo i prawo", "tag_alt": "3 złapania · zmyłki", "ball": "Swobodny rzut", "cups_menu": "Spokojnie", "tug": "20 s · refleks", "freestyle": "20–60 s · rytm", "bubbles": "30 s · wiatr", "frisbee": "5 rzutów", "agility": "3 komendy", "tag": "3 złapania"}
-const CAPTIONS := {
-	"passes": "Trzy podania", "tug_alt": "Psotna lina", "tag_alt": "Berek z nawrotem",
-	"bubbles_alt": "Bańki na boki", "agility_long": "Długi slalom", "resume": "Wróć do poziomu",
-	"ball": "Piłka", "cups_menu": "Kubki", "tug": "Lina", "freestyle": "Psi freestyle",
-	"bubbles": "Bańki", "tag": "Berek", "frisbee": "Frisbee", "agility": "Tor na czas",
-	"cups": "Kubki klasyczne\nSchowaj smakołyk dla pieska",
-	"cups2": "Kubki z nosem\nŚledź kubek i wskaż smakołyk"
+const YARD := {
+	"frisbee": ["Frisbee", "Z Glorią · przeciągnij dysk", "disc", "ffebc5"],
+	"agility": ["Tor na czas", "Z Glorią · prowadź slalom", "course", "d9f3e7"],
+	"seek": ["Chowany z przyjaciółmi", "W duecie · dotknij krzaka", "seek", "e4efcd"],
+	"detect": ["Detektywi zapachów", "W trójkę · porównaj ślady", "detect", "d6edff"],
+	"balloon": ["Balonowa drużyna", "W trójkę · podbij balon", "balloon", "ffe3db"],
 }
-const VARIANTS := ["cups", "cups2"]
-const CATALOG := ["ball", "cups_menu", "tug", "freestyle", "bubbles", "tag", "frisbee", "agility"]
+
+# Keep one accessible touch target for the entire row, including its artwork.
+class GameRow extends HBoxContainer:
+	var detail: Label
+	var caption: Label
+
+	func _init(ui: GameUI, title: String, icon: String, color: String) -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_theme_constant_override("separation", 11)
+		var badge := PanelContainer.new()
+		badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		badge.custom_minimum_size = Vector2(44, 44)
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		badge.add_theme_stylebox_override("panel", ui._style(Color(color), 14, 7))
+		badge.add_child(_image(GameIcons.illustration(icon), 30))
+		add_child(badge)
+		var lines := VBoxContainer.new()
+		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lines.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		lines.add_theme_constant_override("separation", 0)
+		add_child(lines)
+		detail = ui._label("", 13, ui.MUTED)
+		caption = ui._label(title, 16, ui.INK, true)
+		for label in [caption, detail]:
+			label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+			lines.add_child(label)
+		add_child(_image(GameIcons.texture("chevron", ui.ACCENT), 16))
+
+	func _image(texture: Texture2D, width: int) -> TextureRect:
+		var image := TextureRect.new()
+		image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		image.texture = texture
+		image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		image.custom_minimum_size = Vector2(width, width)
+		return image
+
 var app: GameUI
 var scroll := ScrollContainer.new()
 var grid := GridContainer.new()
 var hint: Label
 var buttons := {}
 var home_buttons := {}
-var more: Button
-var extras: Button
+var rows := {}
 var friends: Button
 var page := ""
-var return_page := ""
 var suggestions: Array[String] = []
 
 func setup(owner_app: GameUI) -> void:
@@ -39,7 +69,7 @@ func setup(owner_app: GameUI) -> void:
 	title = "Pobawmy się"
 	ok_button_text = "Zamknij"
 	for state in ["normal", "hover", "pressed"]:
-		var color := app.GREEN if state == "pressed" else Color("efeeda")
+		var color := app.ACCENT if state == "pressed" else app.SOFT
 		get_ok_button().add_theme_stylebox_override(state, app._style(color, 12, 14))
 	min_size = Vector2i(280, 300)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -54,166 +84,84 @@ func setup(owner_app: GameUI) -> void:
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	choices.add_child(grid)
-	for key in CAPTIONS:
-		var button := app._button(CAPTIONS[key], _choose.bind(key))
+	for key in ActivityAccess.YARD_GAMES:
+		var info: Array = YARD[key]
+		var button := app._button("", _choose.bind(key))
 		button.name = "Play_" + key
 		button.custom_minimum_size = Vector2(0, 60)
-		button.add_theme_font_size_override("font_size", 14)
 		grid.add_child(button)
 		buttons[key] = button
+		_add_row(button, info[0], info[2], info[3])
 	for key in ActivityAccess.HOME_GAMES:
 		var info: Array = HOME[key]
 		var button := app._button("", _choose.bind(key))
 		button.name = "Home_" + key
 		button.custom_minimum_size = Vector2(0, 60)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.icon = GameIcons.texture(info[2], Color.WHITE)
-		button.expand_icon = true
-		button.add_theme_constant_override("icon_max_width", 29)
-		button.add_theme_constant_override("h_separation", 14)
-		button.add_theme_font_size_override("font_size", 14)
-		button.add_theme_color_override("icon_normal_color", app.INK)
-		button.add_theme_color_override("icon_hover_color", app.INK)
-		button.add_theme_stylebox_override("normal", app._style(Color(info[3]), 15, 9))
 		grid.add_child(button)
 		home_buttons[key] = button
-	more = app._button("Wszystkie zabawy", _navigate)
-	extras = app._button("Nowe warianty", func(): _render("extras"))
-	choices.add_child(extras)
-	var links := HBoxContainer.new()
-	choices.add_child(links)
+		_add_row(button, info[0], info[2], info[3])
 	friends = app._button("Znajomi", app._choose_play.bind("club"), true)
-	for link in [friends, more]:
-		link.add_theme_font_size_override("font_size", 13)
-		links.add_child(link)
+	friends.icon = GameIcons.texture("friends", Color.WHITE)
+	friends.expand_icon = true
+	friends.add_theme_constant_override("icon_max_width", 19)
+	friends.add_theme_constant_override("h_separation", 7)
+	friends.add_theme_font_size_override("font_size", 14)
+	choices.add_child(friends)
 
-func _group(kind: String) -> String:
-	if kind in VARIANTS: return "cups_menu"
-	if kind == "timed_course": return "agility"
-	return kind
+func _add_row(button: Button, caption: String, icon: String, color: String) -> void:
+	var row := GameRow.new(app, caption, icon, color)
+	button.add_child(row)
+	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 8)
+	row.hide()
+	rows[button] = row
+	button.add_theme_stylebox_override("normal", app._style(Color("f6f3fa"), 16, 8))
+	button.add_theme_stylebox_override("pressed", app._style(Color("ded5fd"), 16, 8))
+	button.add_theme_color_override("font_pressed_color", app.INK)
 
-func _suggest() -> Array[String]:
-	var s := app.session
-	if not s.in_yard:
-		var home: Array[String] = []
-		home.assign(ActivityAccess.HOME_GAMES)
-		return home
-	var memory: Dictionary = s.pet.social.get("activities", SharedActivities.initial())
-	var age := Time.get_unix_time_from_system() - float(memory.last_counted_at)
-	var last := _group(memory.recent.front()) if not memory.recent.is_empty() and age >= 0 and age < SharedActivities.RETURN_AFTER else ""
-	var favorite := _group(SharedActivities.favorite(s.pet, SharedActivities.GAMES))
-	var order := ["bubbles", "tag", "frisbee", "agility"]
-	# Keep one familiar pick. Offer a single change of pace after mastery,
-	# never a harder version of the activity the player just put down.
-	var tired := float(s.pet.needs.energy) < 45 or s.pet.fatigue >= 60
-	if not tired:
-		var variant := _next_variant(last)
-		if not variant.is_empty(): order.insert(1, variant)
-	if favorite in CATALOG:
-		order.erase(favorite)
-		order.push_front(favorite)
-	if tired:
-		order.push_front("cups_menu")
-	order.append_array(CATALOG)
-	while order.has(last): order.erase(last)
-	if last in CATALOG: order.append(last)
-	var result: Array[String] = []
-	for key in order:
-		if key in result: continue
-		var game: String = "cups" if key == "cups_menu" else key
-		if not ActivityAccess.requirement(s.pet, game).is_empty() or not ActivityAccess.reason(s, game).is_empty(): continue
-		result.append(key)
-		if result.size() == 3: break
-	return result
-
-func _next_variant(last: String) -> String:
-	var s := app.session
-	var path := s.storage.path
-	if last != "bubbles" and SkillRecords.read(path, "bubbles").score == 12: return "bubbles_alt"
-	if last != "tag" and SkillRecords.read(path, "tag").stars == 3: return "tag_alt"
-	return ""
+func _show_row(button: Button, detail: String) -> void:
+	var row: GameRow = rows[button]
+	row.detail.text = detail
+	row.show()
+	button.text = ""
 
 func open() -> void:
-	suggestions = _suggest()
-	_render("suggestions" if app.session.in_yard else "home")
+	page = "yard" if app.session.in_yard else "home"
+	grid.columns = 1
+	grid.add_theme_constant_override("v_separation", 4 if app.session.in_yard and app.safe_rect.size.y < 670 else 8)
+	suggestions.assign(ActivityAccess.YARD_GAMES if app.session.in_yard else ActivityAccess.HOME_GAMES)
+	for button in home_buttons.values(): button.hide()
+	for button in buttons.values(): button.hide()
+	friends.visible = app.session.in_yard
+	if app.session.in_yard: _render_yard()
+	else: _render_home()
 	popup()
 
 func _choose(key: String) -> void:
-	if not app.session.in_yard:
-		if key in ActivityAccess.HOME_GAMES: app._choose_play(key)
-		return
-	if key == "resume":
-		var best := SkillRecords.read(app.session.storage.path, "cups2")
-		if app.session.play_readiness().is_empty():
-			hide()
-			app.session.start_touch_game("cups2", {"level": maxi(0, int(best.score) - 1)})
-		else: hint.text = app.session.play_readiness()
-	elif key == "cups_menu":
-		return_page = page
-		_render("cups")
-	else:
+	if key in (ActivityAccess.YARD_GAMES if app.session.in_yard else ActivityAccess.HOME_GAMES):
 		app._choose_play(key)
 
-func _navigate() -> void:
-	if page == "cups": _render(return_page)
-	elif page == "extras": _render("all")
-	elif page == "all": _render("suggestions")
-	else: _render("all")
-
-func _render(next: String) -> void:
-	page = next if app.session.in_yard else "home"
-	for button in home_buttons.values(): button.hide()
-	for button in buttons.values(): button.hide()
-	more.visible = page != "home"
-	var keys: Array = suggestions
-	grid.columns = 1
-	var height := 450
-	extras.visible = page == "all"
-	friends.visible = page == "suggestions"
-	match page:
-		"home":
-			_render_home()
-			return
-		"suggestions":
-			hint.text = "Na teraz"
-			more.text = "Wszystkie zabawy"
-		"all":
-			keys = CATALOG
-			grid.columns = 2
-			height = 588
-			hint.text = "Wszystkie zabawy" if app.session.in_yard else "Do zabaw na dworze wyjdziemy razem."
-			more.text = "Wróć do propozycji"
-		"extras":
-			keys = EXTRAS
-			hint.text = "Nowe warianty · osobne rekordy"
-			grid.columns = 2
-			more.text = "Wróć do zabaw"
-		"cups":
-			keys = VARIANTS.duplicate()
-			if int(SkillRecords.read(app.session.storage.path, "cups2").score) > 1: keys.append("resume")
-			height = 390
-			hint.text = "Kubki · wybierz wariant"
-			more.text = "Wróć do zabaw"
-	for key in keys:
+func _render_yard() -> void:
+	var pet := app.session.pet
+	var favorite := SharedActivities.favorite(pet, ["frisbee","timed_course"])
+	if favorite == "timed_course": favorite = "agility"
+	if pet.needs.energy < 45 or pet.fatigue >= 60: favorite = "detect"
+	if favorite.is_empty() or not ActivityAccess.requirement(pet, favorite).is_empty(): favorite = "seek"
+	hint.text = "Może „%s”?" % YARD[favorite][0]
+	for key in ActivityAccess.YARD_GAMES:
 		var button: Button = buttons[key]
-		grid.move_child(button, -1)
-		button.text = CAPTIONS[key]
-		var need := ActivityAccess.requirement(app.session.pet, key)
-		if not need.is_empty(): button.text += "\nĆwicz " + need
-		elif key == "resume": button.text += " " + str(mini(5, SkillRecords.read(app.session.storage.path, "cups2").score))
-		elif page == "suggestions":
-			var detail: String = DETAILS[key]
-			if key == "freestyle": detail = "20 s · wybierz finał" if SkillPlaySystem.known_dance_skills(app.session.pet).size() > 1 else "20 s · rytm"
-			if key == "frisbee":
-				var best: int = SkillRecords.read(app.session.storage.path, key).score
-				if best > 0: detail += " · rekord %d/10" % best
-			if key in ActivityAccess.OUTSIDE and not app.session.in_yard: detail += " · Podwórko"
-			button.text += "\n" + detail
-		elif key in ActivityAccess.OUTSIDE: button.text += "\nPodwórko"
-		button.accessibility_name = button.text.replace("\n", ". ")
+		var need := ActivityAccess.requirement(pet, key)
+		var detail: String = YARD[key][1] if need.is_empty() else "Ćwicz " + need + " → trening"
+		_show_row(button, detail)
+		button.accessibility_name = YARD[key][0] + ". " + detail
+		var compact := app.safe_rect.size.y < 670
+		button.custom_minimum_size.y = 54 if compact else 60
+		var row: GameRow = rows[button]
+		row.offset_top = 5 if compact else 8
+		row.offset_bottom = -row.offset_top
+		row.caption.add_theme_font_size_override("font_size", 14 if app.safe_rect.size.x < 370 else 16)
 		button.show()
 	scroll.scroll_vertical = 0
-	app._position_dialog(self, Vector2i(360, height))
+	app._position_dialog(self, Vector2i(374, 580))
 
 func _render_home() -> void:
 	var s := app.session
@@ -236,7 +184,7 @@ func _render_home() -> void:
 		if value > 0:
 			detail = {"passes": "Trafienia %d/3", "tug": "Wymiany %d/5", "cups": "Samodzielnie %d/3", "cups2": "Poziom %d/5", "freestyle": "Krótki układ %d/8"}[key] % value
 		var button: Button = home_buttons[key]
-		button.text = info[0] + "\n" + detail
+		_show_row(button, detail)
 		button.accessibility_name = info[0] + ". " + detail
 		button.show()
 	scroll.scroll_vertical = 0

@@ -13,6 +13,8 @@ const FOUR := [["figa","bruno","luna"],["figa","bruno","mika"],["figa","luna","m
 var design := preload("res://scripts/systems/course_design.gd").new()
 var route := {}
 const Field := preload("res://scripts/ui/club_field.gd")
+const NeighborArt := preload("res://scripts/ui/neighbor_art.gd")
+const DOG_COLORS := {"figa": "e5e0ff", "bruno": "ffe9cf", "luna": "deefe6", "mika": "ffe0df"}
 const GUESTS := {"sit": "post", "paw": "post", "stay": "figa", "come": "cat", "bow": "figa", "bark": "gardener", "spin": "figa", "lie": "luna", "roll": "bruno"}
 const INTRO := {
 	"relay": "Obserwuj pieska. Zmieńcie się przy piłce i podaj do obręczy.",
@@ -27,6 +29,7 @@ var run: Round
 var panel := PanelContainer.new()
 var rows := VBoxContainer.new()
 var field := Field.new()
+var dogs := HBoxContainer.new()
 var scroll := ScrollContainer.new()
 var grid := GridContainer.new()
 var title: Label
@@ -38,6 +41,7 @@ var back: Button
 var page := ""
 var second := ""
 var team_page := ""
+var invited := ""
 var who := ""
 var game := ""
 var command := ""
@@ -70,7 +74,7 @@ func setup(parent: GameUI) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(panel)
-	panel.add_theme_stylebox_override("panel", app._style(app.CREAM, 23, 12))
+	panel.add_theme_stylebox_override("panel", app._surface(24, 12))
 	panel.add_child(rows)
 	# Wrapped text is measured after the container gets its actual width.
 	panel.minimum_size_changed.connect(_fit, CONNECT_DEFERRED)
@@ -87,7 +91,7 @@ func setup(parent: GameUI) -> void:
 	header.add_child(leave)
 	rows.add_child(field)
 	field.run = run
-	subtitle = app._label("", 14, app.GREEN, true)
+	subtitle = app._label("", 14, app.ACCENT, true)
 	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	subtitle.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	rows.add_child(subtitle)
@@ -96,6 +100,8 @@ func setup(parent: GameUI) -> void:
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.custom_minimum_size = Vector2(0, 40)
 	rows.add_child(hint)
+	dogs.add_theme_constant_override("separation", 6)
+	rows.add_child(dogs)
 	scroll.size_flags_vertical = SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	rows.add_child(scroll)
@@ -113,7 +119,7 @@ func setup(parent: GameUI) -> void:
 		foot.add_child(b)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), Color("1b352d99"))
+	draw_rect(Rect2(Vector2.ZERO, size), Color("241e3b88"))
 
 func _fit() -> void:
 	if not visible: return
@@ -138,6 +144,11 @@ func _fit() -> void:
 		field.visible = play
 	else: field.show()
 
+func open_game(key: String) -> void:
+	if visible or key not in ActivityAccess.SOCIAL_GAMES: return
+	open()
+	if visible: _pick(key, revision)
+
 func open(academy := false, friend_id := "") -> void:
 	var s := app.session
 	if visible or not s.active or s.busy(false) or s.suspended or app.duet.visible: return
@@ -156,6 +167,9 @@ func open(academy := false, friend_id := "") -> void:
 	s.player_activity()
 	heard = run.cue_event
 	directory = academy
+	invited = ""
+	casual = false
+	run.hiding_memory.clear()
 	who = friend_id
 	second = ""
 	field.outside = s.in_yard
@@ -184,9 +198,13 @@ func close() -> void:
 func _clear() -> void:
 	revision += 1
 	buttons.clear()
-	for child in grid.get_children():
-		grid.remove_child(child)
-		child.queue_free()
+	for container in [dogs, grid]:
+		for child in container.get_children():
+			container.remove_child(child)
+			child.queue_free()
+	dogs.hide()
+	subtitle.show()
+	hint.custom_minimum_size.y = 40
 	scroll.scroll_vertical = 0
 	grid.columns = 2
 	subtitle.text = ""
@@ -195,6 +213,28 @@ func _clear() -> void:
 	back.text = "Wróć"
 	back.show()
 
+func _dog_shortcuts(pet: PetState) -> void:
+	dogs.show()
+	for dog in N.DOGS:
+		var b := app._button(N.NAMES[dog], _pick.bind(dog, revision))
+		b.accessibility_name = N.NAMES[dog] + ". " + N.LEVELS[N.level(pet, dog)]
+		b.tooltip_text = b.accessibility_name
+		b.custom_minimum_size.y = 72
+		b.add_theme_font_size_override("font_size", 13)
+		for state in ["normal", "hover", "pressed"]:
+			var color := Color(DOG_COLORS[dog])
+			if state == "hover": color = color.darkened(0.06)
+			var style := app._style(app.PRESSED if state == "pressed" else color, 15, 4)
+			style.content_margin_top = 48
+			b.add_theme_stylebox_override(state, style)
+		b.draw.connect(_draw_dog.bind(b, dog))
+		dogs.add_child(b)
+		buttons[dog] = b
+
+func _draw_dog(button: Button, dog: String) -> void:
+	button.draw_set_transform(Vector2(roundf(button.size.x / 2), 47))
+	NeighborArt.paint(button, dog, "sit", 0.0)
+	button.draw_set_transform(Vector2.ZERO)
 
 func _add(key: String, text: String, primary := false) -> Button:
 	var b := app._button(text, _pick.bind(key, revision), primary)
@@ -231,20 +271,16 @@ func _menu() -> void:
 			back.text = "Do zabaw"
 			var best := N.favorite(pet)
 			field.preview = best if not best.is_empty() else "figa"
-			subtitle.text = "Przy płocie"
-			hint.text = "Wybierz przyjaciela lub zaproś go do wspólnej gry."
-			_add("adventures","Nowe zabawy",true)
-			_add("tracks","Własny tor")
-			_add("neighbors","Przy płocie")
-			_add("party","W czwórkę")
-			_add("trios","W trójkę",true)
-			_add("games", "Wspólne gry")
+			subtitle.hide()
+			hint.custom_minimum_size.y = 0
+			hint.text = "Z kim chcesz się pobawić?"
+			_dog_shortcuts(pet)
+			for key in ActivityAccess.SOCIAL_GAMES: _add(key, N.title(key))
 			_add("stories","Historie")
-			_add("yard","Swobodna zabawa")
 			_add("academy", "Akademia")
 			_add("gardener","Ogrodniczka\nNasz ogródek")
 			for key in N.ALL:
-				if key == "gardener": continue
+				if key == "gardener" or key in N.DOGS: continue
 				_add(key, N.NAMES[key] + "\n" + N.LEVELS[N.level(pet, key)])
 		"friend":
 			title.text = N.NAMES[who]
@@ -257,16 +293,12 @@ func _menu() -> void:
 				if who == "gardener" and rel.has("flower"): hint.text = "Ostatnio rozkwitł " + ["żółty tulipan.", "różowy kwiat.", "niebieski len."][int(rel.flower)]
 			var reply := Friends.reply(pet,who)
 			if not reply.is_empty(): hint.text = reply
-			if who == "mika":
-				hint.text = Dev.MIKA[Dev.mentor(pet)]+" "+["Przywitajcie się.","Podaj jej zabawkę.","Pokaż jej sztuczkę.","Spróbujcie pokonać płotek.","Zaproście jeszcze kogoś.","Zabawmy się razem!"][Dev.mentor(pet)]
-				_add("coach","Gloria trenerką",true)
 			for id in Friends.EPISODES:
 				if Friends.EPISODES[id].who==who: _add("episode_"+id,Friends.EPISODES[id].title)
 			if who == "gardener": _add("garden","Nasz ogródek",true)
 			if who in N.DOGS:
-				var chosen := Growth.preference(pet, who)
-				_add("offer", "Zaproszenie\n" + N.title(chosen), true)
-				if chosen != "roam": _add("roam", "Swobodna zabawa")
+				for key in ActivityAccess.SOCIAL_GAMES:
+					_add(key, N.title(key), key == "seek")
 			if who in Growth.STORIES:
 				var part := Growth.chapter(pet, who)
 				_add("story", "Historia\n" + ("Ukończona" if part >= 3 else "Rozdział %d" % (part+1))).disabled = part >= 3
@@ -276,9 +308,6 @@ func _menu() -> void:
 			var key: String = N.SCENARIOS[who]
 			if key in N.COMMANDS or TrainingSystem.unlock_reason(pet, key).is_empty():
 				_add("scenario", "Ćwicz · " + str(N.COMMANDS.get(key, TrainingSystem.LABELS.get(key, ""))))
-			if who in N.DOGS:
-				for k in N.LIKES[who]: _add(k, N.GAMES[k])
-				for k in Growth.EXTRAS: _add(k, N.title(k))
 			if N.level(pet, who) >= 4: _add("ritual", N.RITUALS[who])
 		"bond":
 			title.text = N.NAMES[who]
@@ -408,6 +437,10 @@ func _menu() -> void:
 			grid.columns = 1
 			field.preview = "figa"
 			field.companion = "luna"
+			if not invited.is_empty():
+				field.preview = invited
+				field.companion = ""
+				subtitle.text = N.NAMES[invited] + " już czeka. Kogo zaprosić?"
 			if game=="party":
 				for i in FOUR.size():
 					var trio: Array = FOUR[i]
@@ -415,6 +448,7 @@ func _menu() -> void:
 			else:
 				for i in TEAMS.size():
 					var duo: Array = TEAMS[i]
+					if not invited.is_empty() and invited not in duo: continue
 					if game=="coach" and "mika" not in duo: continue
 					_add("team_"+str(i),N.NAMES[duo[0]]+" i "+N.NAMES[duo[1]])
 		"games":
@@ -442,9 +476,9 @@ func _menu() -> void:
 			grid.columns = 1
 			_add("start", "Zaczynamy", true)
 			_add("casual", "Bez punktów" if not casual else "Bez punktów ✓ · włącz ocenę")
-			if game in ["relay", "mirror", "seek"]:
+			if game in ["relay", "mirror", "seek", "detect"]:
 				_add("turn", "Zamień role" if not swapped else "Przywróć role")
-				if swapped: hint.text = {"mirror": "Ty wybierasz sztuczki, a drugi pies je powtarza.", "seek": "Najpierw chowasz swojego pieska.", "relay": "Zmieniamy kolejność przy piłce."}[game]
+				if swapped: hint.text = {"detect": "Zamieniamy przewodnika i właściciela śladów.", "mirror": "Ty wybierasz sztuczki, a drugi pies je powtarza.", "seek": "Najpierw chowasz swojego pieska.", "relay": "Zmieniamy kolejność przy piłce."}[game]
 			tempo.show()
 			_tempo_label()
 		"academy", "advanced":
@@ -501,7 +535,7 @@ func _back() -> void:
 		"team": page = team_page
 		"chapter": page = return_page
 		"bond","garden": page = "friend"
-		"partner": page = "games"
+		"partner": page = "hub" if game == "seek" else "games"
 		"ready": page = return_page
 		"round":
 			field.reset_input()
@@ -512,11 +546,22 @@ func _back() -> void:
 			_stop_music()
 			app._refresh()
 	if page == "hub": who = ""
+	if page == "friend" and not invited.is_empty(): who = invited
 	_menu()
 
 func _pick(key: String, stamp: int) -> void:
 	if stamp != revision or not visible: return
 	if page == "round":
+		if key == "change" and run.phase == "result":
+			run.abort(app.session)
+			field.reset_input()
+			who = ""
+			second = ""
+			invited = ""
+			team_page = "hub"
+			page = "partner" if game == "seek" else "team"
+			_menu()
+			return
 		if key == "photo":
 			_photo()
 			return
@@ -574,6 +619,7 @@ func _pick(key: String, stamp: int) -> void:
 		game = "outing"
 		_start()
 		return
+	if key in ActivityAccess.SOCIAL_GAMES: invited = who if page == "friend" else ""
 	if Round.group_game(key):
 		team_page = page
 		game = key
@@ -752,9 +798,10 @@ func _sync() -> void:
 		"result":
 			if game != "story" or not run.saved: choices = [["again", "Jeszcze raz"]]
 			elif Growth.chapter(app.session.pet,who) < 3: choices = [["next","Dalej"]]
-			if game in ["mirror", "relay", "seek"]: choices.append(["swap", "Zamień role"])
+			if game in ActivityAccess.SOCIAL_GAMES: choices.append(["change","Zmień ekipę"])
+			if game in ["mirror", "relay", "seek", "detect"]: choices.append(["swap", "Zamień role"])
 			if run.saved and app.session.in_yard: choices.append(["photo","Zrób zdjęcie"])
-			if not run.replay_suggestion.is_empty() and run.replay_suggestion != game:
+			if run.replay_suggestion in ActivityAccess.SOCIAL_GAMES and run.replay_suggestion != game:
 				choices.append(["suggest", "Propozycja\n" + N.title(run.replay_suggestion)])
 	if run.request_hint: choices.append(["guide","Pokaż ruch"])
 	if run.offer_help(): choices.append(["rescue","Pomóż"])

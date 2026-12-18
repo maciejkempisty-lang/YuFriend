@@ -47,11 +47,11 @@ func offer(id: String) -> bool:
 	station_id = id
 	title.text = RoomLayout.YARD_STATIONS[id].label
 	if id == "course":
-		primary.text = "Spokojny tor"
+		primary.text = "Trening"
 		secondary.text = "Na czas"
 	elif id.begins_with("bush_"):
 		primary.text = "Szukaj"
-		secondary.text = "Chowanka"
+		secondary.text = "Chowany"
 	elif id in ["puddle", "sprinkler"]:
 		primary.text = "Pluskaj" if id == "puddle" else "Zraszaj"
 		secondary.text = "Kąpiel" if app.session.bath_readiness().is_empty() else "Pielęgnacja"
@@ -82,13 +82,13 @@ func _activate(use_secondary: bool) -> void:
 	var accepted := _available(id)
 	close()
 	if not accepted: return
-	if not use_secondary: app._room_care_action("yard_" + id)
+	if id == "course" and use_secondary: app._choose_play("agility")
+	elif not use_secondary: app._room_care_action("yard_" + id)
 	elif id.begins_with("bush_"): app._show_yard_games()
 	elif id in ["puddle", "sprinkler"]:
 		if secondary.text == "Kąpiel" and app.session.bath_readiness().is_empty(): app._show_bath()
 		else: app._show_grooming()
 	elif id == "fetch": OutdoorPanels.command(app)
-	elif id == "course": app.session.timed_course.start(app.session)
 
 func _unhandled_key_input(event: InputEvent) -> void:
 	if visible and event.is_action_pressed("ui_cancel"):

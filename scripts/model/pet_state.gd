@@ -104,6 +104,9 @@ static func initial_social() -> Dictionary:
 
 static func valid_social(value: Variant) -> bool:
 	if not value is Dictionary: return false
+	if value.has("bobik"):
+		var memory: Variant = value.bobik
+		if not memory is Dictionary or memory.get("first") not in ["gloria","bobik"] or memory.get("spot") not in ["rug","window"] or not memory.get("wait") is bool: return false
 	if value.has("activities") and not SharedActivities.valid(value.activities): return false
 	if value.has("friends_memory") and not preload("res://scripts/systems/friend_memories.gd").valid(value.friends_memory): return false
 	if value.has("style") and not preload("res://scripts/systems/character_style.gd").valid(value.style): return false

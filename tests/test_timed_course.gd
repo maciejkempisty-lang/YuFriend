@@ -48,7 +48,7 @@ func _initialize() -> void:
  check(not s.timed_course.active() and s.timed_course.stars == 3, 'clean finish three stars')
  check(s.pet.skills == skills and s.pet.needs.energy == energy - 3, 'no training progression or duplicate energy cost')
  check(s.pet.milestones.has('timed_course'), 'first finish memory')
- var record := SkillRecords.read(s.storage.path, 'agility')
+ var record := SkillRecords.read(s.storage.path, 'agility_87')
  check(record.seconds > 0 and record.stars == 3, 'record persists')
  var bond := s.pet.bond
  var games: int = s.pet.social.games.ball
@@ -59,7 +59,7 @@ func _initialize() -> void:
   route(s, errors)
   check(s.timed_course.mistakes == errors and s.timed_course.stars == (2 if errors == 1 else 1), 'penalties grade completed course')
   check(s.pet.bond == bond, 'shared reward cooldown')
-  check(SkillRecords.read(s.storage.path, 'agility').seconds == record.seconds, 'slower round preserves record')
+  check(SkillRecords.read(s.storage.path, 'agility_87').seconds == record.seconds, 'slower round preserves record')
  s.timed_course.start(s)
  s.timed_course.advance(s, 3.01)
  s.destination_reached()

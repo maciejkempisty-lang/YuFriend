@@ -204,14 +204,19 @@ func _process(delta: float) -> void:
 			f = Vector2(0.78, 0.57)
 			height_unit *= 0.67
 			clip = "sniff"
-			if step == "search": guest.hide()
+			if step == "search":
+				guest.hide()
+				if run.excluded >= 0:
+					g.x = lerpf(0.22, (run.excluded+0.5)/3, minf(1,run.time*3))
+					g.y += 0.10 * minf(1,run.time*3)
 			if step == "cover": pose = "sit"
 			if step == "flower": f = Vector2((run.clue + 0.5) / 3, 0.64)
 			if m in ["found", "hide", "sniff"] and not run.places.is_empty():
 				var p := (float(run.places.back()) + 0.5) / 3
 				if m == "hide":
 					g = Vector2(0.22, 0.57).lerp(Vector2(p, 0.83), minf(1, u * 2.5))
-					f.x = lerpf(0.78, p, clampf((u - 0.35) / 0.65, 0, 1))
+					var first := (run.first_check + 0.5)/3.0 if run.first_check >= 0 else 0.78
+					f.x = lerpf(0.78, first, minf(1,u/0.53)) if u < 0.53 else lerpf(first,p,(u-0.53)/0.47)
 					pose = "sniff"
 				else:
 					g.x = lerpf(0.22, p, u)
@@ -451,7 +456,10 @@ func _props() -> void:
 					var offset := Vector2(d + motion, -12 if d == 0 else -1)
 					front.draw_circle(at + offset, 17, Color("45754c"))
 					front.draw_circle(at + offset - Vector2(0, 4), 13, Color("83a94c"))
-				if hint: _paw(at, GOLD, 0.95)
+				if run.phase == "search" and i == run.excluded:
+					front.draw_line(at-Vector2(7,7), at+Vector2(7,7), Color.WHITE,3)
+					front.draw_line(at-Vector2(-7,7), at+Vector2(-7,7), Color.WHITE,3)
+				if hint: _signal_friend(at, motion)
 			elif run.phase == "scent":
 				var active: bool = i == run.sequence[run.turn] and run.clue_visible()
 				_stamp(at, 0 if active else 1 + (i % 2))
@@ -496,6 +504,24 @@ func _props() -> void:
 			front.draw_circle(h + Vector2(-4, 0), 6, pink)
 			front.draw_circle(h + Vector2(4, 0), 6, pink)
 			front.draw_colored_polygon(PackedVector2Array([h + Vector2(-10, 1), h + Vector2(10, 1), h + Vector2(0, 12)]), pink)
+
+func _signal_friend(at: Vector2, sway: float) -> void:
+	var tip := at + Vector2(sway,-29)
+	match run.guest:
+		"figa":
+			var end := tip + Vector2(12+sway*2,-16)
+			front.draw_line(tip,end,Color("713d2d"),10)
+			front.draw_line(tip,end,Color("ee8f42"),6)
+			front.draw_circle(end,4,Color("fff3dc"))
+		"bruno":
+			for i in 3: _paw(at + Vector2(i*12-12,12+i*7), GOLD, 0.56)
+		"mika":
+			for x in [-6,6]:
+				front.draw_circle(tip+Vector2(x,1),6,Color("fff4de"))
+				front.draw_circle(tip+Vector2(x+sway,1),3,Color("433032"))
+		"luna":
+			front.draw_colored_polygon(PackedVector2Array([tip+Vector2(-8,2),tip+Vector2(-4,-18),tip+Vector2(8,2)]),Color("f9dfc3"))
+			front.draw_line(tip,tip-Vector2(3,10),Color("cb7867"),4)
 
 func _lesson_marks() -> void:
 	var l := run.lesson

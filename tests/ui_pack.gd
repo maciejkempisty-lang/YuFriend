@@ -22,6 +22,13 @@ func shot(label: String) -> void:
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("/tmp/yuf-pack-%s-%d.png" % [label, width])
 
+# Retired pages still render old rounds and records, but have no visible shortcut.
+func archived(key: String) -> void:
+	var c := app.club
+	check(not c.buttons.has(key), "retired shortcut hidden " + key)
+	c._pick(key,c.revision)
+	await frames()
+
 func press(key: String) -> void:
 	var c := app.club
 	if not c.buttons.has(key):
@@ -105,7 +112,7 @@ func _run() -> void:
 			s.pet.needs.energy = 90.0
 			s.pet.social.last_reward_at = 0.0
 			c.open()
-			await press("trios")
+			await archived("trios")
 			if game=="triangle":
 				await shot("trios")
 				fits("trios")
@@ -186,7 +193,7 @@ func _run() -> void:
 			c.close()
 			check(not c.dancing and not c.field.buddy.visible,"closed")
 		c.open()
-		await press("trios")
+		await archived("trios")
 		await press("band")
 		await press("team_2")
 		await press("start")

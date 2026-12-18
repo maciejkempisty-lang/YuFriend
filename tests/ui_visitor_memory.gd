@@ -27,6 +27,11 @@ func run() -> void:
 	app._select_tab("journal")
 	await process_frame
 	await process_frame
+	check(app.visitor_album_toggle.is_visible_in_tree() and not app.visitor_album_status.visible, "friend list starts collapsed to keep memories near the top")
+	app.visitor_album_toggle.pressed.emit()
+	await process_frame
+	await process_frame
+	check(app.visitor_album_status.is_visible_in_tree(), "expand the saved visitor list")
 	check(app.visitor_album_status.text.contains("Pierwsze spokojne spotkanie"), "album shows saved familiarity")
 	check(app.visitor_album_status.text.contains("Jeszcze się nie poznali"), "unknown guests stay unknown")
 	check(app.visitor_album_status.get_global_rect().end.x <= 320, "status fits narrow screen")
@@ -35,6 +40,8 @@ func run() -> void:
 	check(texture != null and texture.get_width() > 0, "generated illustration loads")
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png("/tmp/yuf-memory-album.png")
+	app.visitor_album_toggle.pressed.emit()
+	check(not app.visitor_album_status.visible and app.journal_list.visible, "collapse visitors without removing the journal")
 	app._select_tab("care")
 	app.session.change_yard(true)
 	app.session.visitors.start(app.session, "cat")

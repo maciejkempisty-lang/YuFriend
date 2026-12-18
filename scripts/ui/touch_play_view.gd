@@ -160,7 +160,10 @@ func _process(delta: float) -> void:
 	if model.kind == "tug" and _last_phase != model.phase and model.phase in ["warning", "demo_warning"]:
 		effect.emit("ui")
 	if model.phase == "result": clip = "tail_wag_stand" if model.success else "head_tilt_stand"
-	if model.kind == "frisbee" and (model as SkillPlaySystem).disk_attached(): clip = "treat_take_stand"
+	if model.kind == "frisbee":
+		var disc := model as SkillPlaySystem
+		if disc.disk_attached(): clip = "treat_take_stand"
+		elif disc.phase == "flight" and not disc.jumped and absf(disc.elapsed-disc.jump_target()) < 0.22: clip = "play_bow"
 	if _last_phase != model.phase or _last_kind != model.kind or (clip != _last_dance_clip if model.kind == "freestyle" else (puppy.current != clip and puppy.pending != clip)):
 		_last_dance_clip = clip
 		_last_phase = model.phase
@@ -427,11 +430,23 @@ func _draw_yard_game() -> void:
 		draw_circle(center + Vector2(25, -22), 8, Color("d78952"))
 		if game.phase == "bow": draw_string(font, Vector2(12, 28), "TERAZ!", HORIZONTAL_ALIGNMENT_CENTER, size.x - 24, 20, Color("fff5d8") if night else Color("244f3d"))
 	elif game.kind == "frisbee":
+		var preview := game.phase == "aim" and game.held and game.throw_preview
+		if preview or game.phase in ["practice", "flight", "land", "result"]:
+			for i in range(1,21):
+				var dot := game.disk_position_at(i/21.0)*size
+				draw_circle(dot,3,Color("3a5249"))
+				draw_circle(dot,2,Color("fff1c8"))
+			if game.phase == "flight" and not game.disk_attached():
+				var floor_point := Vector2(game.disk_point().x*size.x,0.84*size.y)
+				draw_line(floor_point-Vector2(12,0),floor_point+Vector2(12,0),Color("27483b88"),5)
+				var remaining := game.jump_target() - game.elapsed
+				if not game.jumped and absf(remaining)<0.20:
+					draw_arc(game.dog_point()*size-Vector2(0,20),37,0,TAU,32,Color("fffad4"),4,true)
 		if game.phase in ["land", "result"] and game.jumped:
 			var spot := game.disk_position_at(clampf((game.jump_at + 0.3) / game.flight_duration(), 0, 1)) * size
 			draw_circle(spot, 8, Color("794021"))
 			draw_circle(spot, 5, Color("ffce7e"))
-		if game.phase in ["flight", "land", "result", "practice"]:
+		if preview or game.phase in ["flight", "land", "result", "practice"]:
 			var target := game.disk_position_at(game.catch_progress()) * size
 			draw_arc(target, 22, 0, TAU, 32, Color("f7f3ce"), 3, true)
 	if game.phase == "result" and not game.drill:
@@ -489,7 +504,7 @@ func _draw_disk() -> void:
 			var contact := game.disk_position_at(game.catch_at / game.flight_duration()) * size
 			point = contact.lerp(point, clampf((game.elapsed - game.catch_at) / 0.10, 0, 1))
 	elif game.phase in ["land", "result"]:
-		point = Vector2(0.78, 0.82) * size
+		point = Vector2(game.disk_position_at(1.0).x, 0.82) * size
 	prop_layer.draw_set_transform(point, 0.12 if game.disk_attached() else game.elapsed * 3, Vector2(1, 0.4))
 	prop_layer.draw_circle(Vector2.ZERO, 15, Color("f3c565"))
 	prop_layer.draw_arc(Vector2.ZERO, 11, 0, TAU, 32, Color("9a613b"), 3, true)

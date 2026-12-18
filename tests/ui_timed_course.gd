@@ -50,7 +50,7 @@ func run() -> void:
   app.app_foreground = true
   app.room.overview = false
   check(app.yard_menu.offer('course'), 'course offers two modes')
-  check(app.yard_menu.primary.text == 'Spokojny tor' and app.yard_menu.secondary.text == 'Na czas', 'both modes labelled')
+  check(app.yard_menu.primary.text == 'Trening' and app.yard_menu.secondary.text == 'Na czas', 'both modes labelled')
   app.yard_menu.secondary.pressed.emit()
   check(app.session.timed_course.active() and not app.session.course.active(), 'menu starts separate timed mode')
   until('cue')
@@ -78,7 +78,7 @@ func run() -> void:
   check(app.session.timed_course.stars == 3 and app.session.pet.skills.stay.attempts == 0, 'clean finish without training attempt')
   var result: AcceptDialog
   for child in app.get_children():
-   if child is AcceptDialog and child.title == 'Agility na czas': result = child
+   if child is AcceptDialog and child.title == 'Tor na czas': result = child
   check(result != null and result.visible and app.safe_rect.encloses(Rect2(Vector2(result.position), Vector2(result.size))), 'result dialog fits')
   await RenderingServer.frame_post_draw
   root.get_texture().get_image().save_png('/tmp/yuf-timed-result-%d.png' % width)

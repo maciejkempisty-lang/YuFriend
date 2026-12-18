@@ -14,6 +14,7 @@ static func panel(app: GameUI, title: String) -> Dictionary:
 	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(box)
 	app.add_child(dialog)
+	app._prepare_card_dialog(dialog)
 	dialog.visibility_changed.connect(func():
 		if not dialog.visible: dialog.queue_free())
 	app._position_dialog(dialog, Vector2i(300, 420))
@@ -21,7 +22,7 @@ static func panel(app: GameUI, title: String) -> Dictionary:
 
 static func bond(app: GameUI) -> void:
 	var ui := panel(app, "Nasza więź")
-	ui.box.add_child(app._label(BondLevels.summary(app.session.pet), 18, app.INK, true))
+	ui.box.add_child(app._label(BondLevels.summary(app.session.pet), 18, app.BOND_INK, true))
 	var detail := app._label(BondLevels.detail(app.session.pet, app.session._local_now()), 13, app.MUTED)
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	ui.box.add_child(detail)

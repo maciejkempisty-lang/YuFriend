@@ -153,10 +153,13 @@ func describe(game: GameSession, visible_delta: float = 0.0) -> Dictionary:
 		_quiet_index = 0
 		_quiet_left = QUIET_SECONDS
 	var words: Array = THOUGHTS.get(mood, THOUGHTS.calm)
+	if game.in_yard and mood == "curious":
+		words = ["Tyle tu zapachów! Kto tędy przebiegał?", "", ""]
 	var quiet: Array = memories.slice(0, 1)
 	quiet.append({"kind": "thought", "text": words[0], "action": words[1], "label": words[2]})
 	for quirk in pet.life.discovered:
-		quiet.append({"kind": "thought", "text": QUIRKS[quirk], "action": "", "label": ""})
+		var line: String = "Ciekawe, co się dzieje za płotem…" if game.in_yard and quirk == "window_watch" else QUIRKS[quirk]
+		quiet.append({"kind": "thought", "text": line, "action": "", "label": ""})
 	if BondLevels.heart(pet) >= 2:
 		quiet.append({"kind": "thought", "text": BondLevels.thought(pet), "action": "pet", "label": "Pogłaszcz"})
 	quiet.append_array(memories.slice(1))

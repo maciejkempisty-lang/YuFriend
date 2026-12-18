@@ -3,6 +3,12 @@ extends RefCounted
 
 # Original, shared line icons. Rasterize once at 4x for crisp high-DPI UI.
 const PATHS := {
+	"chevron": '<path d="m9 5 7 7-7 7"/>',
+	"collapse": '<path d="m5 15 7-7 7 7"/>',
+	"expand": '<path d="m5 9 7 7 7-7"/>',
+	"calendar": '<rect x="3" y="5" width="18" height="16" rx="4"/><path d="M7 3v4m10-4v4M3 10h18m-12 5 2 2 4-4"/>',
+	"friends": '<circle cx="9" cy="8" r="4"/><path d="M2 20v-1a7 6 0 0 1 14 0v1M16 5a4 4 0 0 1 0 7m2 3a5 5 0 0 1 4 5"/>',
+	"camera": '<path d="M4 7h3l2-3h6l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/><circle cx="12" cy="13" r="4"/>',
 	"rope": '<path d="M4 20 9 15m6-6 5-5M4 16l4 4M16 4l4 4M7 12l5-5a3 3 0 0 1 4 4l-5 5a3 3 0 0 1-4-4zm3-3 5 5"/>',
 	"cups": '<path d="M4 16 6 6h12l2 10M5 12h14M3 16h18v3H3z"/>',
 	"music": '<path d="M9 17V6l11-3v12M9 10l11-3"/><ellipse cx="6" cy="17" rx="3" ry="2.5"/><ellipse cx="17" cy="15" rx="3" ry="2.5"/>',
@@ -41,6 +47,46 @@ const PATHS := {
 	"check": '<path d="m5 12 4 4L19 6"/>'
 }
 static var _cache: Dictionary = {}
+
+# Share illustrations across care actions, home games and yard suggestions.
+const ART := {
+	"seek": '<path fill="#79c093" d="M5 20a4 4 0 0 1-1-8 5 5 0 0 1 9-4 5 5 0 0 1 7 6q4 5-2 6Z"/><path fill="#e1a15e" d="M7 12Q4 7 7 4l4 4q6-1 6 6l-9 1Z"/><circle cx="11" cy="11" r="1" fill="#39324a"/><path fill="#b5de89" d="M3 19q-2-9 6-5 5-5 8 1 7-1 4 5H5Z"/>',
+	"detect": '<path d="m15 15 6 6" stroke-width="4"/><circle fill="#9adbd7" cx="10" cy="10" r="8"/><path fill="#fff4dd" stroke-width="1" d="M7 12q3-6 6 0c2 4-8 4-6 0Z"/><path d="M6 9V8m4-1V6m4 3V8" stroke-width="2"/>',
+	"balloon": '<path d="M12 16q-5 3 0 6M10 17l2-4 2 4Z" fill="#c37097"/><path d="M19 8c0 4-5 8-7 8S5 12 5 8a7 7 0 1 1 14 0Z" fill="#f28883"/><path stroke="#fff5dc" stroke-width="2" d="M8 8q0-3 3-4"/>',
+	"bowl": '<path fill="#cb8351" d="M5 13c-3-4 0-7 3-6 0-4 6-5 7-1 4-1 6 3 4 7Z"/><path fill="#ff9573" d="M5 11h14l2 8q0 1-2 1H5q-2 0-2-1Z"/><path d="M4 11h16" stroke-width="2.2"/><path fill="#fff5c7" stroke="none" d="M12 15c2-3 5 0 0 3-5-3-2-6 0-3"/>',
+	"moon": '<path fill="#a699ff" d="M18 16A10 10 0 0 1 8 3.5a9.3 9.3 0 1 0 12.5 12.3Z"/><path fill="#ffcd5c" d="m16 2 1.6 3.6L21 7l-3.4 1.4L16 12l-1.6-3.6L11 7l3.4-1.4Z"/>',
+	"sun": '<circle cx="12" cy="12" r="6" fill="#ffca55"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/>',
+	"brush": '<path fill="#f3bf83" d="m12 11 6-8a2.1 2.1 0 0 1 3 3l-8 6Z"/><g transform="rotate(42 10 14)"><path fill="#78dbc9" d="M4 13h12v6H4z"/><path d="M7 16v3m3-3v3m3-3v3"/><rect x="3" y="9" width="14" height="5" rx="2" fill="#4fc1bb"/></g>',
+	"ball": '<circle cx="12" cy="12" r="9.5" fill="#ffb34e"/><path fill="#fff7df" d="M3 9a9.5 9.5 0 0 1 4-5c0 7 6 13 13 13a9.5 9.5 0 0 1-5 4C8 19 5 15 3 9Z"/><path fill="#fff7df" d="M14 3a9 9 0 0 0 7 7l-2 3a12 12 0 0 1-8-10Z"/>',
+	"heart": '<path fill="#ff819a" d="M12 21S2 15 2 8.5c0-6 7-7 10-2.7C15 1.5 22 2.5 22 8.5 22 15 12 21 12 21Z"/><path stroke="#fff" d="M6 9q0-2 2-2"/>',
+	"rope": '<g transform="rotate(-40 12 12)"><path fill="#fac984" d="M2 7l5 3h10l5-3v10l-5-3H7l-5 3Z"/><path fill="#ff8869" d="M7 8h10v8H7z"/><path d="m8 15 3-6m1 6 3-6"/></g>',
+	"paw": '<g fill="#5bc8ac"><path d="M12 10c-3 0-8 6-7 9 1 4 5 1 7 1s6 3 7-1c1-3-4-9-7-9Z"/><ellipse cx="4" cy="10" rx="2" ry="3"/><ellipse cx="9" cy="5" rx="2" ry="3"/><ellipse cx="15" cy="5" rx="2" ry="3"/><ellipse cx="20" cy="10" rx="2" ry="3"/></g>',
+	"cups": '<path fill="#7cc2ff" d="M5 17 7 4h10l2 13Z"/><path stroke="#fff" d="M10 7 9 12"/><rect fill="#6495ec" x="3" y="16" width="18" height="4" rx="2"/>',
+	"music": '<path fill="#b9a2ff" d="M9 17V6l12-3v12h-2V8L11 10v7Z"/><g fill="#9580f4"><ellipse cx="7" cy="18" rx="4" ry="3"/><ellipse cx="17" cy="16" rx="4" ry="3"/></g>',
+	"bubbles": '<circle fill="#8adcf7" cx="9" cy="14" r="7"/><path d="M5 14q0-3 3-4" stroke="#fff"/><circle fill="#c6a9ff" cx="17" cy="6" r="4"/><circle fill="#ffc5d9" cx="20" cy="16" r="2"/>',
+	"disc": '<g transform="rotate(-18 12 12)"><path fill="#ee7953" d="M2 11h20v3c0 6-20 6-20 0Z"/><ellipse fill="#ffba59" cx="12" cy="11" rx="10" ry="4"/><ellipse cx="12" cy="11" rx="5" ry="1.5" fill="#fff2b6" stroke="none"/></g>',
+	"course": '<path fill="#8cdacb" d="M3 20V4h3v16m12 0V4h3v16"/><rect x="2" y="8" width="20" height="5" rx="1" fill="#ffcd61"/><path d="M1 20h7m8 0h7M9 9l-2 3m7-3-2 3m7-3-2 3"/>',
+}
+
+static func toggle(on: bool, disabled: bool) -> Texture2D:
+	var key := "switch_%s_%s" % [on, disabled]
+	if _cache.has(key): return _cache[key]
+	var track := "6445bd" if on else "868097"
+	if disabled: track = "c9c4d6"
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="38" height="22"><rect width="38" height="22" rx="11" fill="#%s"/><circle cx="%d" cy="11" r="8" fill="white"/></svg>' % [track, 27 if on else 11]
+	var bitmap := Image.new()
+	if bitmap.load_svg_from_string(svg) != OK: return null
+	_cache[key] = ImageTexture.create_from_image(bitmap)
+	return _cache[key]
+
+static func illustration(key: String) -> Texture2D:
+	if not ART.has(key): return texture(key)
+	if _cache.has(key): return _cache[key]
+	var svg := '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 24 24"><g fill="none" stroke="#39324a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">%s</g></svg>' % ART[key]
+	var bitmap := Image.new()
+	if bitmap.load_svg_from_string(svg) != OK: return texture(key)
+	_cache[key] = ImageTexture.create_from_image(bitmap)
+	return _cache[key]
 
 # Nunito lacks U+2665. Supply just the heart so existing labels and Album
 # entries keep their original text and use the same icon on every platform.

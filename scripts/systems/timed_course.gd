@@ -21,19 +21,53 @@ var missed := false
 var stars := 0
 var settled := false
 var feedback := ""
+var practice := -1
+var hardest := 0
+var worst_error := -1.0
+var splits := []
+var taps := []
+var previous := []
+var ghost := []
+var show_ghost := true
+var split_start := 0.0
+const TARGETS := [1.50,1.25,1.45]
+const GUIDE := ["Przesuń po zygzaku", "Stuknij przy płotku", "Przytrzymaj i puść"]
+func contact() -> float: return CUE_AT if longer else TARGETS[segment]
+
+# Approximate the saved run along the actual course, including the recorded
+# wait before each command. No extra movement or collision is simulated.
+func ghost_point() -> Vector2:
+	if not active() or not show_ghost or longer or practice>=0 or previous.size()!=3 or ghost.size()!=3 or elapsed<=0: return Vector2.INF
+	var t := elapsed
+	for i in 2:
+		var start: Vector2 = YardCourse.PATH[0] if i==0 else YardCourse.PATH.back()
+		var delay: float = TARGETS[i] + WINDOW + (PENALTY if absf(ghost[i]-TARGETS[i])>WINDOW else 0.0)
+		if t < delay: return start
+		if t < previous[i]:
+			var progress := clampf((t-delay)/maxf(0.01,previous[i]-delay),0,1)
+			if i==0:
+				var pos := progress*(YardCourse.PATH.size()-1)
+				var j := mini(YardCourse.PATH.size()-2, floori(pos))
+				return YardCourse.PATH[j].lerp(YardCourse.PATH[j+1],pos-j)
+			if progress<0.58: return start.lerp(YardCourse.LANDING,progress/0.58)-Vector2(0,60*sin(PI*progress/0.58))
+			return YardCourse.LANDING.lerp(YardCourse.PODIUM,(progress-0.58)/0.42)
+		t -= previous[i]
+	return YardCourse.PODIUM
 
 func active() -> bool: return not phase.is_empty()
 func can_cue() -> bool: return phase == "cue" and not judged
 func cancel() -> void:
 	phase = ""
 	phase_time = 0
-func start(s: GameSession, extended := false) -> bool:
+func start(s: GameSession, extended := false, drill := -1) -> bool:
+	if drill < -1 or drill > 2 or active(): return false
 	var reason := s.course.readiness(s)
 	if not reason.is_empty():
 		s.say(reason)
 		return false
 	var before := s.pet.to_dict()
-	NeedsSystem.change(s.pet, {"energy": -3, "hygiene": -2})
+	practice = drill
+	if practice < 0: NeedsSystem.change(s.pet, {"energy": -3, "hygiene": -2})
 	if not s.flush():
 		s.pet = PetState.from_dict(before)
 		return false
@@ -42,7 +76,13 @@ func start(s: GameSession, extended := false) -> bool:
 	s._follow_target = Vector2.INF
 	s.player_activity()
 	elapsed = 0
-	segment = 0
+	segment = maxi(0,practice)
+	split_start = 0.0
+	worst_error = -1
+	splits = []
+	taps = []
+	previous = SkillRecords.course_trace(s.storage.path, "splits") if not extended else []
+	ghost = SkillRecords.course_trace(s.storage.path, "taps") if not extended else []
 	step = 0
 	longer = extended
 	inputs = 0
@@ -57,7 +97,7 @@ func start(s: GameSession, extended := false) -> bool:
 	s.activity_left = 0
 	s.clip_requested.emit("idle")
 	s.attention_requested.emit(false)
-	s.say("Tor na czas! Naciśnij komendę, gdy kółko dotrze do jasnego pola. Każdy błąd to 1,5 s postoju.")
+	s.say("Gest na pasku lub komenda w jasnym polu. Błąd to 1,5 s postoju." if practice<0 else "Ćwiczenie · " + GUIDE[segment] + " · bez rekordu")
 	s.changed.emit()
 	return true
 func _set_phase(value: String) -> void:
@@ -68,6 +108,9 @@ func _move(s: GameSession, point: Vector2) -> void:
 	s.destination_requested.emit(point)
 	s.clip_requested.emit("run")
 func _offer(s: GameSession) -> void:
+	if segment > 0 and practice < 0:
+		splits.append(elapsed-split_start)
+		split_start = elapsed
 	judged = false
 	missed = false
 	feedback = ""
@@ -77,9 +120,14 @@ func _offer(s: GameSession) -> void:
 func cue(s: GameSession) -> bool:
 	if not can_cue() or not s.course.safe(s): return false
 	inputs += 1
-	precision += absf(phase_time - CUE_AT)
+	taps.append(phase_time)
+	var error := absf(phase_time - contact())
+	precision += error
+	if error > worst_error:
+		worst_error = error
+		hardest = segment
 	judged = true
-	missed = absf(phase_time - CUE_AT) > WINDOW + 0.000001
+	missed = absf(phase_time - contact()) > WINDOW + 0.000001
 	if missed:
 		mistakes += 1
 		if tip.is_empty(): tip = COMMANDS[segment] + " — poczekaj chwilę na jasne pole."
@@ -119,9 +167,12 @@ func advance(s: GameSession, delta: float) -> void:
 			return
 		if phase == "countdown" and phase_time >= 3:
 			_set_phase("approach")
-			_move(s, YardCourse.PATH[0])
-		elif phase == "cue" and phase_time >= CUE_AT + WINDOW:
+			_move(s, [YardCourse.PATH[0],YardCourse.PATH.back(),YardCourse.PODIUM][segment])
+		elif phase == "cue" and phase_time >= contact() + WINDOW:
 			if not judged:
+				taps.append(0.0)
+				hardest = segment
+				worst_error = INF
 				judged = true
 				missed = true
 				mistakes += 1
@@ -134,6 +185,11 @@ func advance(s: GameSession, delta: float) -> void:
 		elif phase == "penalty" and phase_time >= PENALTY: _proceed(s)
 		elif phase == "finish" and phase_time >= 0.6: _complete(s)
 func _proceed(s: GameSession) -> void:
+	if practice >= 0:
+		var message: String = "Ćwiczenie · " + COMMANDS[segment] + (" · spróbuj jeszcze raz" if missed else " · udało się!") + " · bez rekordu"
+		finish(s,message)
+		s.timed_course_finished.emit(message)
+		return
 	match segment:
 		0:
 			step = 1
@@ -170,8 +226,9 @@ func _complete(s: GameSession) -> void:
 		s.pet = PetState.from_dict(before)
 		finish(s, "Nie zapisano wyniku. Nagroda nie została naliczona.")
 		return
-	var section := "agility_long" if longer else "agility"
-	var written := SkillRecords.write_course(s.storage.path, elapsed, stars, section)
+	splits.append(elapsed-split_start)
+	var section := "agility_long" if longer else "agility_87"
+	var written := SkillRecords.write_course(s.storage.path, elapsed, stars, section, splits, taps)
 	var record := SkillRecords.read(s.storage.path, section)
 	var message := "Meta! %.1f s · %d/3 gwiazdki · błędy: %d.\nCzas zawiera postoje za błędy.\n%s" % [elapsed, stars, mistakes, "Rekord: %.1f s." % record.seconds if written else "Nie udało się zapisać rekordu."]
 	if mistakes == 0:
@@ -182,6 +239,9 @@ func _complete(s: GameSession) -> void:
 		if best.seconds > 0: tip += " Poprzedni najlepszy %.1f s." % best.seconds
 		if not SkillRecords.write_course(s.storage.path, elapsed, stars, clean): tip += " Nie zapisano czasu."
 	message += "\n" + tip
+	for i in 3:
+		message += "\n%s  %.2f s" % [COMMANDS[i], splits[i]]
+		if previous.size() == 3: message += "  (%+.2f s)" % (splits[i]-previous[i])
 	s.yard_rest.note_play()
 	s.sound_requested.emit("success")
 	finish(s, message)
@@ -197,6 +257,6 @@ func finish(s: GameSession, message: String) -> void:
 	s.changed.emit()
 func hint() -> String:
 	if phase == "countdown": return "Tor na czas · start za %d" % maxi(1, ceili(3 - phase_time))
-	if phase == "cue": return "%.1f s · %s · %s" % [elapsed, COMMANDS[segment], feedback if judged else ("TERAZ!" if absf(phase_time - CUE_AT) <= WINDOW else "poczekaj na jasne pole")]
+	if phase == "cue": return "%.1f s · %s · %s" % [elapsed, COMMANDS[segment], feedback if judged else ("TERAZ!" if absf(phase_time - contact()) <= WINDOW else GUIDE[segment])]
 	if phase == "penalty": return "%.1f s · %s" % [elapsed, feedback]
 	return "%.1f s · %s · błędy: %d" % [elapsed, {"approach": "Do startu", "slalom": "Slalom", "jump": "Skok", "podium": "Do mety", "finish": "Meta"}.get(phase, "Tor"), mistakes]

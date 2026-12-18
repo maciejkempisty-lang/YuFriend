@@ -3,7 +3,9 @@ extends RefCounted
 
 # Pure preflight shared by the room, Today, the games menu and doorway arrival.
 const HOME_GAMES := ["passes", "tug", "cups", "cups2", "freestyle"]
-const OUTSIDE := ["club", "garden", "treasure", "tag", "frisbee", "bubbles", "agility", "agility_long", "tag_alt", "bubbles_alt"]
+const YARD_GAMES := ["frisbee", "agility", "seek", "detect", "balloon"]
+const SOCIAL_GAMES := ["seek", "detect", "balloon"]
+const OUTSIDE := ["seek", "detect", "balloon", "club", "garden", "treasure", "tag", "frisbee", "bubbles", "agility", "agility_long", "tag_alt", "bubbles_alt"]
 
 static func doorway(s: GameSession, outside: bool) -> String:
 	if not s.writable: return "Najpierw trzeba odzyskać poprawny zapis."
@@ -27,7 +29,7 @@ static func requirement(pet: PetState, key: String) -> String:
 
 static func reason(s: GameSession, task: String) -> String:
 	task = task.trim_prefix("play/")
-	if task.begins_with("visit_"): task = "club"
+	if task.begins_with("visit_") or task in SOCIAL_GAMES: task = "club"
 	if task == "album" or task == "together": return ""
 	if not s.writable: return "Najpierw trzeba odzyskać poprawny zapis."
 	if task == "wake": return "" if s.is_sleeping() else "Piesek już nie śpi."

@@ -20,7 +20,7 @@ static func options(s: GameSession) -> Dictionary:
 	if not CareEpisode.kind(s.pet).is_empty(): return {}
 	if not s.in_yard or s.is_sleeping() or s.pet.needs.energy < 45 or s.pet.needs.fullness < 30 or s.pet.fatigue >= 75 or DailyRhythm.quiet(s.pet, s._local_now()): return {}
 	var memory := InitiativeSystem.weights(s.pet)
-	var result := {"yard_ball": float(memory.ball), "yard_hide": float(memory.cups)}
+	var result := {"yard_ball": float(memory.ball)}
 	if s.water.cooldown <= 0:
 		var water_weight := 0.4 + float(s.pet.traits.curiosity) * 2 + (1 - float(s.pet.traits.sensitivity))
 		for spot in ["puddle", "sprinkler"]:

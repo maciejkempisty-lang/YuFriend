@@ -1,10 +1,13 @@
 class_name GameUI
 extends Control
 
-const INK := Color("24483d")
-const MUTED := Color("6b7663")
-const GREEN := Color("315d49")
-const CREAM := Color("fff9ed")
+const INK := Color("28253e")
+const MUTED := Color("686479")
+const BOND_INK := Color("775472")
+const ACCENT := Color("6445bd")
+const SOFT := Color("f0edf8")
+const PRESSED := Color("48328f")
+const CREAM := Color("fffdf9")
 const NEED_LABELS := {"fullness": "Sytość", "energy": "Energia", "hygiene": "Czystość", "play": "Zabawa", "contact": "Bliskość"}
 const REWARD_LABELS := {"treat": "Smakołyk", "praise": "Pochwała", "play": "Zabawa"}
 const NEED_ICONS := {"fullness": "bowl", "energy": "moon", "hygiene": "brush", "play": "ball", "contact": "heart"}
@@ -74,6 +77,7 @@ var academy_button: Button
 var tab_buttons: Dictionary = {}
 var panels: Dictionary = {}
 var name_label: Button
+var portrait: Button
 var wellbeing_dialog: AcceptDialog
 var wellbeing_button: WellbeingButton
 var cuddle_dialog: AcceptDialog
@@ -101,6 +105,7 @@ var today_home: HBoxContainer
 var album_actions: HBoxContainer
 var keyboard_height_override := -1.0
 var visitor_album_status: Label
+var visitor_album_toggle: Button
 var journal_list: VBoxContainer
 var selected_trick: String = "come"
 var selected_tab: String = "care"
@@ -469,8 +474,20 @@ func _build_theme() -> void:
 	app_theme.default_font = regular
 	app_theme.default_font_size = 16
 	app_theme.set_color("font_color", "Label", INK)
-	app_theme.set_stylebox("panel", "AcceptDialog", _style(CREAM, 18, 18))
-	var window_border := _style(GREEN, 18, 8)
+	app_theme.set_font("font", "Button", bold_font)
+	app_theme.set_font_size("font_size", "Button", 15)
+	app_theme.set_stylebox("scroll", "VScrollBar", _style(Color("f0edf580"), 3, 2))
+	for state in ["grabber", "grabber_highlight", "grabber_pressed"]:
+		app_theme.set_stylebox(state, "VScrollBar", _style(Color("b8b2cb"), 3, 2))
+	for state in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
+		app_theme.set_stylebox(state, "CheckButton", _style(Color.TRANSPARENT, 12, 4))
+	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
+		app_theme.set_color(key, "CheckButton", INK)
+	app_theme.set_color("font_disabled_color", "CheckButton", MUTED)
+	for state in ["checked", "unchecked", "checked_disabled", "unchecked_disabled"]:
+		app_theme.set_icon(state, "CheckButton", GameIcons.toggle(state.begins_with("checked"), state.ends_with("_disabled")))
+	app_theme.set_stylebox("panel", "AcceptDialog", _style(CREAM, 24, 18))
+	var window_border := _style(ACCENT, 18, 8)
 	window_border.content_margin_top = 34
 	window_border.expand_margin_top = 34
 	window_border.expand_margin_left = 5
@@ -480,25 +497,25 @@ func _build_theme() -> void:
 	app_theme.set_stylebox("embedded_unfocused_border", "Window", window_border)
 	app_theme.set_color("title_color", "Window", CREAM)
 	for type in ["Button", "OptionButton"]:
-		app_theme.set_stylebox("normal", type, _style(Color("efeeda"), 12, 10))
-		app_theme.set_stylebox("hover", type, _style(Color("e1e7d2"), 12, 10))
-		app_theme.set_stylebox("pressed", type, _style(GREEN, 12, 10))
+		app_theme.set_stylebox("normal", type, _style(SOFT, 12, 10))
+		app_theme.set_stylebox("hover", type, _style(Color("e5dff9"), 12, 10))
+		app_theme.set_stylebox("pressed", type, _style(ACCENT, 12, 10))
 		app_theme.set_color("font_color", type, INK)
 		app_theme.set_color("font_hover_color", type, INK)
 		app_theme.set_color("font_focus_color", type, INK)
 		app_theme.set_color("font_pressed_color", type, CREAM)
 	var focus := _style(Color.TRANSPARENT, 12, 0)
 	focus.set_border_width_all(2)
-	focus.border_color = Color("879d69")
+	focus.border_color = Color("a393ec")
 	app_theme.set_stylebox("focus", "Button", focus)
 	app_theme.set_stylebox("focus", "OptionButton", focus)
-	app_theme.set_stylebox("normal", "LineEdit", _style(Color("f0efdf"), 12, 10))
+	app_theme.set_stylebox("normal", "LineEdit", _style(SOFT, 12, 10))
 	app_theme.set_stylebox("focus", "LineEdit", focus)
 	app_theme.set_color("font_color", "LineEdit", INK)
 	app_theme.set_color("font_placeholder_color", "LineEdit", MUTED)
 	app_theme.set_color("caret_color", "LineEdit", INK)
 	app_theme.set_stylebox("panel", "PopupMenu", _style(CREAM, 12, 8))
-	app_theme.set_stylebox("hover", "PopupMenu", _style(GREEN, 8, 8))
+	app_theme.set_stylebox("hover", "PopupMenu", _style(ACCENT, 8, 8))
 	app_theme.set_color("font_color", "PopupMenu", INK)
 	app_theme.set_color("font_hover_color", "PopupMenu", CREAM)
 	app_theme.set_stylebox("panel", "TooltipPanel", _style(INK, 10, 8))
@@ -514,6 +531,13 @@ func _style(color: Color, radius: int = 14, padding: int = 12) -> StyleBoxFlat:
 	style.content_margin_top = padding
 	style.content_margin_bottom = padding
 	return style
+
+func _surface(radius: int, margin: int, tint: Color = CREAM) -> StyleBoxFlat:
+	var surface := _style(tint, radius, margin)
+	surface.shadow_color = Color("29203824")
+	surface.shadow_size = 8
+	surface.shadow_offset = Vector2(0, 3)
+	return surface
 
 func _label(text: String, font_size: int = 16, color: Color = INK, bold: bool = false) -> Label:
 	var label := Label.new()
@@ -532,14 +556,15 @@ func _button(text: String, callback: Callable, primary: bool = false) -> Button:
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_size_override("font_size", 15)
 	button.add_theme_font_override("font", bold_font)
-	button.add_theme_stylebox_override("normal", _style(GREEN if primary else Color("eeeede"), 14, 10))
-	button.add_theme_stylebox_override("hover", _style(Color("43715a") if primary else Color("e1e7d2"), 14, 10))
-	button.add_theme_stylebox_override("pressed", _style(Color("234936"), 14, 10))
-	button.add_theme_stylebox_override("disabled", _style(Color("edece1"), 14, 10))
+	button.add_theme_stylebox_override("normal", _style(ACCENT if primary else SOFT, 14, 10))
+	button.add_theme_stylebox_override("hover", _style(Color("7152c6") if primary else Color("e5dff9"), 14, 10))
+	button.add_theme_stylebox_override("pressed", _style(PRESSED, 14, 10))
+	button.add_theme_stylebox_override("disabled", _style(Color("f1eff4"), 14, 10))
 	button.add_theme_color_override("font_color", CREAM if primary else INK)
 	button.add_theme_color_override("font_hover_color", CREAM if primary else INK)
+	button.add_theme_color_override("font_focus_color", CREAM if primary else INK)
 	button.add_theme_color_override("font_pressed_color", CREAM)
-	button.add_theme_color_override("font_disabled_color", Color("999d8d"))
+	button.add_theme_color_override("font_disabled_color", MUTED)
 	button.pressed.connect(callback)
 	return button
 
@@ -571,26 +596,40 @@ func _bar(color: Color, height: int = 6) -> ProgressBar:
 	var progress := ProgressBar.new()
 	progress.show_percentage = false
 	progress.custom_minimum_size.y = height
-	progress.add_theme_stylebox_override("background", _style(Color("e7e8d8"), height, 0))
+	progress.add_theme_stylebox_override("background", _style(Color("eae6f2"), height, 0))
 	progress.add_theme_stylebox_override("fill", _style(color, height, 0))
 	return progress
 
 func _build_ui() -> void:
 	var background := ColorRect.new()
-	background.color = Color("f3efdf")
+	background.color = Color("ede9f7")
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(background)
 	add_child(room)
 	header = PanelContainer.new()
-	header.add_theme_stylebox_override("panel", _style(Color("fff9edf2"), 22, 12))
+	header.add_theme_stylebox_override("panel", _surface(24, 12))
 	add_child(header)
 	var header_row := HBoxContainer.new()
-	header_row.add_theme_constant_override("separation", 12)
+	header_row.add_theme_constant_override("separation", 9)
 	header.add_child(header_row)
+	portrait = _button("", _show_profile)
+	portrait.custom_minimum_size = Vector2(58, 58)
+	portrait.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	portrait.accessibility_name = "Otwórz profil pieska"
+	portrait.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	portrait.expand_icon = true
+	var avatar := AtlasTexture.new()
+	avatar.atlas = preload("res://assets/sprites/puppy/pixel/sheets/sit_idle.png")
+	avatar.region = Rect2(48, 34, 544, 544)
+	portrait.icon = avatar
+	for state in ["normal", "hover", "pressed"]:
+		portrait.add_theme_stylebox_override(state, _style(Color("ffdda3") if state != "pressed" else Color("ffc479"), 20, 1))
+	header_row.add_child(portrait)
 	var identity := VBoxContainer.new()
 	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	identity.add_theme_constant_override("separation", 2)
+	identity.add_theme_constant_override("separation", 1)
 	header_row.add_child(identity)
 	name_label = _button("Biszkopt", _show_profile)
 	name_label.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -598,13 +637,15 @@ func _build_ui() -> void:
 	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	name_label.clip_text = true
 	name_label.tooltip_text = "Otwórz kartę pieska"
-	for state in ["normal", "hover"]: name_label.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	for state in ["normal", "hover", "pressed"]: name_label.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	name_label.add_theme_color_override("font_pressed_color", ACCENT)
 	identity.add_child(name_label)
-	bond_label = _label("Poznajecie się · 0%", 12, MUTED)
+	# The bitmap heart multiplies its red channel by the label tint.
+	bond_label = _label("Poznajecie się · 0%", 12, BOND_INK, true)
 	identity.add_child(bond_label)
-	bond_bar = _bar(Color("779565"), 6)
+	bond_bar = _bar(Color("ef6880"), 5)
 	identity.add_child(bond_bar)
-	bond_detail = _label("", 10, MUTED)
+	bond_detail = _label("", 11, MUTED)
 	bond_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	identity.add_child(bond_detail)
 	wellbeing_button = WellbeingButton.new()
@@ -615,7 +656,7 @@ func _build_ui() -> void:
 	header_actions.add_theme_constant_override("separation", 0)
 	header_row.add_child(header_actions)
 	var action_row := HBoxContainer.new()
-	action_row.add_theme_constant_override("separation", 8)
+	action_row.add_theme_constant_override("separation", 5)
 	header_actions.add_child(action_row)
 	var settings := _icon_button("settings", "Ustawienia", _show_settings)
 	settings.add_theme_constant_override("icon_max_width", 24)
@@ -625,7 +666,16 @@ func _build_ui() -> void:
 		else: AdventurePanel.show_plan(self))
 	today_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	today_button.size_flags_horizontal = Control.SIZE_SHRINK_END
-	today_button.custom_minimum_size.x = 54
+	today_button.custom_minimum_size.x = 66
+	today_button.icon = GameIcons.texture("calendar", Color.WHITE)
+	today_button.expand_icon = true
+	today_button.add_theme_constant_override("icon_max_width", 16)
+	today_button.add_theme_font_size_override("font_size", 14)
+	for key in ["normal", "hover", "focus"]: today_button.add_theme_color_override("icon_" + key + "_color", ACCENT)
+	for key in ["normal", "hover", "pressed"]:
+		var shape := today_button.get_theme_stylebox(key)
+		shape.content_margin_left = 6
+		shape.content_margin_right = 6
 	action_row.add_child(today_button)
 	today_home = action_row
 	practice_back = _button("Zabawy", func():
@@ -637,7 +687,7 @@ func _build_ui() -> void:
 	action_row.add_child(settings)
 	header_actions.add_child(wellbeing_button)
 	bubble = PanelContainer.new()
-	bubble.add_theme_stylebox_override("panel", _style(Color("fff9edf2"), 18, 10))
+	bubble.add_theme_stylebox_override("panel", _surface(19, 10))
 	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bubble)
 	var bubble_row := HBoxContainer.new()
@@ -657,15 +707,12 @@ func _build_ui() -> void:
 	message_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	bubble_row.add_child(message_label)
 	bubble.hide()
-	gain_label = _label("", 21, GREEN, true)
+	gain_label = _label("", 21, ACCENT, true)
 	gain_label.add_theme_stylebox_override("normal", _style(CREAM, 14, 8))
 	gain_label.hide()
 	add_child(gain_label)
 	sheet = PanelContainer.new()
-	var sheet_style := _style(Color("fff9edf5"), 24, 12)
-	sheet_style.shadow_color = Color(0.25, 0.30, 0.17, 0.07)
-	sheet_style.shadow_size = 16
-	sheet_style.shadow_offset = Vector2(0, -3)
+	var sheet_style := _surface(26, 12)
 	sheet.add_theme_stylebox_override("panel", sheet_style)
 	add_child(sheet)
 	panels.care = _build_care()
@@ -675,7 +722,7 @@ func _build_ui() -> void:
 		sheet.add_child(panels[key])
 		panels[key].visible = key == selected_tab
 	navigation = PanelContainer.new()
-	navigation.add_theme_stylebox_override("panel", _style(CREAM, 23, 3))
+	navigation.add_theme_stylebox_override("panel", _surface(30, 4, INK))
 	add_child(navigation)
 	var nav_row := HBoxContainer.new()
 	navigation.add_child(nav_row)
@@ -700,7 +747,7 @@ func _build_ui() -> void:
 
 func _build_companion_card() -> void:
 	companion_card = PanelContainer.new()
-	companion_card.add_theme_stylebox_override("panel", _style(CREAM, 18, 12))
+	companion_card.add_theme_stylebox_override("panel", _surface(20, 12))
 	add_child(companion_card)
 	companion_tail = Polygon2D.new()
 	companion_tail.color = CREAM
@@ -714,7 +761,7 @@ func _build_companion_card() -> void:
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.add_theme_constant_override("separation", 3)
 	row.add_child(words)
-	companion_title = _label("", 11, MUTED, true)
+	companion_title = _label("", 12, ACCENT, true)
 	companion_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	words.add_child(companion_title)
 	companion_label = _label("", 14, INK, true)
@@ -829,7 +876,7 @@ func _build_care() -> VBoxContainer:
 		else: YardRoutines.start_outing(session))
 	outdoors.add_child(potty_action)
 	potty_action.hide()
-	yard_button = _button("Podwórko", _toggle_yard)
+	yard_button = _button("Podwórko", _toggle_yard, true)
 	outdoors.add_child(yard_button)
 	sniff_button = _button("Chowany", _show_yard_games)
 	outdoors.add_child(sniff_button)
@@ -877,7 +924,7 @@ func _build_care() -> VBoxContainer:
 	visitor_toolbar.add_child(visitor_recall_button)
 	visitor_soothe_button.hide()
 	visitor_recall_button.hide()
-	care_status = _label("Małe rytuały, wspólny dzień", 12, MUTED)
+	care_status = _label("Małe rytuały, wspólny dzień", 12, MUTED, true)
 	care_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	care_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	care_status.max_lines_visible = 2
@@ -901,13 +948,14 @@ func _build_care() -> VBoxContainer:
 	home_invite_actions.hide()
 	course_meter = CourseTimingView.new()
 	course_meter.model = session.timed_course
+	course_meter.session = session
 	box.add_child(course_meter)
 	course_meter.hide()
 	var actions := HBoxContainer.new()
 	care_actions = actions
 	actions.add_theme_constant_override("separation", 2)
 	box.add_child(actions)
-	var colors := {"feed": Color("f6ddb0"), "pet": Color("f3d7c8"), "play": Color("e2e9bd"), "clean": Color("d5e6dc"), "rest": Color("e0def0")}
+	var colors := {"feed": Color("ffefdd"), "pet": Color("ffe7ee"), "play": Color("fff0ca"), "clean": Color("dcf6f1"), "rest": Color("ece7ff")}
 	for key in ACTION_NEEDS:
 		var need: String = ACTION_NEEDS[key]
 		var button := _action(NEED_ICONS[need], ACTION_LABELS[key], colors[key], _care_action.bind(key))
@@ -946,12 +994,13 @@ func _build_training() -> VBoxContainer:
 			theme_box.content_margin_right = 3
 	var progress_row := HBoxContainer.new()
 	box.add_child(progress_row)
-	mastery_label = _label("", 12, MUTED)
+	mastery_label = _label("", 14, INK, true)
 	mastery_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	progress_row.add_child(mastery_label)
-	training_footer = _label("", 12, MUTED)
+	training_footer = _label("", 12, ACCENT, true)
+	training_footer.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	progress_row.add_child(training_footer)
-	mastery_bar = _bar(Color("91a871"), 5)
+	mastery_bar = _bar(ACCENT, 5)
 	box.add_child(mastery_bar)
 	practice_label = _label("", 12, MUTED)
 	box.add_child(practice_label)
@@ -965,7 +1014,8 @@ func _build_training() -> VBoxContainer:
 		step.focus_mode = Control.FOCUS_NONE
 		steps.add_child(step)
 		training_steps.append(step)
-	training_hint = _label("", 13)
+	training_hint = _label("", 13, INK, true)
+	training_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	training_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	training_hint.custom_minimum_size.y = 32
 	training_hint.max_lines_visible = 2
@@ -991,6 +1041,7 @@ func _build_training() -> VBoxContainer:
 		training_feedback_left = 0
 		_refresh())
 	var guidance_options := VBoxContainer.new()
+	guidance_options.alignment = BoxContainer.ALIGNMENT_CENTER
 	training_actions.add_child(guidance_options)
 	guidance_options.add_child(guidance_toggle)
 	marker_gentle = CheckButton.new()
@@ -1031,9 +1082,15 @@ func _build_journal() -> VBoxContainer:
 	heading.add_child(album_count)
 	album_actions = HBoxContainer.new()
 	box.add_child(album_actions)
-	album_actions.add_child(_button("Zrób zdjęcie", func():
+	var camera := _button("Zrób zdjęcie", func():
 		_select_tab("care")
-		_take_photo()))
+		_take_photo(), true)
+	camera.expand_icon = true
+	camera.add_theme_constant_override("icon_max_width", 18)
+	camera.add_theme_font_size_override("font_size", 13)
+	var camera_icon := GameIcons.texture("camera", Color.WHITE)
+	camera.resized.connect(func(): camera.icon = camera_icon if camera.size.x >= 118 else null)
+	album_actions.add_child(camera)
 	album_actions.add_child(_button("Dekoracje", _show_decor))
 	box.add_child(_button("Kolekcja wykopanych skarbów", func(): ProgressionPanels.collection(self)))
 	var scroll := ScrollContainer.new()
@@ -1055,27 +1112,45 @@ func _build_journal() -> VBoxContainer:
 	visitors_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	visitors_art.custom_minimum_size = Vector2(0, 160)
 	content.add_child(visitors_art)
-	content.add_child(_label("Znajomi przy płocie", 18, INK, true))
-	visitor_album_status = _label("", 13, MUTED)
+	visitor_album_toggle = _button("Znajomi przy płocie", _toggle_album_friends)
+	visitor_album_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	visitor_album_toggle.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	visitor_album_toggle.expand_icon = true
+	visitor_album_toggle.add_theme_constant_override("icon_max_width", 18)
+	content.add_child(visitor_album_toggle)
+	visitor_album_status = _label("", 14, INK)
+	visitor_album_status.add_theme_stylebox_override("normal", _style(Color("f6f3fa"), 16, 12))
 	visitor_album_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	content.add_child(visitor_album_status)
+	_set_album_friends(false)
+	var memories := _label("Wasze wspomnienia", 18, INK, true)
+	memories.custom_minimum_size.y = 42
+	memories.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	content.add_child(memories)
 	journal_list = VBoxContainer.new()
 	journal_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	journal_list.add_theme_constant_override("separation", 10)
 	content.add_child(journal_list)
 	return box
 
+func _toggle_album_friends() -> void:
+	_set_album_friends(not visitor_album_status.visible)
+
+func _set_album_friends(expanded: bool) -> void:
+	visitor_album_status.visible = expanded
+	visitor_album_toggle.icon = GameIcons.texture("collapse" if expanded else "expand", ACCENT)
+	visitor_album_toggle.accessibility_name = ("Zwiń" if expanded else "Rozwiń") + " listę znajomych przy płocie"
+
 func _build_dialogs() -> void:
 	var shade := ColorRect.new()
 	modal_shade = shade
-	shade.color = Color(0.15, 0.20, 0.16, 0.22)
+	shade.color = Color("241e3b66")
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	shade.z_index = 100
 	shade.hide()
 	add_child(shade)
 	profile_dialog = AcceptDialog.new()
 	profile_dialog.title = "Twój mały przyjaciel"
-	profile_dialog.ok_button_text = "Zapisz"
 	profile_dialog.min_size = Vector2i(280, 340)
 	profile_dialog.ok_button_text = "Zapisz imię"
 	add_child(profile_dialog)
@@ -1094,6 +1169,8 @@ func _build_dialogs() -> void:
 	profile_bond = _button("", func():
 		profile_dialog.hide()
 		ProgressionPanels.bond(self))
+	for key in ["font_color", "font_hover_color", "font_focus_color"]:
+		profile_bond.add_theme_color_override(key, BOND_INK)
 	box.add_child(profile_bond)
 	profile_traits = _label("", 14, INK)
 	profile_traits.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -1126,11 +1203,13 @@ func _build_dialogs() -> void:
 	profile_social = _label("", 13, MUTED)
 	profile_social.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(profile_social)
+	_prepare_card_dialog(profile_dialog)
+	profile_dialog.add_cancel_button("Wróć").custom_minimum_size.y = 48
 	profile_dialog.confirmed.connect(func(): session.rename_pet(name_edit.text))
 	# Use the same canvas and safe-area coordinates as the room. A separate
 	# Window adds another coordinate space on scaled mobile displays.
 	settings_dialog = PanelContainer.new()
-	settings_dialog.add_theme_stylebox_override("panel", _style(CREAM, 18, 18))
+	settings_dialog.add_theme_stylebox_override("panel", _surface(24, 18))
 	settings_dialog.z_index = 101
 	settings_dialog.hide()
 	add_child(settings_dialog)
@@ -1300,7 +1379,7 @@ func _build_play_dialogs() -> void:
 	play_dialog.title = "Wspólna zabawa"
 	play_dialog.ok_button_text = "Zakończ"
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		var color := GREEN if state == "pressed" else Color("efeeda")
+		var color := ACCENT if state == "pressed" else SOFT
 		play_dialog.get_ok_button().add_theme_stylebox_override(state, _style(color, 12, 14))
 	play_dialog.min_size = Vector2i(280, 350)
 	add_child(play_dialog)
@@ -1402,6 +1481,7 @@ func open_activity(kind: String) -> void:
 		yard_transition.start(true, kind)
 		return
 	if kind.begins_with("visit_"): club.open(false,kind.trim_prefix("visit_"))
+	elif kind in ActivityAccess.SOCIAL_GAMES: club.open_game(kind)
 	elif kind == "club": club.open()
 	elif kind == "garden": _show_garden()
 	elif kind == "treasure": _show_yard_games()
@@ -1624,6 +1704,8 @@ func _fit_room() -> void:
 	var header_x := safe_rect.position.x + 12
 	var header_width := minf(minf(scene_width, safe_rect.end.x) - header_x - 12, 420)
 	var training_open := selected_tab == "training"
+	portrait.visible = header_width >= 338 and not training_open
+	bond_detail.add_theme_font_size_override("font_size", 11 if header_width >= 356 else 10)
 	var header_style := header.get_theme_stylebox("panel") as StyleBoxFlat
 	header_style.content_margin_top = 12 if training_open else 4
 	header_style.content_margin_bottom = 12 if training_open else 4
@@ -1678,7 +1760,7 @@ func _prepare_card_dialog(dialog: AcceptDialog) -> void:
 	var wrapper := VBoxContainer.new()
 	wrapper.custom_minimum_size.x = 240
 	wrapper.add_theme_constant_override("separation", 12)
-	var title := _label(dialog.title, 20, INK, true)
+	var title := _label(dialog.title, 22, INK, true)
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.custom_minimum_size.x = 240
 	wrapper.add_child(title)
@@ -1869,6 +1951,7 @@ func _reward(kind: String) -> void:
 	var before: float = session.pet.skills[selected_trick].mastery
 	var form_before := PracticeSystem.form(session.pet, selected_trick)
 	if session.give_reward(kind):
+		if selected_trick == "stay": room.bobik.stay_pending = true
 		gain_label.text = "+%d  %s" % [roundi(session.pet.skills[selected_trick].mastery - before), TrainingSystem.LABELS[selected_trick]]
 		if before >= 100:
 			var form_after := PracticeSystem.form(session.pet, selected_trick)
@@ -1898,7 +1981,7 @@ func _show_profile() -> void:
 	for key in labels:
 		var value := roundi(float(session.pet.traits[key]) * 100)
 		profile_bars.add_child(_label("%s · %d%%" % [labels[key], value], 13))
-		var bar := _bar(Color("8ea273"), 8)
+		var bar := _bar(ACCENT, 7)
 		bar.value = value
 		profile_bars.add_child(bar)
 	profile_traits.text = "Ulubiona nagroda: " + (REWARD_LABELS[session.pet.favorite_reward] if session.pet.milestones.has("favorite_reward") else "odkryjecie ją podczas ćwiczeń")
@@ -1910,8 +1993,8 @@ func _show_profile() -> void:
 	var habits := PersonalitySystem.habit_labels(session.pet)
 	if habits.is_empty(): habits.append("Dopiero się poznajemy")
 	for habit in habits:
-		var badge := _label("♥ " + habit, 12, GREEN)
-		badge.add_theme_stylebox_override("normal", _style(Color("e3ead6"), 12, 8))
+		var badge := _label("♥ " + habit, 12, ACCENT)
+		badge.add_theme_stylebox_override("normal", _style(SOFT, 12, 8))
 		profile_badges.add_child(badge)
 	profile_dialog.popup()
 	_position_dialog(profile_dialog, Vector2i(350, 520))
@@ -2213,8 +2296,8 @@ func _refresh() -> void:
 	guided_button.text = "Pokaż gest" if guidance_toggle.button_pressed else "Powiedz komendę"
 	for key in trick_buttons:
 		trick_buttons[key].disabled = session.training.phase != "idle"
-		trick_buttons[key].add_theme_stylebox_override("normal", _style(Color("e0e9cf") if key == selected_trick else Color("f1efe2"), 13, 10))
-		trick_buttons[key].add_theme_stylebox_override("disabled", _style(Color("e0e9cf") if key == selected_trick else Color("f1efe2"), 13, 10))
+		trick_buttons[key].add_theme_stylebox_override("normal", _style(Color("ded6fb") if key == selected_trick else SOFT, 13, 10))
+		trick_buttons[key].add_theme_stylebox_override("disabled", _style(Color("ded6fb") if key == selected_trick else SOFT, 13, 10))
 		trick_buttons[key].add_theme_color_override("font_disabled_color", INK if key == selected_trick else Color("9b9e8c"))
 	sit_help_button.visible = selected_trick == "sit"
 	sit_help_button.disabled = session.training.phase != "idle"
@@ -2299,7 +2382,7 @@ func _refresh() -> void:
 			item.add_theme_constant_override("separation", 12)
 			journal_list.add_child(item)
 			var mark := TextureRect.new()
-			mark.texture = GameIcons.texture(_journal_icon(str(entry.key)), Color("779265"))
+			mark.texture = GameIcons.texture(_journal_icon(str(entry.key)), ACCENT)
 			mark.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			mark.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			mark.custom_minimum_size = Vector2(38, 38)
@@ -2454,6 +2537,8 @@ func _process(delta: float) -> void:
 	var quiet_music := not app_foreground or dancing
 	if music.backgrounded != quiet_music: music.set_backgrounded(quiet_music)
 	yard_menu.sync()
+	room.yard_course.pace(session.timed_course,room.animator)
+	room.bobik.update(room,session,delta,app_foreground and room.visible and selected_tab == "care" and not _dialog_open() and not room.overview)
 	if first_meeting != null and first_meeting.visible: _position_dialog(first_meeting, Vector2i(340, 330))
 	reminder_poll -= delta
 	if settings_dialog.visible and reminder_poll <= 0:
@@ -2910,7 +2995,8 @@ func _show_decor() -> void:
 	dialog.popup()
 
 func _show_yard_games() -> void:
-	OutdoorPanels._show_yard_games(self)
+	if session.hide_game.active(): OutdoorPanels._show_yard_games(self)
+	else: open_activity("seek")
 
 func _confirm_remove_photo(id: String, reopen: Callable = Callable()) -> void:
 	var dialog := ConfirmationDialog.new()
@@ -3030,7 +3116,7 @@ func _show_visitor_interactions() -> void:
 	box.add_child(together)
 	add_child(dialog)
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		dialog.get_ok_button().add_theme_stylebox_override(state, _style(Color("efeeda"), 12, 14))
+		dialog.get_ok_button().add_theme_stylebox_override(state, _style(SOFT, 12, 14))
 	_position_dialog(dialog, Vector2i(340, 418))
 	dialog.popup()
 
@@ -3040,7 +3126,7 @@ func _stop_course() -> void:
 
 func _show_timed_course_result(message: String) -> void:
 	var result := AcceptDialog.new()
-	result.title = "Agility na czas"
+	result.title = "Tor na czas"
 	result.dialog_autowrap = true
 	result.dialog_text = message
 	result.ok_button_text = "Gotowe"
@@ -3055,5 +3141,11 @@ func _show_timed_course_result(message: String) -> void:
 	add_child(result)
 	result.confirmed.connect(result.queue_free)
 	result.canceled.connect(result.queue_free)
-	result.popup_centered(Vector2i(300, 240))
-	_position_dialog(result, Vector2i(350, 306))
+	var training := result.add_button("Ćwicz",true)
+	training.custom_minimum_size.y = 46
+	training.pressed.connect(func():
+		result.hide()
+		result.queue_free()
+		session.timed_course.start(session, extended, session.timed_course.hardest))
+	result.popup_centered(Vector2i(300, 340))
+	_position_dialog(result, Vector2i(370, 395))

@@ -137,10 +137,13 @@ func _run() -> void:
 		for key in ActivityAccess.HOME_GAMES:
 			await tap(app.care_buttons.play)
 			var menu := app.play_menu
-			check(menu.visible and menu.page == "home" and not menu.more.visible and not menu.extras.visible and not menu.friends.visible, "single home page")
+			check(menu.visible and menu.page == "home" and menu.suggestions == ActivityAccess.HOME_GAMES and not menu.friends.visible, "single home page")
 			check(menu.grid.get_children().filter(func(b): return b.visible).size() == 5, "exactly five games")
 			for button in menu.home_buttons.values():
 				check(menu.scroll.get_global_rect().encloses(button.get_global_rect()), "five choices without scrolling")
+				var row: Control = menu.rows[button]
+				check(row.is_visible_in_tree() and button.get_global_rect().encloses(row.get_global_rect()), "illustrated row inside tap area")
+				check(button.accessibility_name.contains(row.detail.text) and not row.detail.text.is_empty(), "description or record available to screen readers")
 			if key == "passes": await shot("menu")
 			await tap(menu.home_buttons[key])
 			check(app.play_dialog.visible and g.kind == key and not s.in_yard, "direct home launch " + key)

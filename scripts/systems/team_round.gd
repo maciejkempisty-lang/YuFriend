@@ -51,6 +51,13 @@ var cue_event := 0
 var cue_sound := ""
 var ritual := false
 var trio := Trio.new()
+# Session-only memory, scoped per friend and cleared when leaving the meeting.
+var hiding_memory := {}
+var first_check := -1
+var excluded := -1
+var tricked := false
+var hide_origin := -1
+const SIGNS := {"figa":"Szukaj wystającego ogonka Figi.", "bruno":"Bruno węszy. Widzisz ślady łap?", "mika":"Mika zerka zza liści.", "luna":"Zaczekaj na ruch ucha Luny."}
 var pair := Pair.new()
 var casual := false
 var saved := false
@@ -175,6 +182,10 @@ func start(s: GameSession, what: String, who: String, gentle := true, command :=
 	mistakes = 0
 	sequence.clear()
 	places.clear()
+	first_check = -1
+	excluded = -1
+	tricked = false
+	hide_origin = -1
 	helper = false
 	primary = ""
 	held = false
@@ -219,6 +230,7 @@ func start(s: GameSession, what: String, who: String, gentle := true, command :=
 		if game in Dev.GAMES:
 			var activity := Adventures.new()
 			activity.configure(s.pet,game,guest,second,calm,level,rng,command,config)
+			if game == "detect": activity.assign_roles(guest, second, swapped)
 			trio = activity
 		else: trio.setup(s.pet,game,guest,second,calm,level,rng)
 		_enter("group")
@@ -324,7 +336,10 @@ func _enter(p: String) -> void:
 	pointer = ORIGIN
 	motion = ""
 	if phase in ["pull", "relax"]: duration = (1.12 if linked else rng.randf_range(0.9, 1.55)) / speed()
-	if phase == "search": _cue("brush")
+	if phase == "search":
+		if turn > 0: _next_clue()
+		excluded = -1
+		_cue("brush")
 	if phase == "watch":
 		shown = 0
 		index = 0
@@ -361,6 +376,7 @@ func tug_ready() -> bool:
 	return time >= duration and (calm or time <= duration + 0.95 - level * 0.09)
 
 func clue_visible() -> bool:
+	if phase == "search" and guest == "luna" and time < 0.85 and excluded < 0: return false
 	if talents.get("nose",0) == 3 or calm or helper or guest == "bruno" or linked or not feedback.is_empty(): return true
 	return fmod(time, 2.4) < 1.30 - 0.16 * level
 
@@ -428,6 +444,7 @@ func touch(event: String, p: Vector2) -> void:
 		_pair_sync()
 		return
 	if event == "cancel":
+		hide_origin = -1
 		held = false
 		goal_tap = false
 		lesson.release(p, true)
@@ -452,9 +469,21 @@ func touch(event: String, p: Vector2) -> void:
 			if hit: _pass()
 			elif held: _wrong("Wyceluj bliżej obręczy.")
 		return
+	if phase in ["search", "cover"]:
+		if event == "down": hide_origin = bush_at(p)
+		if event == "up":
+			var hit := bush_at(p)
+			if hit >= 0 and hit == hide_origin: choose(str(hit))
+			hide_origin = -1
+		return
 	if event != "up" or p.y < 0.40 or p.y > 0.98: return
 	if phase in ["scent", "search", "cover", "flower", "seed"] and p.x >= 0 and p.x <= 1:
 		choose(str(clampi(int(p.x * 3), 0, 2)))
+
+static func bush_at(p: Vector2) -> int:
+	for i in 3:
+		if ((p - Vector2((i+0.5)/3,0.765)) / Vector2(0.113,0.125)).length_squared() <= 1.0: return i
+	return -1
 
 func _pass() -> void:
 	_play("send", "praise" if used_stay else "rush", 1.1)
@@ -512,13 +541,19 @@ func choose(action: String) -> void:
 	if phase in ["scent", "search", "cover", "flower", "seed"] and action in ["0", "1", "2"]:
 		var spot := int(action)
 		if phase == "cover":
+			first_check = hiding_memory.get(guest,-1)
+			hiding_memory[guest] = spot
+			if first_check >= 0 and first_check != spot: tricked = true
 			clue = spot
 			places.append(spot)
 			_cycle("search", "hide")
 			return
 		var goal := int(sequence[turn]) if phase == "scent" else clue
 		if spot != goal:
-			_wrong("Posłuchaj i spójrz, gdzie drżą liście." if phase == "search" else "Spójrz jeszcze raz na ślad.")
+			if phase == "search":
+				if spot == excluded: return
+				excluded = spot
+			_wrong("Tu pusto. " + SIGNS[guest] if phase == "search" else "Spójrz jeszcze raz na ślad.")
 			time = 0
 			return
 		match phase:
@@ -668,8 +703,8 @@ func hint() -> String:
 		"bring": "Mamy piłkę. Zawołaj pieska do siebie.",
 		"pass": "Przeciągnij piłkę do obręczy albo dotknij celu.",
 		"scent": "Podążaj za śladem łapki · %d/%d" % [turn + 1, limit],
-		"search": "Za którym krzakiem poruszają się liście?",
-		"cover": "Teraz schowaj pieska. Przyjaciel będzie szukać.",
+		"search": SIGNS.get(guest, "Sprawdź krzak."),
+		"cover": "Schowaj Glorię. " + ("Najpierw sprawdzi " + ["lewy","środkowy","prawy"][hiding_memory[guest]] + " krzak." if guest in hiding_memory else "Wybierz krzak."),
 		"parcel": "Najpierw spokojne powitanie listonosza.",
 		"accept": "Odbierz paczkę z rąk listonosza.",
 		"rest": "Luna kładzie się w cieniu. Odpocznijmy obok.",
@@ -761,12 +796,20 @@ func praise(s: GameSession) -> bool:
 		var d := N.data(p)
 		if not d.has("records"): d.records = {}
 		var grade := maxi(1, 5 - mini(4, mistakes))
+		if game == "balloon" and not calm:
+			var balloon := trio as Adventures
+			grade = mini(grade, maxi(1, roundi(5.0*balloon.longest/balloon.plan.size())))
 		if helper: grade = mini(grade, 3)
 		if calm and game in ["rope", "race"]: grade = mini(grade, 4)
 		var next := clampi(level + (1 if grade >= 4 else (-1 if grade <= 2 else 0)), 1, 3)
 		d.records[game] = {"plays": mini(PetState.MAX_EVENT_COUNT, int(rec.plays) + 1), "best": maxi(int(rec.best), grade), "level": next}
 		trophy = grade > rec.best
 		report = "%d/5 · %s" % [grade, "nowy rekord" if trophy else "razem z przyjacielem"]
+		if game == "balloon":
+			var best_rally := int(rec.get("rally",0))
+			var series := (trio as Adventures).longest
+			d.records[game].rally = best_rally if calm else maxi(series, best_rally)
+			if not calm: report += " · Seria %d · rekord %d" % [series,d.records[game].rally]
 		if game == "race" and not calm: report = "%d/5 · %.1f s · %s" % [grade, race_time, "Wygrana!" if race_time <= opponent else "Drugi pies był szybszy."]
 		if not group: p.remember("park_" + game, N.title(game), "Pierwsza wspólna runda · " + N.NAMES[guest])
 	elif game == "outing":
@@ -832,6 +875,10 @@ func praise(s: GameSession) -> bool:
 		return false
 	saved = true
 	result = report
+	if game == "seek" and tricked: result += " · Zmiana kryjówki zmyliła trop!"
+	if game in ["detect","balloon"]:
+		var reaction := (trio as Adventures).reaction()
+		if not reaction.is_empty(): result += " · " + reaction
 	if game in N.games():
 		replay_suggestion = suggestion(p)
 		if replay_suggestion == game and mistakes > 0: result += " · Spróbuję jeszcze raz!"

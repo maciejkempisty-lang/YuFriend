@@ -57,7 +57,7 @@ func run() -> void:
 	check(app.room.action_at(touch) == "yard_bush_1", "test touch targets the actual bush")
 	app.room._interact(touch)
 	await settle()
-	check(menu.visible and menu.station_id == "bush_1" and menu.primary.text == "Szukaj" and menu.secondary.text == "Chowanka", "touching a bush offers both activities")
+	check(menu.visible and menu.station_id == "bush_1" and menu.primary.text == "Szukaj" and menu.secondary.text == "Chowany", "touching a bush offers both activities")
 	check(app.session.pet.to_dict() == pet_before and app.room.pet_world == position_before and app.session._brain_left == timer_before, "reading choices does not move the dog change progress or overwrite the autonomy timer")
 	check(not app.care_actions.visible and not app.care_status.visible and app.yard_button.is_visible_in_tree(), "menu replaces care controls and keeps home available")
 	check(not app.session.attention_available, "companion invitations yield while choosing")
@@ -83,11 +83,8 @@ func run() -> void:
 	reset_action()
 	check(menu.offer("bush_0"), "bush menu can reopen")
 	menu.secondary.pressed.emit()
-	var hide_dialog: AcceptDialog
-	for child in app.get_children():
-		if child is AcceptDialog and child.title == "Zabawy w krzakach": hide_dialog = child
-	check(is_instance_valid(hide_dialog) and hide_dialog.visible and not menu.visible, "secondary choice opens the existing three-game dialog")
-	if is_instance_valid(hide_dialog): hide_dialog.hide()
+	check(app.club.visible and app.club.page=="partner" and app.club.game=="seek" and not menu.visible, "bush opens the new partner chooser")
+	app.club.close()
 	await process_frame
 	reset_action()
 	app.session.pet.needs.hygiene = 85

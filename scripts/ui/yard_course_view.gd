@@ -1,6 +1,24 @@
 class_name YardCourseView
 extends Node2D
 var playing := false
+var runner: PetAnimator
+
+func pace(model: TimedCourse, puppy: PetAnimator) -> void:
+	var point := model.ghost_point()
+	if not point.is_finite():
+		if runner!=null: runner.hide()
+		return
+	if runner==null:
+		runner = PetAnimator.new()
+		add_child(runner)
+		runner.set_skin(puppy.skin)
+		runner.modulate = Color(0.72,0.68,1.0,0.36)
+	runner.show()
+	runner.scale = puppy.scale
+	var clip := "run" if runner.position.distance_to(point)>0.1 else "idle"
+	if runner.current!=clip: runner.request_clip(clip)
+	runner.position = point-Vector2(0,22)
+
 var draw_sign := true
 func block(point: Vector2, extent: Vector2, color: String) -> void:
 	draw_rect(Rect2((point / 3).round() * 3, extent), Color(color))
