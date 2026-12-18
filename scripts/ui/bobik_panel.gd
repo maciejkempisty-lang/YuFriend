@@ -9,6 +9,7 @@ var field := preload("res://scripts/ui/bobik_field.gd").new()
 var garden := preload("res://scripts/ui/seek_garden.gd").new()
 var seek_revision := -1
 var seek_best := 0
+var tunnel_best := 0
 var card := PanelContainer.new()
 var rows := VBoxContainer.new()
 var actions := GridContainer.new()
@@ -96,6 +97,9 @@ func _fit() -> void:
 	var w:=minf(468,safe.size.x-16)
 	var extra := 50 if buttons.has("seek") and buttons.has("photo") else 0
 	field.custom_minimum_size.y=clampf(minf((w-24)*0.74,safe.size.y-368-extra),130,280)
+	if run.game=="tunnel":
+		var controls_height := 345 if run.phase=="result" else 238
+		field.custom_minimum_size.y = maxf(176,minf(w-24,safe.size.y-controls_height))
 	if garden.visible:
 		garden.custom_minimum_size.y = maxf(176,minf((w-24)*1.12,safe.size.y-224))
 	card.size=Vector2(w,0)
@@ -172,6 +176,7 @@ func _start(key: String) -> void:
 	settled=false
 	notice=""
 	run.begin(key,Memory.of(app.session.pet).get("rhythm",""),variants)
+	if key=="tunnel": tunnel_best=mini(3,SkillRecords.read(file,run.tunnel_record()).score)
 	_render()
 
 func _action(id: String, text: String, primary:=false, icon:="") -> Button:
@@ -225,7 +230,13 @@ func _render() -> void:
 		ribbon.text="Brawo, cała trójka!" if run.clean else "Udało się razem!"
 		hint.text=run.message
 		_action("again","Zamień role" if variants and run.game=="music" else "Jeszcze raz",true)
-		if not variants: _action("variant",Games.VARIANTS[run.game])
+		if run.game=="tunnel":
+			var points:=run.passes.count(true)
+			ribbon.text = "★ %d/3  ·  W punkt %d  ·  Rekord %d/3" % [points,run.perfect,tunnel_best]
+			hint.text = "Świetne zgranie całej trójki!" if points==3 else "Trzy piłki odebrane! Serce za wspólną próbę."
+			if run.perfect==3: hint.text="Trzy razy w punkt! Obrót i podskok na bis!"
+			_action("variant","Spokojny tunel" if variants else "Rewanż na kółkach")
+		elif not variants: _action("variant",Games.VARIANTS[run.game])
 		if settled and not run.game in Memory.of(pet).get("pictures",[]) and pet.photos.size()<KeepsakeSystem.MAX_PHOTOS:
 			_action("picture","Zachowaj zdjęcie")
 	else:
@@ -235,11 +246,12 @@ func _render() -> void:
 			hint.text="Nasz listek! Ucho wskazuje stronę, nos wskazuje rząd."
 		match run.game:
 			"tunnel":
+				ribbon.text = "Podanie %d/3  ·  ★ %d  ·  Rekord %d/3" % [run.step+1,run.passes.count(true),tunnel_best]
 				if run.phase in ["catch","caught","miss"]:
 					actions.columns=2
 					for i in 2:
 						_action("lane"+str(i),"Górą" if i==0 else "Dołem",run.coached and run.lane==i).disabled=run.phase!="catch"
-				else: _action("assist","Delikatne podanie").disabled=run.phase!="aim"
+				else: _action("assist","Podaj z pomocą Glorii").disabled=run.phase!="aim"
 			"detective":
 				actions.columns=2
 				for i in 4:
@@ -337,7 +349,7 @@ func _pick(id: String, rev: int) -> void:
 		return
 	match id:
 		"variant":
-			variants=true
+			variants=not variants
 			_start(run.game)
 		"again":
 			var swap:=variants and run.game=="music"
@@ -357,9 +369,7 @@ func _pick(id: String, rev: int) -> void:
 			run.composition=""
 			run.rev+=1
 		"listen": run._play_sequence(false)
-		"assist":
-			run.down(run.origin(),Vector2.ONE*0.1)
-			run.up(run.gate(),false)
+		"assist": run.assist_pass()
 		"photo": _store(moment,photo,caption)
 		"picture": _capture_result()
 		_: run.choose(int(id))
@@ -463,11 +473,25 @@ func _process(delta: float) -> void:
 		return
 	if run.game.is_empty(): return
 	run.advance(delta)
+	if run.game=="tunnel" and run.rev==old_revision:
+		if run.phase=="aim":
+			if not run.held: hint.text=run.message
+			elif run.aim_distance()<=0.49: hint.text="Środek! Puść i spróbuj złapać w punkt."
+			elif run.aligned(): hint.text="Puść teraz albo celuj bliżej środka."
+			else: hint.text="Przesuń kółko na gwiazdę w tunelu."
+		elif run.phase=="catch" and run.centered and not run.assisted:
+			if run.time <= run.catch_time()+0.36:
+				hint.text="Złap, gdy złoty krąg dotknie łapki."
+			else: hint.text="Piłka czeka! Stuknij w nią lub wybierz tor."
 	if not run.sound.is_empty():
 		app.effects.play_effect(run.sound)
 		run.sound=""
 	if run.phase=="result" and not settled and notice.is_empty():
 		settled=Memory.finish(app.session,run.game,run.composition,run.game not in chosen,run.variant)
 		if settled and run.game not in chosen: chosen.append(run.game)
+		if settled and run.game=="tunnel" and run.passes.size()==3:
+			var points:=run.passes.count(true)
+			if SkillRecords.write_duo(file,run.tunnel_record(),points): tunnel_best=maxi(tunnel_best,points)
+			else: notice="Nie udało się zapisać wyniku."
 		if not settled: notice="Zabawa skończona. Nie udało się zapisać wspomnienia."
 	if run.rev!=old_revision: _render()

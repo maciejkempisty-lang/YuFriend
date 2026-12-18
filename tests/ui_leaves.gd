@@ -72,11 +72,11 @@ func _run() -> void:
 				await RenderingServer.frame_post_draw
 		var picker := app.play_menu
 		await tap(app.care_buttons.play)
-		check(picker.suggestions == ActivityAccess.HOME_GAMES and "leaves" not in picker.suggestions, "five indoor games")
+		check(picker.suggestions == ActivityAccess.HOME_GAMES and "leaves" not in picker.suggestions, "four indoor games")
 		for kind in ["cups2","tug"]:
 			await tap(picker.home_buttons[kind])
-			check(app.play_dialog.visible and s.play.kind==kind,"home game "+kind)
-			await tap(app.play_dialog.get_ok_button())
+			check(app.home_panel.visible and s.play.kind==kind,"home game "+kind)
+			await tap(app.home_panel.leave)
 			await tap(app.care_buttons.play)
 		await tap(picker.get_ok_button())
 		app._toggle_yard(false)

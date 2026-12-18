@@ -119,12 +119,12 @@ func _run() -> void:
 	for variant in ["cups", "cups2"]:
 		await tap(app.care_buttons.play)
 		var picker := app.play_menu
-		check(picker.suggestions.size() == 5 and picker.hint.text.contains("Sprytne kubki") and not picker.buttons.has("cups_menu"), "favorite remains visible without extra menu")
+		check(picker.suggestions.size() == 4 and picker.hint.text.contains("Sprytne kubki") and not picker.buttons.has("cups_menu"), "favorite remains visible without extra menu")
 		var before := s.pet.needs.duplicate()
 		await settle("kubki-320")
 		check(picker.page == "home" and picker.visible and s.pet.needs == before and not s.play.running(), "browsing costs nothing")
 		await tap(picker.home_buttons[variant])
-		check(s.play.kind == variant and app.play_dialog.visible, "original play variant starts: " + variant)
+		check(s.play.kind == variant and (app.home_panel.visible if variant == "cups2" else app.play_dialog.visible), "original play variant starts: " + variant)
 		if variant == "cups2": check(s.play.best_record.score == 4 and s.play.level == 4, "cup game loads highest unlocked level")
 		s.cancel_touch_game()
 		await settle()

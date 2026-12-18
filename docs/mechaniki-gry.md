@@ -52,17 +52,20 @@ Przycisk uruchamia odpowiadającą opiekę, wybór zabawy, przyjęcie zaproszeni
 
 ## Zabawy dotykiem
 
-W domu **Pobaw się** otwiera [pięć gier](wdrozenie-86.md). Kafelki zajmują stałe miejsca. Gloria może podpowiedzieć jedną zabawę na podstawie wspólnej historii lub zmęczenia. Przed startem i powtórką gra sprawdza sen, samopoczucie i potrzeby psa. Trwającą rundę można dokończyć.
+W domu **Pobaw się** otwiera [cztery gry](wdrozenie-101.md). Kafelki zajmują stałe miejsca. Gloria może podpowiedzieć jedną zabawę na podstawie wspólnej historii lub zmęczenia. Przed startem i powtórką gra sprawdza sen, samopoczucie i potrzeby psa. Trwającą rundę można dokończyć.
 
 | Zabawa | Co robisz | Wynik |
 | --- | --- | --- |
-| Trzy podania | Przeciągnij piłkę do obręczy i puść. Druga i trzecia obręcz poruszają się do chwili rzutu. | Celne rzuty na trzy. Po powrocie piłki widać też liczbę trafień w sam środek. |
-| Przeciąganie liny | Przesuń węzeł do kółka, przytrzymaj i puść przy ukłonie. Pokaz pozwala przećwiczyć gest. | Pięć wymian. Czas biegnie od pierwszego chwycenia liny po pokazie. |
+| Sprytne kubki | Śledź ciastko z łapką, a w trudniejszych trybach również serduszko. Obserwuj zamiany i stuknij w kubek. Gloria może wykluczyć pusty kubek. | Trzy rundy, pięć poziomów. Gwiazdkę daje samodzielny sukces, serce oznacza trafienie z pomocą. Możesz obejrzeć trasę ciastka. |
+| Przeciąganie liny | Przeciągnij kółko w prawo. Puść przy ukłonie. Można również stuknąć w uchwyt, a potem w planszę. | Pięć wymian. Pierwszą możesz powtarzać do skutku. Gra rozróżnia zbyt wczesną i spóźnioną reakcję. |
 | Trop smakołyka | Wybierz poduszkę, dotknij „Pokaż trop” i powtarzaj po Glorii kolejne kroki. Na końcu wybierz „Brawo!”. | Trzy sekwencje po 2, 3 i 4 kroki. Wynik liczy tropy odtworzone bez pomocy przy pierwszym podejściu. |
-| Sprytne kubki | Zapamiętaj smakołyk i wybierz „Tasuj”. Po zamianach wskaż kubek. „Odrzuć jeden” wyklucza pusty kubek, „Podpowiedz” wskazuje właściwy. | Pięć poziomów. Samodzielne trafienie daje trzy gwiazdki, trafienie z pomocą dwie. Wybieraj również wcześniejsze poziomy. |
-| Psi freestyle | Dotknij planszy lub przycisku „W rytm!”, gdy kółko trafi na linię. Z poznanych sztuczek można wybrać finał. | Za ruch można dostać 1 lub 2 punkty. Czas układu to 10, 20 albo 30 sekund zależnie od liczby wybranych ruchów. Pies bez wyuczonych sztuczek może zacząć od krótkiej rozgrzewki. |
+| Skarpetki do pary! | Stukaj po kolei w dwie jednakowe skarpetki albo przeciągnij jedną na drugą. W drugim i trzecim koszu sprawdź też pyszczek Glorii. | Trzy kosze po 3, 4 i 5 par. Pomyłka lub podgląd przerywa serię. Zdobyte pary zostają w koszu. |
+
+**Trudniejszy rewanż** przełącza kubki, linę lub skarpetki na kolejny tryb. Z trybu Mistrz można wrócić do spokojnej gry. Trzy podania i Psi freestyle są ukryte. Ich rekordy i wyuczone sztuczki pozostają dostępne dla przyszłych wersji.
 
 Ukończona udana runda zwiększa zabawę o 18, bliskość o 6 i więź o 0,35, zużywając 3 energii i 1 czystości. Przyrosty mają wspólny odstęp **30 sekund**, zachowywany po restarcie. W tym czasie można grać dalej i poprawiać rekordy. W Tropie smakołyka runda kończy się dopiero po pochwale. Zamknięcie lub wstrzymanie aplikacji anuluje niedokończoną zabawę. Drugi palec nie przejmuje gestu.
+
+W osobnej sekcji **Pobaw się → Bobik** znajdziesz [Piłkę przez tunel](wdrozenie-102.md). Po każdym z trzech podań pomóż Glorii odebrać piłkę wracającą od Bobika. Po partii możesz wybrać rewanż z ruchomym tunelem. Oba warianty zachowują osobne rekordy.
 
 Bezpośrednio w pokoju można nadal przeciągnąć piłkę i puścić ją po łuku. Poza piłką przeciągnięcie przesuwa kamerę. Na podwórku w menu **Pobaw się** znajdziesz **Frisbee**, **Tor na czas**, **Chowany z Bobikiem** i **[Hop w liście!](wdrozenie-99.md)**. Żeby zagrać w kubki albo przeciągnąć linę, wróć do pokoju i wybierz **Pobaw się**. Zapamiętany układ sztuczek otwiera **Trening → Pokaz**.
 

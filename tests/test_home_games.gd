@@ -67,34 +67,44 @@ func _mixups() -> void:
 			g.select_cups(level)
 			g.advance(100)
 			check(g.phase == "ready" and g.total == 0, "read the instructions at any pace")
-			g.cue()
-			g.advance(1.45)
-			check(g.treat_cup in [g.swap_a, g.swap_b], "first shuffle always moves the treat")
-			var seen := {}
-			while g.phase == "shuffle":
-				var last := g.swap_a + g.swap_b
-				seen[last] = true
-				g.advance(g.swap_duration + 0.01)
-				if g.phase == "shuffle": check(g.swap_a + g.swap_b != last, "no immediately reversed swap")
-			check(g.phase == "guess" and seen.size() >= 2, "mixed cups reach a decision")
-			var point := g.cup_point(g.treat_cup) - Vector2(0, 0.1)
-			_tap(g, point, true)
-			g.press(point)
-			g.move(Vector2.ZERO)
-			g.release(point)
-			check(g.phase == "guess", "no score on drag outside or cancellation")
-			_tap(g, point)
-			check(g.stars == 3 and g.success, "each level solvable")
+			for stage in 3:
+				g.cue()
+				g.advance(0.61)
+				check(g.treat_cup in [g.swap_a, g.swap_b], "first swap carries treat")
+				var seen := {}
+				while g.phase == "shuffle":
+					var index := g.biscuits.step
+					var pair := g.biscuits.pairs[index]
+					seen[pair.x + pair.y] = true
+					g.advance(g.swap_duration - g.elapsed + 0.001)
+					if g.phase == "shuffle":
+						var next := g.biscuits.pairs[index+1]
+						check(next.x + next.y != pair.x + pair.y, "no immediate reversal of slots")
+				check(g.phase == "guess" and seen.size() >= 2, "mixed cups reach decision")
+				var point := g.cup_point(g.treat_cup) - Vector2(0, 0.1)
+				_tap(g, point, true)
+				g.press(point)
+				g.move(Vector2.ZERO)
+				g.release(point)
+				check(g.phase == "guess", "no score on cancellation or leaving cup")
+				_tap(g, point)
+				g.advance(1.3)
+				if stage < 2:
+					check(g.phase == "between" and g.score == stage+1 and not g.settled,"one answer isn't a session")
+					g.cue()
+			check(g.stars == 3 and g.success and g.score == 3, "all levels solvable")
 	var assisted := _home("cups2")
-	assisted.cue()
-	assisted.advance(6)
-	assisted.small_hint()
-	_tap(assisted, assisted.cup_point(assisted.eliminated))
-	check(assisted.phase == "guess", "excluded empty cup stays inactive")
-	assisted.cue()
-	assisted.advance(1.3)
-	_tap(assisted, assisted.cup_point(assisted.treat_cup))
-	check(assisted.stars == 2, "assisted choice earns two stars")
+	for i in 3:
+		if i: assisted.cue()
+		assisted.cue()
+		assisted.advance(8)
+		assisted.small_hint()
+		assisted.advance(1.2)
+		_tap(assisted, assisted.cup_point(assisted.eliminated))
+		check(assisted.phase == "guess","excluded empty cup stays inactive")
+		_tap(assisted, assisted.cup_point(assisted.treat_cup))
+		assisted.advance(1.3)
+	check(assisted.stars == 2 and assisted.biscuits.solo == 0, "assisted session earns two stars")
 
 func _trails() -> void:
 	for n in range(1, 28):
@@ -144,12 +154,18 @@ func _timing() -> void:
 		check(rope.phase == "pull" and rope.tug_round == 0, "rope waits until grabbed")
 		for i in 5:
 			rope.press(rope.tug_handle)
-			rope.move(Vector2(0.84, 0.54))
-			for j in 2 * fps: rope.advance(1.0 / fps)
+			rope.move(rope.rope.END/rope.rope.FIELD)
+			for j in ceili((rope.rope.beat(rope).x+0.20)*fps): rope.advance(1.0 / fps)
 			check(rope.phase == "warning", "honest release cue at %d fps" % fps)
-			rope.release(rope.tug_handle, i == 1)
+			if i == 1:
+				rope.release(rope.tug_handle, true)
+				check(rope.tug_good == 1 and rope.strokes == 1 and rope.tug_round == 1 and rope.phase == "pull", "interrupted gesture costs no turn")
+				rope.press(rope.tug_handle)
+				rope.move(rope.rope.END / rope.rope.FIELD)
+				rope.advance(rope.rope.beat(rope).x+0.25)
+			rope.release(Vector2(1.2,0.65))
 			for j in 2 * fps: rope.advance(1.0 / fps)
-		check(rope.tug_good == 4 and rope.strokes == 4 and rope.tug_round == 5, "cancelled drag earns no score or stroke")
+		check(rope.tug_good == 5 and rope.strokes == 5 and rope.tug_round == 5, "five shots following one cancelled drag")
 		for count in [4, 8, 12]:
 			var g := _home("freestyle")
 			g.set_dance(count)
@@ -211,7 +227,7 @@ func _session() -> void:
 	s.play_release(s.play.tug_handle, true)
 	s.play.advance(20)
 	s._settle_touch_game()
-	check(s.play.settled and s.pet.social.games == initial and s.pet.bond == bond, "cancelled rope exchange earns nothing")
+	check(not s.play.settled and s.play.tug_round == 0 and s.pet.social.games == initial and s.pet.bond == bond, "cancelled rope exchange earns nothing and waits")
 	s.cancel_touch_game()
 	check(FileAccess.get_sha256(path + ".games.cfg") == hash_before, "no record change on interruption")
 	s.start_touch_game("freestyle")

@@ -58,7 +58,7 @@ func _run() -> void:
 	check(not app.session.is_sleeping() and app.room.animator.pose == "stand", "touch wakes through real animator transitions")
 	check(app.session.start_touch_game("tug"), "night player opens real tug game")
 	advance(5)
-	check(app.play_dialog.visible and not app.session.night_sleep, "night game panel remains available")
+	check(app.home_panel.visible and not app.session.night_sleep, "night game panel remains available")
 	await capture("rhythm-night-play-390.png")
 	app.session.cancel_touch_game()
 	now += 601

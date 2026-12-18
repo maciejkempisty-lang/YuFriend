@@ -168,6 +168,7 @@ func _apply_care_effects(action: String, changes: Dictionary, by_player: bool = 
 	care_completed.emit(action, gains)
 
 func start(save_path: String = "user://pet.json", allow_new: bool = true) -> void:
+	if not play.home_sound.is_connected(sound_requested.emit): play.home_sound.connect(sound_requested.emit)
 	home_idea = ""
 	storage = SaveSystem.new(save_path)
 	var loaded := storage.load_pet()
@@ -1193,7 +1194,8 @@ func play_readiness() -> String:
 func start_touch_game(request: String, options := {}) -> bool:
 	var kind := str(SkillPlaySystem.VARIANTS.get(request, request))
 	if kind not in ["tug", "cups"] and kind not in SkillPlaySystem.EXTRA: return false
-	if not in_yard and (request not in ActivityAccess.HOME_GAMES or options.get("alternate", false)):
+	if in_yard and kind == "socks": return false
+	if not in_yard and (request not in ActivityAccess.HOME_SUPPORTED or options.get("alternate", false)):
 		say("W tę zabawę zagramy na podwórku. Wyjdźmy najpierw na zewnątrz.")
 		return false
 	if play.phase == "result" and activity == "happy" and writable and not suspended:
@@ -1232,8 +1234,14 @@ func _begin_touch_game(kind: String, options := {}) -> bool:
 		play.select_cups(clampi(options.level, 0, int(best.score)))
 	if kind == "freestyle" and options.has("steps"): play.set_dance(options.steps, options.get("finale", ""))
 	if kind == "frisbee" and options.has("shot"): play.repeat_throw(options.shot)
-	if not in_yard and kind in ActivityAccess.HOME_GAMES:
-		play.prepare_home()
+	if not in_yard and kind in ActivityAccess.HOME_SUPPORTED:
+		var mood := str(pet.life.mood)
+		if "playful" in pet.habits and mood not in ["calm","sleepy"]: mood = "playful"
+		var mode := int(options.get("mode", 1 if mood == "playful" else 0))
+		play.prepare_home(mode, mood)
+		if play.is_home_match():
+			play.rope.tap = options.get("tap", false)
+			play.home_best = SkillPlaySystem.HomeScores.read(storage.path, kind, play.difficulty)
 	if play.uses_skill_record():
 		play.best_record = SkillRecords.read(storage.path, play.record_key())
 	activity = "touch_play"
@@ -1304,14 +1312,16 @@ func play_release(point: Vector2, cancelled: bool = false) -> void:
 		match play.kind:
 			"leaves":
 				if held and play.leaves.phase == "rush": _emotional_play_engaged = true
+			"socks":
+				if held and play.phase == "roll": _emotional_play_engaged = true
 			"freestyle":
 				if play.dance_index > before_dance: _emotional_play_engaged = true
 			"cups2":
-				if phase == "guess" and play.phase == "result" and play.selected_cup >= 0: _emotional_play_engaged = true
+				if phase == "guess" and play.phase in ["reveal", "result"] and play.selected_cup >= 0: _emotional_play_engaged = true
 			"cups":
 				if phase == "hide" and play.phase == "cover": _emotional_play_engaged = true
 			"tug":
-				if held and play.tug_pulled and play._valid_point(point) and phase in ["pull", "warning", "dog_pull", "recover"]: _emotional_play_engaged = true
+				if held and play.tug_pulled and (play.is_home_match() or (play._valid_point(point) and phase in ["pull", "warning", "dog_pull", "recover"])): _emotional_play_engaged = true
 			"passes":
 				if phase == "aim" and play.phase == "return":
 					_emotional_play_engaged = true
@@ -1340,7 +1350,7 @@ func _settle_touch_game() -> void:
 	# Accuracy and distance are distinct scores for the same favorite toy.
 	SharedActivities.record(pet, "ball" if kind == "passes" else kind)
 	var memory := SkillPlaySystem.memory_key(kind)
-	# Leaves have their own activity history, with no legacy toy counter.
+	# Leaves and socks have their own activity history, with no legacy toy counter.
 	if memory in pet.social.games:
 		pet.social.games[memory] = mini(PetState.MAX_EVENT_COUNT, int(pet.social.games[memory]) + 1)
 	var now := Time.get_unix_time_from_system()
@@ -1386,12 +1396,19 @@ func _settle_touch_game() -> void:
 		if SkillRecords.write(storage.path, play):
 			play.best_record = SkillRecords.read(storage.path, play.record_key())
 			say(play.hint())
-		else: say("Runda zakończona, ale nie udało się zapisać rekordu.")
+		else:
+			play.home_record_failed = true
+			say("Runda zakończona, ale nie udało się zapisać rekordu.")
 	if kind == "ball": ball_caught.emit(fetch_precise)
 	if kind == "tug" and saved:
-		if TugRecord.write(storage.path, play.tug_good, play.tug_demo_seen, play.playful):
+		if TugRecord.write(storage.path, play.tug_good, play.tug_demo_seen, play.playful, play):
 			play.tug_best = maxi(play.tug_best, play.tug_good)
-		else: say("Wynik rundy jest widoczny, ale nie udało się zapisać rekordu.")
+		else:
+			play.home_record_failed = true
+			say("Wynik rundy jest widoczny, ale nie udało się zapisać rekordu.")
+	if play.is_home_match():
+		play.home_record_failed = not saved or play.home_record_failed
+		play.home_best = SkillPlaySystem.HomeScores.read(storage.path, kind, play.difficulty)
 	changed.emit()
 
 func cancel_touch_game() -> void:
@@ -1489,7 +1506,9 @@ func _tick_rhythm(delta: float) -> void:
 	if not writable: return
 	var due := DailyRhythm.should_sleep(pet, _local_now())
 	var waiting := play.phase == "practice" or (play.kind in ["bubbles", "freestyle"] and play.phase == "ready") or (play.kind == "cups" and play.phase == "hide") or (play.kind == "tug" and play.phase in ["demo_pull", "demo_warning", "demo_done"])
-	if play.home_round:
+	if play.is_home_match():
+		waiting = play.phase in ["ready", "guess", "between", "pull", "drag", "match"]
+	elif play.home_round:
 		waiting = waiting or play.phase in ["ready", "repeat", "found"] or (play.kind == "tug" and not play.tug_started)
 	if due and waiting:
 		pregame_idle += delta

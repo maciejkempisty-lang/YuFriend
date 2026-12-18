@@ -2,10 +2,11 @@ extends AcceptDialog
 
 # Keep the order of the available games stable.
 const HOME := {
+	"socks": ["Skarpetki do pary!", "Połącz dwa takie same wzory", "socks", "f9e3ed"],
 	"passes": ["Trzy podania", "Traf piłką do obręczy", "ball", "f7e6cc"],
-	"tug": ["Przeciąganie liny", "Puść na sygnał", "rope", "e2ecda"],
+	"tug": ["Przeciąganie liny", "Puść przy ukłonie", "rope", "e2ecda"],
 	"cups": ["Trop smakołyka", "Powtórz ślady łapek", "paw", "f8e1d9"],
-	"cups2": ["Sprytne kubki", "Śledź smakołyk", "cups", "dee9ee"],
+	"cups2": ["Sprytne kubki", "Śledź ciasteczko", "cups", "dee9ee"],
 	"freestyle": ["Psi freestyle", "Zatańcz w rytm", "music", "ebe4f4"],
 }
 const BOBIK_SEEK := ["Chowany z Bobikiem", "Wypatrz uszy i ślady", "seek", "e4efcd"]
@@ -31,8 +32,16 @@ class GameRow extends HBoxContainer:
 		badge.custom_minimum_size = Vector2(44, 44)
 		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		badge.add_theme_stylebox_override("panel", ui._style(Color(color), 14, 7))
-		var picture := _image(preload("res://scripts/ui/leaf_art.gd").texture(0,0) if icon == "leaves" else GameIcons.illustration(icon), 30)
-		if icon == "leaves": picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		var tex: Texture2D
+		match icon:
+			"leaves": tex = preload("res://scripts/ui/leaf_art.gd").texture(0,0)
+			"socks": tex = preload("res://scripts/ui/sock_art.gd").texture(0)
+			"rope": tex = preload("res://assets/art/home/uchwyt.png")
+			"cups": tex = preload("res://assets/art/home/kubek.png")
+			"paw": tex = preload("res://assets/art/home/ciasteczko.png")
+			_: tex = GameIcons.illustration(icon)
+		var picture := _image(tex, 30)
+		if icon in ["leaves", "socks", "rope", "cups", "paw"]: picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		if icon == "seek" and not ui.session.friends_enabled:
 			var atlas := AtlasTexture.new()
 			atlas.atlas = preload("res://assets/sprites/bobik/bobik.png")
@@ -193,8 +202,7 @@ func _render_yard() -> void:
 func _render_home() -> void:
 	var s := app.session
 	var path := s.storage.path
-	var favorite := SharedActivities.favorite(s.pet, ["ball", "tug", "cups", "cups2", "freestyle"])
-	if favorite == "ball": favorite = "passes"
+	var favorite := SharedActivities.favorite(s.pet, ActivityAccess.HOME_GAMES)
 	if s.pet.needs.energy < 45 or s.pet.fatigue >= 60: favorite = "cups"
 	hint.text = "Zabawy w domu" if favorite.is_empty() else "Może „%s”?" % HOME[favorite][0]
 	for key in ActivityAccess.HOME_GAMES:
@@ -209,10 +217,10 @@ func _render_home() -> void:
 				if warmup: detail = "Rozgrzewka w rytm"
 			_: value = SkillRecords.read(path, key).score
 		if value > 0:
-			detail = {"passes": "Trafienia %d/3", "tug": "Wymiany %d/5", "cups": "Samodzielnie %d/3", "cups2": "Poziom %d/5", "freestyle": "Krótki układ %d/8"}[key] % value
+			detail = {"socks": "Najlepsza seria %d/12", "passes": "Trafienia %d/3", "tug": "Wymiany %d/5", "cups": "Samodzielnie %d/3", "cups2": "Poziom %d/5", "freestyle": "Krótki układ %d/8"}[key] % value
 		var button: Button = home_buttons[key]
 		_show_row(button, detail)
 		button.accessibility_name = info[0] + ". " + detail
 		button.show()
 	scroll.scroll_vertical = 0
-	app._position_dialog(self, Vector2i(360, 526))
+	app._position_dialog(self, Vector2i(360, 455))

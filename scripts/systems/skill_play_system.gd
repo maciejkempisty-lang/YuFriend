@@ -1,11 +1,22 @@
 class_name SkillPlaySystem
 extends TouchPlaySystem
 
-const EXTRA := ["tag", "cups2", "frisbee", "freestyle", "bubbles", "passes", "leaves"]
+const EXTRA := ["tag", "cups2", "frisbee", "freestyle", "bubbles", "passes", "leaves", "socks"]
 const VARIANTS := {"tug_alt": "tug", "tag_alt": "tag", "bubbles_alt": "bubbles"}
-const LABELS := {"leaves": "Hop w liście!", "passes": "Trzy podania", "tug_alt": "Psotna lina", "tag_alt": "Berek z nawrotem", "bubbles_alt": "Bańki na boki", "tag": "Berek z zabawką", "cups2": "Kubki · śledź smakołyk", "frisbee": "Frisbee", "freestyle": "Psi freestyle", "bubbles": "Bańki mydlane"}
+const LABELS := {"socks": "Skarpetki do pary!", "leaves": "Hop w liście!", "passes": "Trzy podania", "tug_alt": "Psotna lina", "tag_alt": "Berek z nawrotem", "bubbles_alt": "Bańki na boki", "tag": "Berek z zabawką", "cups2": "Kubki · śledź smakołyk", "frisbee": "Frisbee", "freestyle": "Psi freestyle", "bubbles": "Bańki mydlane"}
 const DANCE_CLIPS := {"sit": "sit_down", "paw": "give_paw", "lie": "lie_down", "bow": "play_bow", "spin": "spin", "roll": "roll"}
 const WARM_UP := {"tilt": "Przechyl głowę", "wag": "Zamerdaj"}
+signal home_sound(key: String)
+const MODES := ["Spokojnie", "Wyzwanie", "Mistrz"]
+const HomeScores := preload("res://scripts/systems/home_scores.gd")
+var socks := preload("res://scripts/systems/sock_play.gd").new()
+var biscuits := preload("res://scripts/systems/home_cups.gd").new()
+var rope := preload("res://scripts/systems/home_tug.gd").new()
+var difficulty := 0
+var home_mood := ""
+var home_best := {}
+var home_record_failed := false
+
 var trail := preload("res://scripts/systems/scent_trail.gd").new()
 var alternate := false
 var eliminated := -1
@@ -169,7 +180,7 @@ func start(game: String, seed_value: int = 0) -> bool:
 	if game == "frisbee": wind *= 0.25
 	feint_next = false
 	tag_offers = 0
-	phase = {"leaves": "gather", "passes": "aim", "tag": "run", "cups2": "show", "frisbee": "aim", "freestyle": "ready", "bubbles": "ready"}[game]
+	phase = {"socks": "ready", "leaves": "gather", "passes": "aim", "tag": "run", "cups2": "show", "frisbee": "aim", "freestyle": "ready", "bubbles": "ready"}[game]
 	if game == "leaves": leaves.start(seed_value if seed_value != 0 else _rng.randi_range(1, 2147483647))
 	if game == "bubbles": bubbles.start(wind)
 	if game == "passes": passes.start(_rng)
@@ -186,12 +197,31 @@ func start(game: String, seed_value: int = 0) -> bool:
 		swap_duration = 0.7 - level * 0.08
 	return true
 
-func prepare_home() -> void:
+func is_home_match() -> bool:
+	return home_round and kind in ["tug", "cups2", "socks"]
+
+func prepare_home(mode := 0, mood := "") -> void:
 	home_round = true
 	if kind == "cups":
 		trail = preload("res://scripts/systems/scent_trail.gd").new()
-	elif kind == "cups2":
-		phase = "ready"
+	elif is_home_match():
+		home_mood = mood
+		set_mode(mode)
+
+func set_mode(mode: int) -> void:
+	if not is_home_match() or held or rounds or tug_round or phase not in ["show", "ready", "pull", "demo_pull"]: return
+	difficulty = clampi(mode, 0, 2)
+	if kind == "cups2":
+		biscuits = preload("res://scripts/systems/home_cups.gd").new()
+		biscuits.start(self)
+	elif kind == "socks":
+		socks = preload("res://scripts/systems/sock_play.gd").new()
+		socks.start(self)
+	else:
+		var tapping := rope.tap
+		rope = preload("res://scripts/systems/home_tug.gd").new()
+		rope.tap = tapping
+		rope.start(self)
 
 func set_alternate() -> void:
 	if kind == "tug": round_timing(true)
@@ -201,12 +231,16 @@ func set_alternate() -> void:
 	alternate = true
 
 func select_cups(stage: int) -> void:
-	if kind == "cups2" and phase in ["show", "ready"] and elapsed == 0:
+	if kind == "cups2" and phase in ["show", "ready"] and rounds == 0 and not held:
 		level = clampi(stage, 0, 4)
 		swaps_left = 3 + level
 		swap_duration = 0.7 - level * 0.08
+		if is_home_match(): set_mode(difficulty)
 
 func small_hint() -> void:
+	if is_home_match() and kind == "cups2":
+		biscuits.hint(self)
+		return
 	if kind != "cups2" or phase != "guess" or assisted or eliminated != -1: return
 	eliminated = (treat_cup + _rng.randi_range(1, 2)) % 3
 	held = false
@@ -263,6 +297,11 @@ func repeat_throw(shot: Dictionary) -> void:
 
 func advance(delta: float) -> void:
 	if not is_finite(delta) or delta <= 0 or phase == "result": return
+	if is_home_match():
+		if kind == "cups2": biscuits.advance(self, delta)
+		elif kind == "socks": socks.advance(self, delta)
+		else: rope.advance(self, delta)
+		return
 	if kind == "leaves":
 		leaves.advance(delta)
 		if leaves.phase == "done":
@@ -401,6 +440,7 @@ func _next_swap() -> void:
 	elapsed = 0
 
 func cup_point(id: int) -> Vector2:
+	if is_home_match() and kind == "cups2": return biscuits.point(self, id) / biscuits.FIELD
 	if kind != "cups2": return super.cup_point(id)
 	var slot := float(slots[id])
 	var y := 0.48
@@ -451,6 +491,10 @@ func _dance_judge(grade: int) -> void:
 	dance_index += 1
 
 func cue() -> void:
+	if is_home_match():
+		if kind == "cups2": biscuits.cue(self)
+		elif kind == "socks": socks.cue(self)
+		return
 	if home_round and kind == "cups":
 		if phase == "found":
 			score = trail.clean
@@ -487,6 +531,11 @@ func cue() -> void:
 	elif kind not in EXTRA: super.cue()
 
 func press(point: Vector2) -> void:
+	if is_home_match():
+		if kind == "cups2": biscuits.press(self, point)
+		elif kind == "socks": socks.press(self, point)
+		else: rope.press(self, point)
+		return
 	if kind == "leaves":
 		if leaves.phase == "ready" and _valid_point(point):
 			held = true
@@ -523,6 +572,11 @@ func press(point: Vector2) -> void:
 		_pressed_cup = cup_at(point)
 
 func move(point: Vector2) -> void:
+	if is_home_match():
+		if kind == "cups2": biscuits.move(self, point)
+		elif kind == "socks": socks.move(self, point)
+		else: rope.move(self, point)
+		return
 	if kind == "leaves":
 		if held: leaves.move(point)
 		return
@@ -539,6 +593,11 @@ func move(point: Vector2) -> void:
 	if kind not in EXTRA: super.move(point)
 
 func release(point: Vector2, cancelled: bool = false) -> void:
+	if is_home_match():
+		if kind == "cups2": biscuits.release(self, point, cancelled)
+		elif kind == "socks": socks.release(self, point, cancelled)
+		else: rope.release(self, point, cancelled)
+		return
 	if kind == "leaves":
 		if held: leaves.release(point, cancelled)
 		held = false
@@ -607,15 +666,13 @@ func hint() -> String:
 		if phase == "result": return "Hop w liście! %d pkt · gwiazdki %d/3." % [score, stars]
 		return "Zgarnij liście jednym ruchem i puść palec."
 	if home_round and kind == "cups": return trail.hint(phase)
-	if home_round and kind == "cups2":
-		if phase == "ready": return "Poziom %d/5 · zapamiętaj, pod którym kubkiem jest smakołyk." % (level + 1)
-		if phase == "result":
-			if selected_cup < 0: return "Czas minął. Spróbujemy jeszcze raz?"
-			return "Udało się! Poziom %d/5 · gwiazdki %d/3." % [level + 1, stars] if success else "Spójrz pod uniesiony kubek. Powtórzymy ten poziom?"
-		if phase == "guess":
-			if assisted: return "Wybierz kubek, który wskazuję."
-			if eliminated >= 0: return "Ten z krzyżykiem jest pusty. Wybierz z dwóch."
-			return "Dotknij kubka. Z podpowiedzią zdobędziesz do 2 gwiazdek."
+	if is_home_match():
+		if kind == "socks": return "Znalezione pary %d/12 · seria %d" % [socks.made, socks.best_run]
+		if kind == "tug":
+			if phase == "result": return "Udane wymiany %d/5 · w punkt %d" % [tug_good, rope.precise]
+			return "Puść przy ukłonie." if phase != "warning" else "Teraz!"
+		if phase == "result": return "Trafienia %d/3 · samodzielnie %d" % [score, biscuits.solo]
+		return "Śledź oba ciasteczka." if biscuits.request < 0 else "Znajdź ciasteczko pod kubkiem."
 	if kind == "passes":
 		if phase == "result":
 			if rounds < 3: return "Czas minął. Spróbujemy jeszcze raz?"
@@ -653,6 +710,11 @@ func hint() -> String:
 
 func reset() -> void:
 	super.reset()
+	home_best = {}
+	home_record_failed = false
+	difficulty = 0
+	home_mood = ""
+	rope.tap = false
 	throw_preview = false
 	throws.clear()
 	prior_tap = -1.0

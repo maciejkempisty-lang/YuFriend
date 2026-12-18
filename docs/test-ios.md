@@ -1,5 +1,27 @@
 # Test YuFriend na iPhonie
 
+## Wersja 102 · Piłka przez tunel z Bobikiem
+
+18 grudnia 2026 · [Zasady i zrzuty z iPhone’a](wdrozenie-102.md) · YuFriend 0.1.0 (102) · zapis v19
+
+Po świeżym zapisie wersji 101 pobrano dwie identyczne kopie 49 plików. Wersja 102 przeszła na kopii 887 kontroli wczytywania i zapisu. Sprawdzono podpisy, identyfikatory oraz grupy danych gry i widgetu. W pakiecie testowym i użytkowym 136 skompilowanych skryptów gry było identycznych.
+
+Na fizycznym iPhonie automat użył osobnego zapisu i symulowanych gestów. Przed rozpoczęciem pierwszej partii przywrócono aplikację z tła. Przeszło 47 kontroli. W obu trybach automat uzyskał po trzy odbiory „W punkt!”. Zwykła partia trwała 16,31 s, a rewanż z ruchomym tunelem 13,87 s. Sprawdzono też puszczenie poza planszą, proporcje postaci, oba rekordy i powrót do spokojnej gry. [Odbiór piłki](images/build-102/odbior-iphone.png) i [wynik rewanżu](images/build-102/rewanz-iphone.png) pochodzą z zapisu testowego.
+
+Bezpośrednio przed każdą instalacją i po niej porównano sumy SHA-256 wszystkich 49 plików. Były zgodne. Po uruchomieniu wersji użytkowej Gloria spała. W głównym zapisie potwierdzono dwa pełne cykle autozapisu, po 24,77 s przed restartem oraz 24,94 s po restarcie. W każdym cyklu poprzedni plik główny odpowiadał nowemu plikowi zapasowemu. Przy późniejszych dwóch zapisach w odstępie 0,58 s zweryfikowano również stan pośredni. Zmiany dotyczyły wyłącznie czasu, potrzeb i emocji.
+
+Zachowano tożsamość, więź, osiągnięcia, dziennik, zdjęcie, umiejętności, relacje, ogród i rekordy. Próba opieki pozostała wyłączona. Ostatnia kopia przeszła ponownie 887 kontroli. Prywatne kopie z sumami SHA-256 są poza repozytorium.
+
+## Wersja 101 · Zabawy domowe
+
+18 grudnia 2026 · [Zasady i zrzuty z iPhone’a](wdrozenie-101.md) · YuFriend 0.1.0 (101) · zapis v19
+
+Po autozapisie wersji 99 pobrano dwie identyczne kopie 49 plików. Wczytanie i ponowny zapis na odrębnej kopii przeszły 887 kontroli. Potwierdzono zgodność podpisów, grup danych gry i widgetu oraz 135 skompilowanych skryptów gry w pakiecie testowym i użytkowym.
+
+W pierwszym przebiegu na iPhonie zniknął panel podczas próby odtworzenia trasy. Nie potwierdzono przyczyny. W kolejnym przebiegu automat poczekał na ustabilizowanie okna i wykonał na świeżym, osobnym zapisie 309 kontroli bez błędów. Obejmowały cztery gry, pomoc, odtwarzanie trasy, gesty z drugim palcem i powtórki. W czasie rzeczywistym w trybie Mistrz automat trafił 3/3 kubki bez pomocy i zakończył 5/5 wymian liną „W punkt!”. Dobrał 12 par skarpetek. Dane gry w głównym zapisie nie zmieniły się podczas prób. Odświeżyły się dwa pliki przypomnień i pamięć podręczna grafiki.
+
+Przed instalacją wersji użytkowej i bezpośrednio po niej wszystkie 49 plików było identycznych. Po uruchomieniu wykonano dwa autozapisy, po 24,93 i 24,98 s. Za każdym razem poprzedni plik główny odpowiadał nowemu plikowi zapasowemu. Po ponownym uruchomieniu sprawdzono tożsamość, więź, osiągnięcia, wpisy, zdjęcie, umiejętności, relacje, ogród i rekordy. Próba opieki jest wyłączona. Kopie z sumami SHA-256 są poza repozytorium.
+
 ## Wersja 99 · Hop w liście!
 
 18 grudnia 2026 · [Zasady i nagranie](wdrozenie-99.md) · YuFriend 0.1.0 (99) · zapis v19

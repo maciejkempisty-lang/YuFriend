@@ -8,6 +8,7 @@ static func read(save_path: String, kind: String) -> Dictionary:
 	for key in ["stars", "score"]:
 		var value: Variant = config.get_value(kind, key, 0)
 		var limit := 3 if key == "stars" else (24 if kind.begins_with("freestyle_") else (12 if kind.begins_with("bubbles") else 10))
+		if kind == "socks" and key == "score": limit = preload("res://scripts/systems/sock_play.gd").TOTAL
 		if kind == "leaves" and key == "score": limit = preload("res://scripts/systems/leaf_play.gd").MAX_SCORE
 		if value is int and value >= 0 and value <= limit: result[key] = value
 	var seconds: Variant = config.get_value(kind, "seconds", 0.0)
@@ -25,7 +26,10 @@ static func write(save_path: String, game: SkillPlaySystem) -> bool:
 	var section := game.record_key()
 	var old := read(save_path, section)
 	config.set_value(section, "stars", maxi(old.stars, game.stars))
-	var score := game.level + 1 if game.kind == "cups2" and game.success else game.score
+	var score := game.score
+	if game.kind == "cups2":
+		score = game.level + 1 if game.success else 0
+	if game.is_home_match(): SkillPlaySystem.HomeScores.update(config, game)
 	config.set_value(section, "score", maxi(old.score, score))
 	var seconds: float = old.seconds
 	if game.kind == "tag" and game.score == 3 and game.result_time > 0:
@@ -58,3 +62,15 @@ static func course_trace(save_path: String, key: String) -> Array:
 	for value in trace:
 		if not PetState.valid_number(value) or value < 0 or value >= 60: return []
 	return trace
+
+# Bobik games use separate sections for the normal game and rematch.
+static func write_duo(path: String, key: String, points: int) -> bool:
+	if path.is_empty() or key.is_empty() or points not in range(4): return false
+	var file := path + ".games.cfg"
+	var config := ConfigFile.new()
+	if config.load(file) not in [OK, ERR_FILE_NOT_FOUND]: return false
+	var best: Variant = config.get_value(key, "score", -1)
+	if best is int and best >= points and best <= 3: return true
+	config.set_value(key, "score", points)
+	if config.save(file + ".tmp") != OK: return false
+	return DirAccess.rename_absolute(file + ".tmp", file) == OK

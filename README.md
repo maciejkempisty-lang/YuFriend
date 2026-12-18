@@ -14,6 +14,10 @@ Zrzuty z Godota na Macu pokazują [odświeżony interfejs po wersji 86](docs/int
 
 ## Stan na 18 grudnia 2026
 
+**YuFriend 0.1.0 (102) · zapis v19.** W [Piłce przez tunel](docs/wdrozenie-102.md) Gloria podaje piłkę, Bobik wybiera tor, a gracz pomaga złapać piłkę. Rewanż dodaje tunel na kółkach. Zobacz **Pobaw się → Bobik**.
+
+**YuFriend 0.1.0 (101) · zapis v19.** [Zabawy domowe w pakietach 100 i 101](docs/wdrozenie-101.md) obejmują nową grę **Skarpetki do pary!** i trudniejsze rewanże w kubkach i przeciąganiu liny. Wybierz **Spokojnie**, **Wyzwanie** albo **Mistrz**.
+
 **YuFriend 0.1.0 (99) · zapis v19.** Na podwórku wybierz **Pobaw się → [Hop w liście!](docs/wdrozenie-99.md)**. Przesuń palcem po liściach i puść, żeby Gloria wskoczyła w stertę. Ułóż trasę przez złoty liść, poczekaj na podmuch i spróbuj zdobyć trzy gwiazdki.
 
 **YuFriend 0.1.0 (98) · zapis v19.** W [chowanym](docs/wdrozenie-97.md) Bobik sięga teraz do około 38% wysokości stojącej Glorii. Uszy wystające z kryjówki pozostały powiększone. [Zobacz trzy rundy po zmianie](docs/images/build-98/chowany.webp).
@@ -114,7 +118,7 @@ Po co najmniej 30 minutach nieobecności pojawia się krótka relacja „Kiedy C
 
 Gloria sama zaprasza do piłki, liny, szukania smakołyka albo bliskości. Możesz odpowiedzieć, wybrać „Później” lub zająć się czymś innym. Zapamiętuje reakcje i częściej proponuje lubiane aktywności; karta psa pokazuje **Wasz rytm**. Odmowa nie zmniejsza więzi.
 
-W pokoju przycisk **Pobaw się** otwiera od razu pięć gier. Celuj do obręczy w **Trzech podaniach**, puść linę przy ukłonie Glorii, powtórz **Trop smakołyka** na poduszkach, śledź **Sprytne kubki** albo wystukaj **Psi freestyle**. Piłkę leżącą w pokoju wciąż można rzucić od ręki. Na podwórku ten sam przycisk otwiera **Frisbee**, **Tor na czas**, **Chowany z Bobikiem** i **Hop w liście!**. [Sterowanie i zasady nagród](docs/mechaniki-gry.md#zabawy-dotykiem).
+W pokoju przycisk **Pobaw się** otwiera cztery gry. Śledź ciasteczka w **Sprytnych kubkach**, puść linę przy ukłonie Glorii, powtórz **Trop smakołyka** na poduszkach albo dobierz **Skarpetki do pary!** Piłkę leżącą w pokoju wciąż można rzucić od ręki. Na podwórku ten sam przycisk otwiera **Frisbee**, **Tor na czas**, **Chowany z Bobikiem** i **Hop w liście!**. [Sterowanie i zasady nagród](docs/mechaniki-gry.md#zabawy-dotykiem).
 
 ## Grafika i sprite’y
 

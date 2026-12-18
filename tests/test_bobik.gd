@@ -331,6 +331,8 @@ func mechanics() -> void:
 		check(g.aligned(),"guide")
 		g.up(target,false)
 		check(g.phase=="through","shoot")
+		wait_for(g,"catch")
+		g.catch_lane(g.lane)
 		wait_for(g,"result" if i==2 else "aim")
 	for n in 12:
 		g.begin("detective")

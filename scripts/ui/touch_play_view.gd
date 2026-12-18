@@ -359,7 +359,10 @@ func _draw_trail() -> void:
 		draw_style_box(_pad, Rect2(center - Vector2.ONE * side / 2, Vector2.ONE * side))
 		_icon(["heart", "flower", "moon"][id], center, side * 0.51)
 		if active:
-			_icon("treat" if game.phase in ["ready", "found", "result"] else "paw", center - Vector2(0, side * 0.5 + 13), 22)
+			var above := center - Vector2(0, side * 0.5 + 15)
+			if game.phase in ["ready", "found", "result"]:
+				draw_texture_rect(preload("res://assets/art/home/ciasteczko.png"),Rect2(above-Vector2(18,17),Vector2(36,34)),false)
+			else: _icon("paw",above,22)
 		if game.phase == "retry" and trail.last_pad == id:
 			draw_arc(center, side * 0.56, 0, TAU, 32, Color("b34e2c"), 3, true)
 	if game.phase == "repeat" or game.phase == "watch":

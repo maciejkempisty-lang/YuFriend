@@ -185,6 +185,15 @@ func _test_home_gestures() -> void:
 	interrupted.free()
 
 func _win_tug(play: TouchPlaySystem) -> void:
+	if play.home_round:
+		var g := play as SkillPlaySystem
+		for i in 5:
+			g.press(g.tug_handle)
+			g.move(g.rope.END/g.rope.FIELD)
+			g.advance(g.rope.beat(g).x + 0.25)
+			g.release(g.tug_handle)
+			g.advance(2)
+		return
 	if play.phase == "demo_pull":
 		play.press(play.tug_handle)
 		play.move(Vector2(0.84, 0.54))

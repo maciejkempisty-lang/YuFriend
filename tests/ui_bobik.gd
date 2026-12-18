@@ -215,7 +215,15 @@ func play() -> void:
 				if index==0: await shot("aim")
 				finger(root,dest,false)
 				check(r.phase=="through","tunnel accepted")
-				await advance(4.2)
+				await advance(1.7)
+				check(r.phase=="catch","first return cue")
+				await advance(r.catch_time()-r.time)
+				if index==0: await shot("receive")
+				var pad:=f.get_global_rect().position+f.size*r.spot(r.lane)
+				finger(root,pad,true)
+				finger(root,pad,false)
+				check(r.phase=="caught" and r.passes[index]==(index!=0),"clean return or retry")
+				await advance(1.45)
 			elif key=="detective":
 				await advance(3)
 				var solution:=r.target
@@ -264,7 +272,7 @@ func play() -> void:
 	app._show_play_menu()
 	await frames()
 	var shortcut:Button=app.play_menu.find_child("BobikShortcut",true,false)
-	check(shortcut!=null and app.play_menu.suggestions.size()==5,"five games and separate shortcut")
+	check(shortcut!=null and app.play_menu.suggestions==ActivityAccess.HOME_GAMES,"four games and separate shortcut")
 	if shortcut:
 		await tap(shortcut)
 		check(panel.visible,"open shortcut")

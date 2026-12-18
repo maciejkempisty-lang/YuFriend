@@ -3,6 +3,7 @@ extends Control
 # Native pixel art and the same PetAnimator used in the room. Hit geometry
 # shares its coordinates with the artwork at every screen size.
 const Games := preload("res://scripts/systems/bobik_games.gd")
+const Tunnel := preload("res://scripts/ui/tunnel_art.gd")
 const Leaf := preload("res://scripts/ui/bobik_leaf.gd")
 const Bobik := preload("res://scripts/ui/bobik.gd")
 const INK := Color("382d49")
@@ -40,6 +41,24 @@ func reset_input() -> void:
 	paw_y=-1
 	if run!=null: run.held=false
 
+# Retain the original finger through release even when it leaves the card.
+func _input(e: InputEvent) -> void:
+	if not is_visible_in_tree() or run==null or run.game!="tunnel" or finger==-1: return
+	if e.device==InputEvent.DEVICE_ID_EMULATION: return
+	var released := false
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		if e.index != finger: return
+		released = e is InputEventScreenTouch
+		if released and e.pressed and not e.canceled: return
+	elif finger == -2 and (e is InputEventMouseButton or e is InputEventMouseMotion):
+		released = e is InputEventMouseButton
+		if released and (e.pressed or e.button_index!=MOUSE_BUTTON_LEFT): return
+	else: return
+	var local: Vector2 = get_global_transform_with_canvas().affine_inverse()*e.position
+	if released: _up(local,finger,e.canceled)
+	else: _drag(local)
+	get_viewport().set_input_as_handled()
+
 func _gui_input(e: InputEvent) -> void:
 	if run==null or e.device==InputEvent.DEVICE_ID_EMULATION: return
 	if e is InputEventScreenTouch:
@@ -55,16 +74,19 @@ func _gui_input(e: InputEvent) -> void:
 	accept_event()
 
 func _drag(at: Vector2) -> void:
-	if run.phase=="catch": paw_y=clampf(at.y/size.y,0.57,0.84)
+	if run.phase=="catch" and paw_y>=0: paw_y=clampf(at.y/size.y,0.52,0.84)
 	else: run.move(at/size)
 
 func _down(at: Vector2, id: int) -> void:
 	if finger!=-1: return
 	finger=id
 	if run.phase=="catch" and at.x<size.x*0.49 and at.y>size.y*0.38:
-		paw_y=clampf(at.y/size.y,0.57,0.84)
+		paw_y=clampf(at.y/size.y,0.52,0.84)
 	elif run.phase=="search": chosen=grass_at(at)
-	elif run.phase=="aim": run.down(at/size,Vector2(32,32)/size)
+	elif run.phase=="aim":
+		run.down(at/size,Vector2(32,32)/size)
+		if not run.held: finger=-1
+	else: finger=-1
 
 func _up(at: Vector2, id: int, cancel: bool) -> void:
 	if id!=finger: return
@@ -72,7 +94,7 @@ func _up(at: Vector2, id: int, cancel: bool) -> void:
 	if run.phase=="catch" and paw_y>=0:
 		paw_y=-1
 		if not cancel and Rect2(Vector2.ZERO,size).has_point(at) and at.x<size.x*0.56 and at.y>size.y*0.37:
-			run.catch_lane(0 if at.y<size.y*0.705 else 1)
+			run.catch_lane(0 if at.y<size.y*0.68 else 1)
 	elif run.phase=="search" and chosen>=0 and not cancel and grass_at(at)==chosen: run.choose(chosen)
 	elif run.phase=="aim": run.up(at/size,cancel or not Rect2(Vector2.ZERO,size).has_point(at))
 	chosen=-1
@@ -95,27 +117,36 @@ func _process(delta: float) -> void:
 	var frame:=1 if fmod(clock,3.8)<0.12 else 0
 	var won:=run.phase=="result"
 	lift=0
-	if run.game=="tunnel" and not won:
-		h*=0.77
-		dog=Vector2(maxf(h*0.7,size.x*0.125),run.origin().y*size.y-7)
-		bunny=size*Vector2(0.92,run.gate().y)
-		action="idle_lie" if run.step==0 else "play_bow"
+	if run.game=="tunnel":
+		h = minf(size.x*(0.394 if won else 0.358),size.y*0.46)
+		dog = size*Vector2(0.155,run.origin().y+0.016)
+		bunny = size*Vector2(0.913,run.gate().y+0.022)
+		action = "tail_wag_stand" if not run.held else "play_bow"
 		if run.phase in ["catch","caught","miss"]:
-			action="give_paw" if run.phase!="miss" else "head_tilt_stand"
-			frame=(25 if run.lane==0 else 4) if run.phase=="catch" else 6
-			var y:=run.spot(run.lane).y
-			bunny.y=size.y*lerpf(run.gate().y,y,0.60)
-			if paw_y>=0: dog.y=paw_y*size.y
-			elif run.chosen_lane>=0: dog.y=run.spot(run.chosen_lane).y*size.y
-		if run.phase=="through":
-			action="tail_wag_stand"
-			frame=7 if run.time>0.85 else 2
-		if run.phase=="return":
-			frame=6 if run.time<0.6 else 2
-			action="give_paw" if run.time>0.97 else "head_tilt_stand"
-		if run.phase=="retrieve":
-			dog.x=lerpf(dog.x,clampf(run.endpoint.x*size.x-26,dog.x,size.x-h*0.7),smoothstep(0.45,1.4,run.time)*(1-smoothstep(1.5,2.38,run.time)))
-			action="run" if run.time>0.45 and run.time<2.38 else "head_tilt_stand"
+			action = "tail_wag_stand" if run.phase=="catch" else ("give_paw" if run.phase=="caught" else "head_tilt_stand")
+			frame = (25 if run.lane==0 else 4) if run.phase=="catch" else 6
+			bunny.y = size.y*lerpf(run.gate().y,run.spot(run.lane).y,smoothstep(0,0.35,run.time) if run.phase=="catch" else 1.0)
+			if run.phase=="catch": lift = sin(PI*clampf(run.time/0.35,0,1))*18
+			if paw_y>=0: dog.y = paw_y*size.y
+			elif run.chosen_lane>=0:
+				dog.y = lerpf(dog.y,run.spot(run.chosen_lane).y*size.y,smoothstep(0,0.36,run.time))
+		elif run.phase=="through":
+			action = "give_paw" if run.time<0.7 else "tail_wag_stand"
+			frame = 7 if run.time>0.85 else 2
+		elif run.phase=="retrieve":
+			var chase := smoothstep(0.3,1.0,run.time)*(1.0-smoothstep(1.0,1.85,run.time))
+			dog = dog.lerp(Vector2(clampf(run.endpoint.x-0.09,0.16,0.81),run.endpoint.y)*size,chase)
+			action = "run" if run.time>0.25 and run.time<1.78 else "head_tilt_stand"
+		elif won:
+			dog = size*Vector2(0.391,0.712)
+			bunny = size*Vector2(0.652,0.712)
+			var cycle := fmod(run.time,3.0)
+			action = "play_bow" if cycle<1.0 else "tail_wag_stand"
+			if run.perfect==3 and run.time<0.92: action="spin"
+			frame = 13
+			if cycle<0.65:
+				frame = 16 if cycle<0.25 else 17
+				lift = sin(PI*cycle/0.65)*size.y*0.085
 	elif run.game=="detective" and not won:
 		h*=0.74
 		dog=Vector2(size.x*0.26,grass(0).y-25)
@@ -138,7 +169,7 @@ func _process(delta: float) -> void:
 	else:
 		action="idle_lie"
 		frame=19 if fmod(clock,4.0)<0.6 else (18 if fmod(clock,4.0)<1.4 else frame)
-	pup.facing_left=run.phase=="retrieve" and run.time>1.46
+	pup.facing_left=run.phase=="retrieve" and run.time>1.0
 	pup.position=dog.round()
 	pup.scale=Vector2.ONE*h/maxf(1,pup.skin.display_height)
 	if action!=clip:
@@ -148,12 +179,17 @@ func _process(delta: float) -> void:
 	rabbit.frame=frame
 	rabbit.flip_h=run.phase in ["show","wind","search"] and run.start_patch%2==1
 	rabbit.position=(bunny-Vector2(0,lift)).round()
-	rabbit.scale=Vector2.ONE*clampf(h/93.0,0.75,1.18)*1.75
+	if run.game=="tunnel":
+		rabbit.scale = Vector2.ONE*Bobik.SCALE*(pup.scale.y/RoomLayout.PUPPY_DISPLAY_SCALE)*1.12
+	else: rabbit.scale=Vector2.ONE*clampf(h/93.0,0.75,1.18)*1.75
 	queue_redraw()
 	front.queue_redraw()
 
 func _draw() -> void:
 	if run==null or size.y<2: return
+	if run.game=="tunnel":
+		Tunnel.room(self)
+		return
 	var garden:=run.game=="detective" or (run.game=="" and outside)
 	var art: Texture2D=RoomArtwork.YARD_DAY if garden else RoomArtwork.ROOM_DAY
 	var h:=610.0 if garden else 582.0
@@ -175,53 +211,6 @@ func _tag(text: String, center: Vector2, active: bool=true) -> void:
 	var width:=caption_font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x+20
 	front.draw_style_box(box,Rect2(center-Vector2(width/2,13),Vector2(width,26)))
 	front.draw_string(caption_font,center+Vector2(-width/2,5),text,HORIZONTAL_ALIGNMENT_CENTER,width,14,Color.WHITE if active else INK)
-
-func _tunnel() -> void:
-	var pos:=run.gate()*size
-	var radius:=clampf(size.y*0.127,21,32)
-	var ball:=run.ball()*size
-	var gold:=Color("f7bb63")
-	var bark:=Color("743f33")
-	var mouth:=pos-Vector2(0,radius*0.25)
-	for i in range(10,-1,-1):
-		var mid:=mouth+Vector2(i*size.x*0.016,-i*0.48)
-		front.draw_circle(mid,radius+2,bark)
-		front.draw_rect(Rect2(mid-Vector2(radius+2,0),Vector2(2*radius+4,radius*0.75+2)),bark)
-		var c:=gold if i%3==0 else Color("b76736")
-		front.draw_circle(mid,radius,c)
-		front.draw_rect(Rect2(mid-Vector2(radius,0),Vector2(2*radius,radius*0.75)),c)
-	front.draw_circle(mouth,radius-4,Color("573331"))
-	front.draw_rect(Rect2(mouth-Vector2(radius-4,0),Vector2(2*radius-8,radius*0.75)),Color("573331"))
-	var ok:=run.held and run.aligned()
-	if run.phase in ["catch","caught","miss"]:
-		for i in 2:
-			var pad:=run.spot(i)*size
-			var light:bool=(run.lane==i and run.coached) or run.chosen_lane==i
-			front.draw_circle(pad,18,Color("fdf7eac9"))
-			front.draw_arc(pad,17,0,TAU,32,INK if light else Color("8d7563"),3)
-			if run.phase=="catch" and (run.coached or run.step==0) and i==run.lane:
-				front.draw_dashed_line(ball,pad,INK,2,6)
-		var paw:=Vector2(size.x*0.325,dog_lane()*size.y)
-		front.draw_circle(paw+Vector2(0,4),7,INK)
-		for j in 3: front.draw_circle(paw+Vector2(8*(j-1),-6 if j!=1 else -9),3.7,INK)
-		if run.phase=="catch":
-			_tag("Górą" if run.lane==0 else "Dołem",Vector2(size.x*0.84,22))
-	if run.phase=="aim":
-		var to:=run.aim*size if run.held else pos
-		front.draw_dashed_line(ball,to,Color("2a6e63") if ok else Color.WHITE,3,7)
-		front.draw_arc(to,13,0,TAU,32,Color("48f0ad") if ok else Color.WHITE,3)
-		if ok:
-			front.draw_polyline(PackedVector2Array([to+Vector2(-6,0),to+Vector2(-2,4),to+Vector2(6,-5)]),Color.WHITE,3)
-		front.draw_arc(ball,19+sin(clock*4),0,TAU,32,Color("fff1a7"),2)
-	if run.phase not in ["through","return"] or ball.x<=pos.x+3 or ball.x>=pos.x+size.x*0.16:
-		front.draw_circle(ball,11,Color("213d53"))
-		front.draw_circle(ball,9,Color("198b91"))
-		front.draw_circle(ball-Vector2(1,2),7,Color("43cec1"))
-		front.draw_rect(Rect2(ball-Vector2(5,6),Vector2(5,4)),Color("f4ffff"))
-
-func dog_lane() -> float:
-	if paw_y>=0: return paw_y
-	return run.spot(run.chosen_lane).y if run.chosen_lane>=0 else 0.705
 
 func _wind() -> void:
 	var direction:=Vector2(run.wind())
@@ -266,10 +255,10 @@ func _grass(i: int) -> void:
 
 func _props() -> void:
 	if run==null or not visible: return
-	if run.phase=="result":
+	if run.game=="tunnel":
+		Tunnel.props(self)
+	elif run.phase=="result":
 		_tag("Razem!",Vector2(size.x*0.5,25))
-	elif run.game=="tunnel":
-		_tunnel()
 	elif run.game=="detective":
 		for i in range(4): _grass(i)
 		if run.variant and run.phase in ["wind","search"]: _wind()

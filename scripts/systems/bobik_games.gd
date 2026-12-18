@@ -3,11 +3,13 @@ extends RefCounted
 # Session-only rules. No result or partial gesture is restored after leaving.
 const Memory := preload("res://scripts/systems/bobik_memory.gd")
 const TITLES := {"tunnel":"Piłka przez tunel","detective":"Dwoje detektywów","music":"Łapka, tup, nuta"}
-const VARIANTS := {"tunnel":"Odbierz podanie","detective":"Podmuch wiatru","music":"Duet"}
+const VARIANTS := {"tunnel":"Tunel na kółkach","detective":"Podmuch wiatru","music":"Duet"}
 const FINALES := {"tunnel":"Odebraliśmy wszystkie podania!","detective":"Złapaliśmy listek!","music":"To był nasz duet!"}
 const INTRO := {"tunnel":"Potocz piłkę do Bobika","detective":"Znajdź cykającego świerszcza","music":"Powtórz rytm i ułóż własny"}
-const CAPTION := {"tunnel":"Piłka wróciła przez tunel!","detective":"Razem znaleźliśmy świerszcza","music":"Nasza pierwsza melodia"}
-const PATHS := [Vector2(0.57,0.70),Vector2(0.60,0.56),Vector2(0.56,0.82)]
+const CAPTION := {"tunnel":"Trzy podania z Bobikiem!","detective":"Razem znaleźliśmy świerszcza","music":"Nasza pierwsza melodia"}
+const PATHS := [Vector2(0.557,0.69), Vector2(0.57,0.56), Vector2(0.557,0.79)]
+const BALL_SPOT := Vector2(0.26,0.71)
+const EXIT_X := 0.823
 const BEAT := 0.63
 var game := ""
 var phase := ""
@@ -17,6 +19,14 @@ var last_lane := -1
 var chosen_lane := -1
 var coached := false
 var paths: Array = []
+var passes: Array[bool] = []
+var perfect := 0
+var assisted := false
+var centered := false
+var on_beat := false
+var release_gate := Vector2.ZERO
+var return_start := 0.0
+var travel_direction := 1
 var start_patch := 0
 var role := ""
 var score := ""
@@ -55,11 +65,17 @@ func begin(key: String, known: String = "", extra:=false) -> void:
 	coached=false
 	role=""
 	score=known if known.length() in range(2,5) else "pbbp"
-	paths=PATHS.duplicate()
-	if variant and game=="tunnel":
-		paths[1]=Vector2(randf_range(0.50,0.61),randf_range(0.50,0.61))
-		paths[2]=Vector2(randf_range(0.51,0.62),randf_range(0.75,0.85))
-		lane=randi_range(0,1)
+	if game == "tunnel":
+		paths = PATHS.duplicate()
+		if randi_range(0,1):
+			paths[1] = PATHS[2]
+			paths[2] = PATHS[1]
+		if variant:
+			paths.assign([Vector2(0.557,0.68),Vector2(0.57,0.68),Vector2(0.55,0.68)])
+		travel_direction = -1 if randi_range(0,1) else 1
+		lane = randi_range(0,1)
+		passes.clear()
+		perfect = 0
 	step=0
 	clean=true
 	error=false
@@ -84,11 +100,14 @@ func _next() -> void:
 		return
 	match game:
 		"tunnel":
-			chosen_lane=-1
-			coached=false
-			if variant and step>0: lane=1-last_lane if step==1 else randi_range(0,1)
-			aim=origin()
-			_phase("aim","Przeciągnij piłkę do wejścia tunelu i puść, gdy pojawi się ✓.")
+			chosen_lane = -1
+			coached = false
+			assisted = false
+			centered = false
+			on_beat = false
+			if step > 0: lane = 1-last_lane if step == 1 else randi_range(0,1)
+			aim = origin()
+			_phase("aim","Przeciągnij piłkę do środka tunelu i puść." if not variant else "Tunel się rusza. Puść, gdy cel zmieni się w ✓.")
 		"detective":
 			target=randi_range(0,3) if previous<0 else (previous+randi_range(1,3))%4
 			previous=target
@@ -102,74 +121,124 @@ func _end() -> void:
 	sound="success"
 
 func spot(index: int) -> Vector2:
-	return Vector2(0.325,0.57 if index==0 else 0.84)
+	return Vector2(0.353,0.52 if index == 0 else 0.84)
 
 func origin() -> Vector2:
-	if variant and last_lane>=0: return spot(last_lane)
-	return Vector2(0.21,[0.74,0.81,0.66][mini(step,2)])
+	return spot(last_lane) if last_lane >= 0 else BALL_SPOT
 
 func gate() -> Vector2:
-	return paths[mini(step,2)] if paths.size()==3 else PATHS[mini(step,2)]
+	if phase != "aim": return release_gate
+	var pos: Vector2 = paths[mini(step,2)]
+	if variant:
+		pos.y += sin(time * [1.32,1.85,2.4][step]) * 0.136 * travel_direction
+	return pos
+
+# Geometry follows the oval mouth of the tunnel, including at the extremes
+# of the moving version. The small inner ring gives a precision bonus.
+func aim_distance() -> float:
+	return ((aim - gate()) / Vector2(0.094,0.102)).length()
 
 func aligned() -> bool:
-	return absf(aim.x-gate().x)<0.135 and absf(aim.y-gate().y)<0.135
+	return phase == "aim" and aim_distance() <= 1.0
+
+func sweet_spot() -> bool:
+	return centered and not assisted and absf(time-catch_time()) <= 0.36
 
 func down(p: Vector2, radius: Vector2) -> void:
-	if phase!="aim" or held or ((p-origin())/radius).length()>1.0: return
-	anchor=p
-	held=true
-	aim=origin()
-	revision_at_down=rev
+	if phase != "aim" or held or not p.is_finite() or not radius.is_finite(): return
+	if radius.x <= 0 or radius.y <= 0 or ((p-origin())/radius).length() > 1.0: return
+	anchor = p
+	held = true
+	aim = origin()
+	revision_at_down = rev
 
 func move(p: Vector2) -> void:
-	if held: aim=(origin()+p-anchor).clamp(Vector2(0.06,0.24),Vector2(0.94,0.94))
+	if held and p.is_finite(): aim = (origin()+p-anchor).clamp(Vector2(0.06,0.24),Vector2(0.94,0.94))
+
+func assist_pass() -> void:
+	if phase != "aim" or held: return
+	assisted = true
+	clean = false
+	down(origin(),Vector2.ONE*0.1)
+	up(gate(),false)
 
 func up(p: Vector2, cancelled: bool) -> void:
-	if phase!="aim" or not held: return
+	if phase != "aim" or not held: return
 	move(p)
-	held=false
-	if cancelled or revision_at_down!=rev or aim.distance_to(origin())<0.05:
-		aim=origin()
+	held = false
+	if cancelled or not p.is_finite() or revision_at_down != rev or aim.distance_to(origin()) < 0.05:
+		aim = origin()
 		return
-	sound="ball_roll"
+	sound = "ball_roll"
+	release_gate = gate()
 	if aligned():
-		error=false
-		_phase("through","Trafienie! Bobik czeka po drugiej stronie.")
+		error = false
+		centered = aim_distance() <= 0.49
+		_phase("through","W sam środek! Popatrz na Bobika." if centered and not assisted else "Piłka do Bobika! Patrz, którędy ją odeśle.")
 	else:
-		error=true
-		clean=false
-		endpoint=aim
-		var why := "Odrobinę mocniej." if aim.x<gate().x-0.13 else ("Spróbuj delikatniej." if aim.x>gate().x+0.13 else "Popraw kierunek.")
+		error = true
+		assisted = true
+		clean = false
+		endpoint = aim
+		var why := "Odrobinę mocniej." if aim.x < gate().x-0.09 else ("Trochę za daleko." if aim.x > gate().x+0.09 else "Popraw kierunek.")
 		_phase("retrieve",why+" Przyniosę piłkę.")
 
+func catch_time() -> float:
+	if coached: return 2.45
+	return ([1.54,1.34,1.14] if variant else [2.05,1.86,1.64])[mini(2,step)]
+
+func progress() -> float:
+	if phase == "catch": return clampf(time/catch_time(),0.0,1.0)
+	if phase in ["caught","miss"]:
+		return lerpf(return_start,1.0,smoothstep(0,0.62,time))
+	return 0.0
+
+func return_point(t: float) -> Vector2:
+	# The return takes a curved path around the fabric tunnel.
+	var far := Vector2(EXIT_X,gate().y)
+	var goal := spot(lane)
+	var p := far.lerp(goal,t)
+	var bend := (0.396 if lane==0 else 0.92) - (far.y+goal.y)*0.5
+	p.y += sin(t*PI)*bend
+	return p
+
 func ball() -> Vector2:
-	var far := Vector2(0.83,gate().y)
+	var far := Vector2(EXIT_X,gate().y)
 	var near := origin()
 	match phase:
-		"catch": return far
-		"caught","miss":
-			var duration:=1.65 if coached else 0.92
-			var goal:=spot(lane)
-			if phase=="miss": goal.x=0.07
-			return far.lerp(goal,smoothstep(0.12,duration,time))
-		"through": return near.lerp(far,smoothstep(0.0,1.20,time))
-		"return": return far.lerp(Vector2(0.26,near.y),smoothstep(0.26,1.6,time))
-		"retrieve": return near.lerp(endpoint,smoothstep(0.0,0.74,time)*(1.0-smoothstep(1.5,2.38,time)))
+		"catch","caught","miss":
+			var p := return_point(progress())
+			if phase == "miss": p.x = lerpf(p.x,0.04,smoothstep(0.6,1.08,time))
+			return p
+		"through":
+			if time < 0.6: return near.lerp(release_gate,smoothstep(0,0.6,time))
+			return release_gate.lerp(far,smoothstep(0.6,1.25,time))
+		"retrieve": return near.lerp(endpoint,smoothstep(0.0,0.56,time)*(1.0-smoothstep(1.0,1.78,time)))
 	return near
 
 func catch_lane(index: int) -> void:
-	if phase!="catch" or index not in [0,1]: return
-	chosen_lane=index
-	error=index!=lane
-	sound="ball_bounce"
+	if phase != "catch" or index not in [0,1]: return
+	chosen_lane = index
+	return_start = progress()
+	error = index != lane
+	sound = "ball_bounce"
 	if error:
-		clean=false
-		_phase("miss","Piłka uciekła! Spróbuj jeszcze raz, teraz wolniej.")
-	else: _phase("caught","Mam ją! Teraz podajemy z tego miejsca." if step<2 else "Ostatnia piłka złapana!")
+		assisted = true
+		clean = false
+		_phase("miss","Piłka uciekła! Bobik poda jeszcze raz, wolniej.")
+	else:
+		on_beat = sweet_spot()
+		passes.append(not assisted)
+		if on_beat: perfect += 1
+		_phase("caught","W punkt! Prosto w łapki." if on_beat else ("Jest! Teraz podajemy z tego miejsca." if step < 2 else "Ostatnia piłka złapana!"))
 
 func _wait_catch() -> void:
-	var direction:="górą" if lane==0 else "dołem"
-	_phase("catch","Bobik odsyła "+direction+". Przesuń łapkę albo dotknij toru.")
+	var direction := "górą" if lane == 0 else "dołem"
+	_phase("catch","Bobik podaje "+direction+". Stuknij w łapkę, gdy dotrze piłka.")
+	sound = "ball_bounce"
+
+func tunnel_record() -> String:
+	return "tunnel_moving" if variant else "tunnel"
 
 func wind() -> Vector2i:
 	return Vector2i(target%2-start_patch%2,(target>>1)-(start_patch>>1))
@@ -262,6 +331,7 @@ func beat(key: String) -> void:
 		else: rev+=1
 
 func advance(delta: float) -> void:
+	if not is_finite(delta) or delta <= 0: return
 	var before:=time
 	time+=delta
 	pulse_left=maxf(0,pulse_left-delta)
@@ -281,14 +351,11 @@ func advance(delta: float) -> void:
 				step+=1
 				_next()
 		"through":
-			if time>=1.55 and variant: _wait_catch()
-			elif time>=1.55:
-				_phase("return","Bobik odsyła piłkę. Zobacz, pod jakim kątem!")
-				sound="ball_bounce"
+			if time >= 1.55: _wait_catch()
 		"retrieve":
-			if time>=2.6:
-				aim=origin()
-				_phase("aim","Spróbuj ponownie. Celuj w środek wejścia.")
+			if time >= 1.9:
+				aim = origin()
+				_phase("aim","Jeszcze raz! Przeciągnij piłkę do środka tunelu.")
 		"show":
 			if time>=2.8:
 				if variant:
@@ -310,8 +377,8 @@ func advance(delta: float) -> void:
 			if time>=0.65: play_echo()
 		"retry":
 			if time>=1: _play_sequence(false)
-		"return","found","matched":
-			if time>=float({"return":2.1,"found":1.65,"matched":1.1}[phase]):
+		"found","matched":
+			if time>=float({"found":1.65,"matched":1.1}[phase]):
 				step+=1
 				_next()
 

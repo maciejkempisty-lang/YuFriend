@@ -2,7 +2,9 @@ class_name ActivityAccess
 extends RefCounted
 
 # Pure preflight shared by the room, Today, the games menu and doorway arrival.
-const HOME_GAMES := ["passes", "tug", "cups", "cups2", "freestyle"]
+const HOME_GAMES := ["cups2", "tug", "cups", "socks"]
+# Older replays stay playable without appearing in the picker or daily suggestions.
+const HOME_SUPPORTED := HOME_GAMES + ["passes", "freestyle"]
 const YARD_GAMES := ["frisbee", "agility", "seek", "detect", "balloon"]
 const BOBIK_YARD := ["frisbee", "agility", "seek", "leaves"]
 const SOCIAL_GAMES := ["seek", "detect", "balloon"]

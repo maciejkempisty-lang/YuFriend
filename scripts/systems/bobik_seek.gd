@@ -162,11 +162,4 @@ func message() -> String:
 # game favourites stay intact. Never replace an unreadable record file.
 func save_best(path: String) -> bool:
 	if phase != "result" or marks.size() != 3 or path.is_empty(): return false
-	var file := path + ".games.cfg"
-	var config := ConfigFile.new()
-	if config.load(file) not in [OK, ERR_FILE_NOT_FOUND]: return false
-	var best: Variant = config.get_value(section(), "score", -1)
-	if best is int and best >= score() and best <= 3: return true
-	config.set_value(section(), "score", score())
-	if config.save(file + ".tmp") != OK: return false
-	return DirAccess.rename_absolute(file + ".tmp", file) == OK
+	return SkillRecords.write_duo(path, section(), score())
