@@ -75,6 +75,7 @@ var duet_button: Button
 const Neighbors := preload("res://scripts/systems/neighborhood.gd")
 var home_panel := preload("res://scripts/ui/home_panel.gd").new()
 var leaf_panel := preload("res://scripts/ui/leaf_panel.gd").new()
+var tricks := preload("res://scripts/ui/trick_panel.gd").new()
 var bobik_panel := preload("res://scripts/ui/bobik_panel.gd").new()
 var club := preload("res://scripts/ui/club_panel.gd").new()
 var academy_button: Button
@@ -216,6 +217,8 @@ func _ready() -> void:
 	leaf_panel.setup(self)
 	add_child(home_panel)
 	home_panel.setup(self)
+	add_child(tricks)
+	tricks.setup(self)
 	resized.connect(_fit_room)
 	sheet.minimum_size_changed.connect(_fit_sheet_contents, CONNECT_DEFERRED)
 	header.minimum_size_changed.connect(_fit_header_contents, CONNECT_DEFERRED)
@@ -728,7 +731,7 @@ func _build_ui() -> void:
 	sheet.add_theme_stylebox_override("panel", sheet_style)
 	add_child(sheet)
 	panels.care = _build_care()
-	panels.training = _build_training()
+	panels.training = tricks.training_sheet(self,_build_training())
 	panels.journal = _build_journal()
 	for key in panels:
 		sheet.add_child(panels[key])
@@ -1437,6 +1440,7 @@ func _build_play_dialogs() -> void:
 		if not play_dialog.visible: session.cancel_touch_game())
 
 func _dialog_open() -> bool:
+	if tricks.visible and tricks.is_inside_tree(): return true
 	if home_panel.visible and home_panel.is_inside_tree(): return true
 	if leaf_panel.visible and leaf_panel.is_inside_tree(): return true
 	if bobik_panel.visible and bobik_panel.is_inside_tree(): return true
@@ -1448,7 +1452,8 @@ func _dialog_open() -> bool:
 	return false
 
 func _update_attention() -> void:
-	if is_instance_valid(modal_shade): modal_shade.visible = _dialog_open() and not club.visible and not bobik_panel.visible and not leaf_panel.visible and not home_panel.visible
+	if is_instance_valid(modal_shade): modal_shade.visible = _dialog_open() and not club.visible and not bobik_panel.visible and not leaf_panel.visible and not home_panel.visible and not tricks.visible
+	session.studio_open = tricks.visible and tricks.is_inside_tree()
 	session.set_training_view(selected_tab == "training")
 	session.emotional_foreground = app_foreground
 	session.attention_available = app_foreground and selected_tab == "care" and not _dialog_open() and not room.overview and not yard_menu.visible
@@ -1675,6 +1680,8 @@ func _show_touch_game(kind: String) -> void:
 	_position_dialog(play_dialog, Vector2i(360, 572 if kind == "freestyle" else 528))
 
 func _select_tab(key: String) -> void:
+	if tricks.visible: tricks.close()
+	if key=="training" and session.training.phase=="idle": tricks.show_legacy(false)
 	if club.visible and club.is_inside_tree(): club.close()
 	if key != "training" and duet.visible and duet.is_inside_tree(): duet.close()
 	yard_menu.close()
@@ -1777,6 +1784,7 @@ func _fit_room() -> void:
 	_place(footer_label, Rect2(panel_x + 8, nav_y - 44, panel_width - (96 if retry_button.visible else 16), 42))
 	_place(retry_button, Rect2(panel_x + panel_width - 86, nav_y - 46, 80, 44))
 	room.update_placement()
+	tricks.layout()
 	_position_feedback()
 	_position_companion()
 	for dialog in [profile_dialog, text_dialog, reunion_dialog, play_menu, play_dialog, cuddle_dialog, wellbeing_dialog, grooming_dialog]:
@@ -1857,11 +1865,12 @@ func _show_tricks(daily: bool = false) -> void:
 	for key in keys:
 		var value := roundi(float(session.pet.skills[key].mastery))
 		var reason := TrainingSystem.unlock_reason(session.pet, key)
-		var status := "Umiem! Forma %d%%" % roundi(PracticeSystem.form(session.pet, key)) if value >= 100 else "%d%%" % value
+		var status := "Umiem!" if value >= 100 else "%d%%" % value
 		if not reason.is_empty(): status = reason
 		var button := _button("%s · %s" % [TrainingSystem.LABELS[key], status], func():
-			_choose_trick(key)
-			dialog.hide())
+			dialog.hide()
+			if key in tricks.Studio.PILOTS: tricks._from_training(key)
+			else: _choose_trick(key))
 		button.disabled = not reason.is_empty()
 		list.add_child(button)
 	add_child(dialog)
@@ -1887,6 +1896,7 @@ func _celebrate_mastery() -> void:
 
 func _choose_trick(key: String) -> void:
 	if session.training.phase != "idle": return
+	tricks.show_legacy(true)
 	selected_trick = key
 	guidance_toggle.set_pressed_no_signal(training_preferences.sit if key == "sit" else training_preferences.other)
 	training_feedback_left = 0
@@ -2078,6 +2088,10 @@ func _hide_settings() -> void:
 	settings_dialog.hide()
 
 func _unhandled_key_input(event: InputEvent) -> void:
+	if tricks.visible:
+		if event.is_action_pressed("ui_cancel"): tricks.close()
+		get_viewport().set_input_as_handled()
+		return
 	if home_panel.visible and event.is_action_pressed("ui_cancel"):
 		home_panel.close()
 		get_viewport().set_input_as_handled()
@@ -2145,6 +2159,7 @@ func _submit_command() -> void:
 func _refresh() -> void:
 	if session.pet == null or name_label == null: return
 	var pet := session.pet
+	tricks.sync()
 	yard_menu.sync()
 	_sync_yard_actions()
 	if room.in_yard != session.in_yard: room.set_yard(session.in_yard)
@@ -2493,12 +2508,14 @@ func _notification(what: int) -> void:
 		home_panel.close()
 		leaf_panel.close()
 		bobik_panel.close()
+		tricks.pause_visit()
 		club.close()
 		duet.close()
 		session.suspend_session()
 		play_menu.hide()
 	elif what == NOTIFICATION_APPLICATION_RESUMED:
 		session.resume_session()
+		tricks.resume_visit()
 		music.set_backgrounded(false)
 		effects.set_backgrounded(false)
 		haptics.backgrounded = false
@@ -2513,6 +2530,7 @@ func _notification(what: int) -> void:
 		home_panel.close()
 		leaf_panel.close()
 		bobik_panel.close()
+		tricks.close()
 		club.close()
 		duet.close()
 		session.cancel_cuddle()
@@ -2740,6 +2758,7 @@ func _position_feedback() -> void:
 	if gain_label.visible:
 		_place_pet_overlay(gain_label, Vector2(head.x - gain_label.size.x / 2, pet_bounds.end.y + 24 - (1.8 - gain_left) * 10), obstacles)
 	gain_label.modulate.a *= minf(1, gain_left * 2)
+	tricks.fit_shortcut()
 
 func _save_ui_choice(section: String, key: String, value: bool) -> bool:
 	var config := ConfigFile.new()

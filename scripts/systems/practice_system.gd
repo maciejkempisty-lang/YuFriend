@@ -60,12 +60,15 @@ static func sync(pet: PetState, local_seconds: float) -> bool:
 	state.targets = available.slice(0, mini(3, available.size()))
 	return true
 
-static func record(pet: PetState, key: String, local_seconds: float) -> bool:
+static func refresh_form(pet: PetState, key: String, local_seconds: float) -> void:
 	sync(pet, local_seconds)
-	var state: Dictionary = pet.practice
-	var form: Dictionary = state.forms[key]
+	var form: Dictionary = pet.practice.forms[key]
 	form.value = minf(100, float(form.value) + PRACTICE_GAIN)
-	form.practiced_day = int(state.day)
+	form.practiced_day = int(pet.practice.day)
+
+static func record(pet: PetState, key: String, local_seconds: float) -> bool:
+	refresh_form(pet, key, local_seconds)
+	var state: Dictionary = pet.practice
 	if state.targets.has(key) and not state.done.has(key): state.done.append(key)
 	if state.rewarded or state.targets.is_empty() or state.done.size() != state.targets.size(): return false
 	state.rewarded = true

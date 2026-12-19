@@ -209,7 +209,7 @@ func _run() -> void:
 	check(visible_above_navigation(app.care_buttons.feed), "narrow care actions fit above navigation")
 	app._select_tab("training")
 	await capture("09-narrow-training.png")
-	check(visible_above_navigation(app.guided_button), "narrow training actions fit above navigation")
+	check(visible_above_navigation(app.tricks.proposal) and visible_above_navigation(app.tricks.tiles.stay), "narrow training actions fit above navigation")
 	check(app.header.get_rect().end.y < app.sheet.position.y, "narrow training keeps space for the puppy below the HUD")
 	root.size = Vector2i(1080, 2340)
 	root.content_scale_size = Vector2i(390, 844)
@@ -240,7 +240,7 @@ func _run() -> void:
 	check_pixel_grid("short phone")
 	overflowing.clear()
 	_find_overflow(app, overflowing)
-	check(overflowing.is_empty() and visible_above_navigation(app.guided_button), "small training viewport keeps actions within bounds: " + str(overflowing))
+	check(overflowing.is_empty() and visible_above_navigation(app.tricks.proposal) and visible_above_navigation(app.tricks.tiles.stay), "small training viewport keeps actions within bounds: " + str(overflowing))
 	check(app.header.get_rect().end.y < app.sheet.position.y, "short phone keeps training below the HUD")
 	app.room.look_at_world(app.room.ball_world)
 	check(app.room.action_at(app.room.ball_center()) == "play", "foreground ball remains touchable in the compact room")
@@ -603,7 +603,7 @@ func check_pixel_grid(label: String) -> void:
 				continue
 			var block := Rect2(Vector2(point), Vector2.ONE * room.pixel_scale)
 			var under_ui := false
-			for control in [app.yard_toolbar, app.header, app.sheet, app.navigation, app.bubble, app.companion_card, app.gain_label, app.footer_label, room.return_button, room.overview_button, room.room_hint] + room.prop_markers.values():
+			for control in [app.yard_toolbar, app.header, app.sheet, app.navigation, app.bubble, app.companion_card, app.gain_label, app.footer_label, app.tricks.shortcut, room.return_button, room.overview_button, room.room_hint] + room.prop_markers.values():
 				if control.is_visible_in_tree():
 					var ui_rect: Rect2 = root.get_final_transform() * control.get_global_rect().grow(24)
 					if ui_rect.intersects(block): under_ui = true
@@ -685,14 +685,14 @@ func _test_music() -> void:
 
 func _test_effects() -> void:
 	var loaded_count := 0
-	var valid_recordings: bool = app.effects.recordings.size() == 30
+	var valid_recordings: bool = app.effects.recordings.size() == 35
 	for id in SoundEffects.GROUPS:
 		var variants: Array = app.effects.recordings.get(id, [])
 		valid_recordings = valid_recordings and variants.size() == maxi(1, SoundEffects.GROUPS[id][1])
 		for recording in variants:
 			loaded_count += 1
 			valid_recordings = valid_recordings and recording is AudioStreamWAV and recording.mix_rate == 48000 and not recording.stereo and recording.loop_mode == AudioStreamWAV.LOOP_DISABLED and recording.get_length() > 0 and recording.get_length() <= 3
-	check(valid_recordings and loaded_count == 43, "all 43 production effects load in 30 groups as short mono 48 kHz one-shots")
+	check(valid_recordings and loaded_count == 48, "all 48 production effects load in 35 groups as short mono 48 kHz one-shots")
 	check(app.effects.recordings.guitar.all(func(clip): return is_equal_approx(clip.get_length(), SoundEffects.GROUPS.guitar[3])), "guitar cooldown covers the entire phrase")
 	check(app.effects.recordings["step"].all(func(recording): return recording.get_length() <= 0.17), "footstep one-shots end before the next walking contact")
 	var heard: Array[String] = []

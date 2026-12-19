@@ -117,21 +117,27 @@ func reward(pet: PetState, kind: String, local_seconds: float = -1.0) -> Diction
 		pet.remember("favorite_reward", "Ulubiona nagroda", "Już wiesz, co najbardziej cieszy Twojego pieska: %s." % {"treat": "smakołyk", "praise": "pochwała", "play": "zabawa"}[kind])
 	var gain := (10.0 if marker_grade == "perfect" else 6.0) if marker_mode else (8.0 if guided else 12.0) + (2.0 if favorite else 0.0)
 	var before: float = pet.skills[trick].mastery
-	pet.skills[trick].mastery = minf(100, before + gain)
-	pet.skills[trick].successes = int(pet.skills[trick].successes) + 1
+	var mastered := apply_success(pet, trick, gain)
 	BondLevels.add(pet, 1.5 if favorite else 1.0, local_seconds)
 	if kind == "treat": NeedsSystem.change(pet, {"fullness": 2})
 	if kind == "praise": NeedsSystem.change(pet, {"contact": 4})
 	if kind == "play": NeedsSystem.change(pet, {"play": 4})
-	pet.remember("first_" + trick, "Pierwsze „%s”" % LABELS[trick], "Dobry moment nagrody pomógł zapamiętać ćwiczenie.")
-	if before < 75 and float(pet.skills[trick].mastery) >= 75:
-		pet.remember("learned_" + trick, "Coraz pewniejsze „%s”" % LABELS[trick], "Wspólne ćwiczenia przynoszą efekty.")
-	var mastered := before < 100 and float(pet.skills[trick].mastery) >= 100
-	if mastered:
-		pet.practice.forms[trick].value = 100.0
-		pet.remember("mastered_" + trick, "Umiem: %s!" % LABELS[trick], "Wspólnie osiągnęliście 100% opanowania.")
 	return {"ok": true, "mastered": mastered, "gain": float(pet.skills[trick].mastery) - before,
 		"message": (("Idealnie!" if marker_grade == "perfect" else "Dobrze!") + " Nagroda podana. Jeszcze jedna próba?") if marker_mode else ("To ulubiona nagroda!" if favorite else "Dobrze wyczuty moment. Zapamiętuje!")}
+
+# The clicker settles on reward. A touch lesson settles on the gesture itself.
+static func apply_success(pet: PetState, key: String, gain: float) -> bool:
+	var before: float = pet.skills[key].mastery
+	pet.skills[key].mastery = minf(100, before + gain)
+	pet.skills[key].successes = int(pet.skills[key].successes) + 1
+	pet.remember("first_" + key, "Pierwsze „%s”" % LABELS[key], "Udało się wykonać pierwszy wspólny ruch.")
+	if before < 75 and float(pet.skills[key].mastery) >= 75:
+		pet.remember("learned_" + key, "Coraz pewniejsze „%s”" % LABELS[key], "Wspólne ćwiczenia przynoszą efekty.")
+	var mastered := before < 100 and float(pet.skills[key].mastery) >= 100
+	if mastered:
+		pet.practice.forms[key].value = 100.0
+		pet.remember("mastered_" + key, "Umiem: %s!" % LABELS[key], "Wspólnie osiągnęliście 100% opanowania.")
+	return mastered
 
 func marker_window() -> float:
 	return 1.0 if marker_gentle else 0.65

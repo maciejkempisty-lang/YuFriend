@@ -1,5 +1,24 @@
 # Test YuFriend na iPhonie
 
+## Wersja 107 · Gloria, pokaż!
+
+19 grudnia 2026 · [Zasady i widoki](wdrozenie-107.md) · YuFriend 0.1.0 (107) · zapis v19
+
+Na Macu przeszło 68 zestawów testów logiki. Nowy zestaw ma 123 kontrole. W pierwszym przebiegu testów interfejsu przeszło 49 z 64 zestawów. Po korekcie położenia skrótu i przycisku Akademii oraz powtórzeniu przerwanych prób ze stałym krokiem 30 klatek na sekundę przeszło również pozostałych 15. Dodatkowa próba objęła wykonanie wszystkich dziewięciu komend i sześciu scenek, odtwarzanie ustawień, dostęp do edytora i sen. Sprawdzono układy 320 × 640, 390 × 844, 430 × 932 i 844 × 390.
+
+### Wynik na iPhonie 15 Pro Max
+
+Aplikacja i widget 107 zachowały identyfikatory oraz grupę aplikacji z wersji 104. Wersja kontrolna i zwykła mają identyczne 145 skryptów gry. Test na iPhonie z symulowanym dotykiem trwał 30 sekund. Przeszły 64 kontrole na osobnym profilu tymczasowym. Obejmowały wykonanie znanej komendy, zwolnienie palca poza planszą, zapis 92–100% przed nagrodą, obrót w obie strony, osobiste powitanie i zachowanie zdjęcia.
+
+Porównanie plików bezpośrednio przed każdą z dwóch instalacji i po niej wykazało zgodność wszystkich 49 plików. Po teście zmieniły się tylko pamięć podręczna grafiki i metadane przypomnień. Zwykła wersja otworzyła główny profil. Dwa kolejne autozapisy nastąpiły po 24,945 i 24,976 s. Skrót SHA-256 poprzedniego zapisu w obu przypadkach odpowiadał kopii zapasowej następnego. Potwierdzono ponowne uruchomienie, zachowane umiejętności, osiągnięcia, więź, rekordy, zdjęcia oraz brak aktywnej próby. Kopie sprzed aktualizacji, po drugim autozapisie i po restarcie przeszły po 887 kontroli. Pliki użytkownika pozostają poza repozytorium.
+
+### Kontrola aktualizacji
+
+1. Zweryfikuj podpis, urządzenie docelowe i zgodność identyfikatorów z wersją 104. Przed aktualizacją zachowaj Documents i porównaj dwie kopie po zakończeniu bieżącego zapisu.
+2. Uruchom test ruchów na oddzielnym profilu tymczasowym. Sprawdź trudniejszy obrót, anulowanie, zapis 92–100% przed nagrodą, ponowny odczyt, powitanie, zdjęcie i utratę aktywności.
+3. Zainstaluj zwykłą wersję w miejscu poprzedniej. Porównaj pliki z kopią, uruchom grę i potwierdź dwa automatyczne zapisy w odstępie około 25 sekund. Poprzedni plik powinien odpowiadać kopii zapasowej następnego.
+4. Po ponownym otwarciu sprawdź tożsamość pieska, umiejętności, historię treningu, więź, rekordy, osiągnięcia, zdjęcia oraz brak aktywnej próby. Oddziel codzienną zmianę formy i rotację dziesięciu ostatnich relacji od trwałych osiągnięć.
+
 ## Wersja 104 · Razem na kocyk!
 
 18 grudnia 2026 · [Zasady i widoki gry](wdrozenie-104.md) · YuFriend 0.1.0 (104) · zapis v19

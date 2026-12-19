@@ -15,6 +15,12 @@ static func show_plan(app: GameUI) -> void:
 	var last_view: Array = []
 	var refresh := func():
 		var suggestions := TodayPlan.suggestions(app.session.pet, app.session._local_now(), app.session.wellbeing, app.session.in_yard)
+		var scene := app.tricks.Studio.suggestion(app.session.pet,app.session._local_now())
+		if scene!="" and app.tricks.Studio.reason(app.session)=="" and not app.session.wellbeing.misses_company():
+			var pick := {"id":"scene","title":"Scenka na dziś","detail":app.tricks.Studio.SCENES[scene][0],"button":"Zagrajmy razem"}
+			var index := suggestions.find_custom(func(card): return card.id=="trick")
+			if index>=0: suggestions[index] = pick
+			else: suggestions.insert(maxi(0,suggestions.size()-1),pick)
 		for suggestion in suggestions:
 			suggestion.reason = ActivityAccess.reason(app.session, suggestion.id)
 			if not suggestion.get("action", "").is_empty():
@@ -80,6 +86,11 @@ static func open_activity(app: GameUI, task: String) -> void:
 		if app.session.is_sleeping(): app.session.act("rest")
 	elif task == "album":
 		app._select_tab("journal")
+	elif task == "scene":
+		app._select_tab("care")
+		app.tricks.open("scenes")
+		var scene := app.tricks.Studio.suggestion(app.session.pet,app.session._local_now())
+		if app.tricks.visible and scene!="": app.tricks._scene(scene)
 	elif task == "trick":
 		app._select_tab("training")
 	else:

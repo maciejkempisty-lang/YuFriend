@@ -2,6 +2,10 @@
 
 [Mapa dokumentacji](README.md)
 
+## Trening i sztuczki w domu · wersja 107
+
+W [pakietach 105–107](wdrozenie-107.md) trzy lekcje na dywanie rozliczają naukę w chwili udanego gestu. W Domu gracz może poprosić o dowolną z dziewięciu opanowanych komend, przypiąć trzy skróty i złożyć ruchy w scenki z Bobikiem. Formę przywraca ukończony ruch lub cała scenka. Oglądanie powitania jest bezpłatne i bez nagród. Opisane dalej losowanie i okno nagrody dotyczą starszych ćwiczeń.
+
 [Wydanie 61 z 14 grudnia 2026](wdrozenie-59-61.md) dodaje wybór ulubionego miejsca i zmienia powrót, drzemkę oraz przejścia do zabaw. Aktualne zasady dolegliwości są w [opisie opieki](samopoczucie-i-dolegliwosci.md).
 
 Wartości bazowe poniżej opisują prototyp z 15 listopada 2026. Są parametrami do dalszego sprawdzenia w rozgrywce. Ich źródłami są [NeedsSystem](../scripts/systems/needs_system.gd), [TrainingSystem](../scripts/systems/training_system.gd), [GameSession](../scripts/systems/game_session.gd) i [PetState](../scripts/model/pet_state.gd).
@@ -105,7 +109,7 @@ Osobno losowana jest ulubiona nagroda: `treat`, `praise` albo `play`. Preferencj
 
 Pierwsza decyzja o samodzielnej aktywności następuje po 8 sekundach bezczynności, kolejne co 9–15 sekund bezczynności. Gdy energia jest poniżej 28, pies idzie do legowiska i zasypia. Przy sytości poniżej 30 podchodzi do miski i szczeka; przy zabawie poniżej 30 podchodzi do piłki, trąca ją i robi ukłon. Każde z tych dwóch zaproszeń ma 60 sekund przerwy, bez samodzielnego naliczania jedzenia lub zabawy. Po pilnych potrzebach może wystawić nowe zaproszenie zgodnie z zasadami pamięci reakcji. Gdy nie ma okazji do takiej propozycji, wybiera nawyk lub eksplorację zależnie od ciekawości: podejście do okna/drzwi albo spacer w świecie. Nawyk Łobuziak prowadzi do kosza z zabawkami. Te decyzje nie przerywają opieki ani treningu.
 
-## Warunki rozpoczęcia treningu
+## Warunki rozpoczęcia klasycznej próby
 
 Trening wymaga obudzonego psa, energii co najmniej 25, sytości co najmniej 25 i zmęczenia poniżej 75. Nie może jednocześnie trwać inna próba ani czynność. Podanie łapy wymaga dodatkowo opanowania siadu na poziomie co najmniej 25%.
 
@@ -117,7 +121,7 @@ Trening wymaga obudzonego psa, energii co najmniej 25, sytości co najmniej 25 i
 
 Każda zaakceptowana próba zwiększa `attempts`, dodaje 12 punktów zmęczenia i odejmuje 2 punkty energii. Dotyczy to także próby później nieudanej lub przerwanej. Samo rozpoczęcie nie zwiększa opanowania.
 
-## Wynik i czas próby
+## Wynik i czas klasycznej próby
 
 Naprowadzanie gestem gwarantuje poprawne wykonanie po spełnieniu warunków rozpoczęcia. Samodzielna próba jest losowa. Szansa jest wyliczana ze stanu sprzed doliczenia kosztu bieżącej próby:
 

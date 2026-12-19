@@ -128,6 +128,7 @@ var play := SkillPlaySystem.new()
 # Injectable local clock; inactivity uses elapsed foreground time, not wall time.
 var local_clock: Callable = PersonalitySystem.local_now
 var _trick_wait := 10.0
+var studio_open := false
 var training_view_active := false
 var _reward_from_training := false
 var night_sleep := false
@@ -290,7 +291,7 @@ func _process(delta: float) -> void:
 			else:
 				activity = "idle"
 				clip_requested.emit(PetAnimator.BASE.get(pose, "idle"))
-	if was_idle and training_view_active and emotional_foreground and activity == "idle" and not busy() \
+	if was_idle and not studio_open and training_view_active and emotional_foreground and activity == "idle" and not busy() \
 			and writable and not is_sleeping() and not in_yard and not DailyRhythm.quiet(pet, _local_now()) \
 			and care_before_company().is_empty() and CareEpisode.kind(pet).is_empty() and pet.fatigue < 50:
 		_trick_wait -= delta
@@ -429,7 +430,7 @@ func reunion_greeting(away: float) -> Dictionary:
 
 # Samodzielna decyzja psa: odpoczynek, zachowanie wynikające z nawyku albo spacer.
 func _spontaneous(roll: float = -1.0) -> void:
-	if portal_active or bobik_play: return
+	if portal_active or bobik_play or studio_open: return
 	if not writable or suspended or training_view_active or is_sleeping(): return
 	if not CareEpisode.kind(pet).is_empty():
 		episode.present(self)

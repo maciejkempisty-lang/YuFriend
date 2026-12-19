@@ -12,7 +12,9 @@ Pokój wypełnia wysokość ekranu. W widoku 390 × 844 na scenę nad panelem op
 
 Zrzuty z Godota na Macu pokazują [odświeżony interfejs po wersji 86](docs/interfejs-po-86.md) na syntetycznym zapisie. [Podgląd wersji 89](docs/wdrozenie-89.md) pokazuje Bobika i pięć zabaw na podwórku.
 
-## Stan na 18 grudnia 2026
+## Stan na 19 grudnia 2026
+
+**YuFriend 0.1.0 (107) · zapis v19.** [Gloria, pokaż!](docs/wdrozenie-107.md) łączy trzy lekcje gestów, dziewięć domowych sztuczek i sześć scenek z Bobikiem. Poproś o łapkę, pogłaszcz Glorię po głowie albo wybierz własne powitanie.
 
 **YuFriend 0.1.0 (104) · zapis v19.** W domu wybierz **Pobaw się → Bobik → [Razem na kocyk!](docs/wdrozenie-104.md)**. Jednym ruchem prowadzisz oboje. Pokonaj 30 plansz, znajdź najkrótszą drogę i spróbuj zagadki dnia.
 
@@ -104,7 +106,8 @@ Projekt sprawdzono w Godot **4.7.2**, renderer **Compatibility**, na macOS. Otw�
 - Dotknij pieska, aby go pogłaskać. Pies podchodzi do miski przed jedzeniem, do legowiska przed snem i goni toczącą się piłkę. Dotknięcie wolnej podłogi wskazuje cel spaceru.
 - Pies sam pokazuje głód i nudę, a zmęczony idzie spać. Budzi się po odzyskaniu energii, także podczas przeliczania nieobecności. Kolejne głaskanie reaguje od razu; tylko przyrosty potrzeb i więzi mają 4 sekundy przerwy.
 - W zakładce **Dom** te same czynności oraz czesanie są dostępne jako podpisane ikony. Potrzeby mają trzy kolory: poniżej 30%, 30–59% i od 60%. Niska potrzeba zmienia też podpis, np. na „Głodny”. Czas oczekiwania pokazują ubywające wypełnienie i sekundy; dotknięcie nadal wyjaśnia sytuację.
-- W **Treningu** wybierz „Siad” i tryb „Z podpowiedzią” lub „Bez podpowiedzi”. Ikony prowadzą przez gest/komendę, czekanie i nagrodę. Po wykonaniu ruchu nagródź psa, zanim zniknie obwódka nagród. Ulubiona nagroda jest wyróżniona dopiero po odkryciu jej podczas udanej próby.
+- W **Treningu** możesz podać dłoń, narysować obrót lub przepuścić Bobika. **Zobacz jak** demonstruje ruch, a **Z pomocą** pozwala przejść krok jednym przyciskiem. Postęp jest zapisywany po udanym geście. **Wszystkie → Siad** otwiera lekcję z klikerem.
+- W **Domu** dotknij **Sztuczki**, aby poprosić o znany ruch i nagrodzić Glorię. Sercem na liście przypniesz trzy ulubione komendy. **Scenki** pozwalają wybrać własne powitanie i zachować zdjęcie w Albumie.
 - Po osiągnięciu **25% siadu** odblokuje się „Podaj łapę”. „Przyjdź” jest dostępne od początku. Zmęczenie, głód i odpoczynek wpływają na gotowość do ćwiczeń.
 - Ikona **klawiatury** w treningu pozwala wpisać polski zwrot, np. „usiądź” i „daj łapę”. To lokalny słownik komend.
 - Dotknięcie **imienia** otwiera kartę psa z paskami cech, odznakami nawyków i zmianą imienia. **Zębatka** otwiera osobne ustawienia muzyki i efektów; zmiany zapisują się od razu. **Album** jest pełnoekranową kartą z różnymi ikonami zdarzeń.

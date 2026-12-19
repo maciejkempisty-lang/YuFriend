@@ -2,6 +2,10 @@
 
 YuFriend to gra o opiece nad szczeniakiem golden retrievera, budowaniu więzi i uczeniu komend. Ten zestaw opisuje działający prototyp Godot oraz kolejne kroki jego rozwoju. Wcześniejsze plany opisuje [historia rozwoju gry](rozwoj-projektu.md).
 
+## YuFriend 0.1.0 (107) · 19 grudnia 2026 · zapis v19
+
+[Gloria, pokaż!](wdrozenie-107.md) opisuje naukę gestów, domowe skróty, sześć scenek, wspólne zdjęcie i powitanie.
+
 ## YuFriend 0.1.0 (104) · 18 grudnia 2026 · zapis v19
 
 W [Razem na kocyk!](wdrozenie-104.md) Gloria i Bobik wracają na swój kocyk. 30 układanek i zagadka dnia łączą skoki, tunele, przesuwanie poduszek i wspólne otwieranie bramki.
