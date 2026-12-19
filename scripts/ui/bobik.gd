@@ -18,6 +18,7 @@ const NOSE := 39.0
 const SCALE := 3.0 * 5.0 / 7.0
 const OFFSET := Vector2(0.5, -11.5)
 const FEET := Vector2(12, 24)
+var daily := preload("res://scripts/ui/bobik_daily.gd").new()
 var story:=preload("res://scripts/ui/bobik_story.gd").new()
 var sprite := Sprite2D.new()
 var detail := Sprite2D.new()
@@ -102,6 +103,9 @@ func present(room: RoomView) -> void:
 	var bounds := Rect2(feet - FEET * pixel, Vector2.ONE * STRIP.get_height() * pixel)
 	if not room.render_rect.encloses(bounds) or room.pet_screen_bounds().intersects(bounds): return
 	if not outside and position.y<316 and position.x>1010: return
+	if detail.texture!=sprite.texture:
+		detail.texture = sprite.texture
+		detail.hframes = sprite.hframes
 	detail.frame = sprite.frame
 	detail.flip_h = sprite.flip_h
 	detail.scale = pixel
@@ -112,8 +116,9 @@ func present(room: RoomView) -> void:
 
 func _draw() -> void:
 	var shadow := Color("59382b47")
-	draw_rect(Rect2(-23,-4,46,6),shadow)
-	draw_rect(Rect2(-17,-7,34,3),shadow)
+	var half := 23.0+minf(0,sprite.position.y)*0.27
+	draw_rect(Rect2(-half,-4,half*2,6),shadow)
+	draw_rect(Rect2(6-half,-7,half*2-12,3),shadow)
 	if not outside:
 		# Woven tunnel, with a folded rim and two lighter reed bands.
 		var at := DEN-position
@@ -130,6 +135,9 @@ func _draw() -> void:
 			draw_rect(Rect2(at+Vector2(-w,-5*k-5),Vector2(w*2,5)),Color("573331") if k>0 else Color("8c5743"))
 
 func _reset(pet_id: String, yard: bool) -> void:
+	daily.reset()
+	_use_strip(STRIP)
+	sprite.position=Vector2.ZERO
 	story.reset()
 	walking_away=Vector2.INF
 	shared_once=false
@@ -180,6 +188,7 @@ func _travel(to: Vector2, delta: float) -> void:
 		hop = HOP
 		sprite.flip_h = landing.x > origin.x
 	if hop > 0:
+		_use_strip(STRIP)
 		hop = maxf(0,hop-delta)
 		var t := 1.0-hop/HOP
 		position = origin.lerp(landing,smoothstep(0.10,0.93,t))
@@ -188,8 +197,19 @@ func _travel(to: Vector2, delta: float) -> void:
 		if hop == 0: position = landing
 		queue_redraw()
 
+func _use_strip(sheet: Texture2D) -> void:
+	if sprite.texture==sheet: return
+	sprite.texture = sheet
+	sprite.hframes = sheet.get_width()/25
+
+func _daily(frame: int) -> void:
+	_use_strip(daily.STRIP)
+	sprite.frame=frame
+	sprite.position.y=0
+
 func _pose(frame: int) -> void:
 	if hop <= 0:
+		_use_strip(STRIP)
 		sprite.frame = frame
 		sprite.position.y = 0
 
@@ -219,6 +239,9 @@ func tap() -> void:
 	asked.emit(invitation if invitation_left>0 else "")
 
 func yield_focus() -> void:
+	# A pass that came due during a pan must not pull the camera back
+	# to the tunnel as soon as the player presses “Do pieska”.
+	if state == "rest": next_meeting = maxf(next_meeting, clock + 6.0)
 	if not outside and state in ["peek","invite","bring","approach","offer","receive","return","paw_pass","again","enough","pause_ball"]:
 		_rest(22)
 
@@ -420,6 +443,7 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 			position=Vector2(210,315)
 			goal=position
 	can_interact=false
+	daily.can_visit=false
 	s.bobik_acting=false
 	if walking_away!=Vector2.INF:
 		if room.target_world!=walking_away or s.activity!="idle":
@@ -428,6 +452,8 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 			if room.animator.current=="walk": room.animator.request_clip("idle")
 			walking_away=Vector2.INF
 	if not visible:
+		daily.stop(self)
+		daily.walking=false
 		story.interrupt(room)
 		if state not in ["peek","garden","rest"]: _rest(16)
 		song=0
@@ -457,6 +483,12 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 	if sleeping and napped_together and s.writable and not memory.get("asleep",false):
 		napped_together=false
 	var free:=not room.camera_manual and not room._drag_ball and s.activity=="idle" and not sleeping and not lonely and s.invitation.is_empty() and s.writable and not s.busy() and CareEpisode.priority(s.pet).is_empty()
+	var spare := state in ["rest","garden","peek","invite"] and not stay_pending and not welcome and story.scene.is_empty() and story.walking==Vector2.INF and song<=0 and pause<=0 and tune.is_empty() and not room.camera_manual
+	var walking := room.moving and s.activity=="walk"
+	var join := spare and (walking or free) and not room._drag_ball and not room.carrying_ball and not room.ball_motion.running and not s.busy() and not sleeping and not lonely and not s.sleep_warning and s.writable and s.invitation.is_empty() and CareEpisode.priority(s.pet).is_empty()
+	if daily.follow(self,room,delta,join,walking): return
+	if not calm or lonely or sleeping or not (state in ["rest","garden"]) or stay_pending or welcome or song>0 or pause>0 or not tune.is_empty() or s.sleep_warning or not CareEpisode.priority(s.pet).is_empty():
+		daily.stop(self)
 	if state=="paw_pass" and free:
 		s.bobik_acting=true
 		_paw_pass(room)
@@ -498,7 +530,7 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 						if s.writable and Memory.share_nap(s.pet):
 							_moment("nap","Nasza pierwsza wspólna drzemka")
 					_pose(_sleep_pose())
-				elif lonely and not sleeping and age<4 and not waiting and s.activity=="idle":
+				elif lonely and not sleeping and age<4 and not waiting and s.activity=="idle" and CareEpisode.kind(s.pet).is_empty():
 					waiting=true
 					_respond(room,"head_tilt_stand")
 		return
@@ -531,6 +563,12 @@ func update(room: RoomView, s: GameSession, delta: float, watching: bool) -> voi
 		_rhythm(room,delta)
 		return
 	if free and not stay_pending and not welcome and state in ["rest","garden","peek","invite"] and story.advance(self,room,s,delta):
+		daily.stop(self)
+		s.bobik_acting=true
+		return
+	if state in ["rest","garden"] and not stay_pending and not welcome and not s.sleep_warning and CareEpisode.priority(s.pet).is_empty() and daily.idle(self,room,delta,free):
+		# Let the bite or turn finish before a spontaneous walk. Input,
+		# urgent needs, sleep and the next care episode remain interruptible.
 		s.bobik_acting=true
 		return
 	if outside:

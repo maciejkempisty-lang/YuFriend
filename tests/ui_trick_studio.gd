@@ -178,8 +178,8 @@ func circle(dir: int, turns: int) -> void:
 	finger(root,start,false)
 
 func until(target: String) -> void:
-	for i in 200:
-		if app.tricks.field.mode==target: break
-		await frames()
+	var timeout := create_timer(10.0)
+	while app.tricks.field.mode!=target and timeout.time_left>0:
+		await process_frame
 	check(app.tricks.field.mode==target,"expected "+target+" inside "+app.tricks.field.mode)
 	await frames()

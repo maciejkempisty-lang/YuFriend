@@ -4,6 +4,8 @@ extends Control
 signal performed
 signal hint(text: String)
 signal stroked
+const Challenge := preload("res://scripts/systems/trick_challenge.gd")
+const Props := preload("res://scripts/ui/trick_props.gd")
 const Rabbit := preload("res://scripts/ui/bobik.gd")
 const HEART := preload("res://assets/art/home/serduszko.png")
 const COOKIE := preload("res://assets/art/home/ciasteczko.png")
@@ -16,6 +18,11 @@ const ARC := TAU * 0.69
 const CLIPS := {"come":"run","sit":"sit_down","lie":"lie_down","roll":"roll","bow":"play_bow","bark":"bark_stand"}
 const MINT := Color("15886e")
 const VIOLET := Color("7041bc")
+var challenge := Challenge.new()
+var score := -1
+var flight := 0.0
+var in_target := false
+var visits := 0
 var app: GameUI
 var canvas := Node2D.new()
 var mode := ""
@@ -64,6 +71,13 @@ func show_mode(state: String) -> void:
 	mode = state
 	age = 0
 	finger = -1
+	if state in ["gesture","auto","demo","assist"]:
+		challenge.reset()
+		if key=="roll" and state!="gesture": challenge.grab(challenge.track(0))
+		flight = 0.0
+		in_target = false
+		visits = 0
+		score = -1
 	p = 1.0 if state in ["bridge","reward","after","salute"] else 0.0
 	turn = 0
 	start = -PI/2
@@ -81,6 +95,9 @@ func _process(delta: float) -> void:
 	age += delta
 	canvas.queue_redraw()
 	if mode=="home" and clock-delta<pet_at+1.6 and clock>=pet_at+1.6: hint.emit("Co dziś pokażemy?")
+	if key in Challenge.NAMES and mode in ["gesture","demo","assist","auto","landing"]:
+		_play_challenge(delta)
+		return
 	if mode in ["demo","assist","auto"]:
 		var duration := length() * (1.32 if mode == "demo" else 1.0)
 		p = clampf((age - 0.24) / duration, 0, 1)
@@ -97,6 +114,79 @@ func _process(delta: float) -> void:
 				app.session.sound_requested.emit("duo_b")
 				app.haptics.play_event("pet")
 				hint.emit("Puść, kiedy chcesz!")
+
+# Preserve the roll animation even on a quick flick. A butterfly landing
+# includes the dip, a short nose touch, and the original rising frames.
+func _play_challenge(delta: float) -> void:
+	var manual := mode=="gesture"
+	var demo := mode=="demo"
+	if key=="roll":
+		if manual or mode=="landing":
+			p = move_toward(p,challenge.progress if manual else 1.0,delta*1.6)
+			if not manual and p>=1.0: _finish()
+			return
+		var duration := 2.45 if demo else 1.45
+		p = smoothstep(0.27,duration,age)
+		challenge.drag(challenge.track(p))
+		if age<duration+0.29: return
+	elif manual:
+		if finger!=-1: return
+		flight += delta
+		var inside := challenge.score_bow(Challenge.FLOWER,flight)>0
+		if inside!=in_target:
+			in_target = inside
+			if in_target and visits<2:
+				visits += 1
+				app.session.sound_requested.emit("duo_b")
+				app.haptics.play_event("pet")
+			hint.emit("Teraz! Dotknij kwiatka" if in_target else "Zaraz wróci!")
+		return
+	else:
+		var wait := 0.0 if mode=="landing" else (challenge.flight_time() if demo else 0.95)
+		if wait>0: flight = challenge.flight_time()*minf(1,age/wait)
+		p = clampf((age-wait)/1.08,0,1)
+		if p<1: return
+	if demo:
+		show_mode("gesture")
+		hint.emit("Teraz Ty!")
+	else: _finish()
+
+func _challenge_press(pt: Vector2, id: int) -> void:
+	if key=="roll":
+		if not challenge.grab(pt):
+			hint.emit("Zacznij na dużej gwiazdce.")
+			return
+		hint.emit("Prowadź ją do strzałki!")
+	else:
+		challenge.stars = challenge.score_bow(pt,flight)
+		if challenge.stars==0:
+			hint.emit("Dotknij kwiatka." if in_target else "Poczekaj na motylka…")
+			return
+		hint.emit("Mam go!")
+	finger = id
+
+func _challenge_move(pt: Vector2, release: bool) -> void:
+	if key=="roll":
+		var previous := challenge.stars
+		challenge.drag(pt)
+		if challenge.stars>previous:
+			app.session.sound_requested.emit(["duo_p","duo_b","duo_chord_p"][challenge.stars-1])
+			app.haptics.play_event("pet")
+		var at_end := challenge.progress>=Challenge.FINISH
+		if in_target!=at_end:
+			in_target = at_end
+			hint.emit("Puść!" if in_target else "Jeszcze do strzałki!")
+		if release and not in_target:
+			show_mode("gesture")
+			hint.emit("Trochę dalej, do strzałki.")
+			return
+	if not release: return
+	finger = -1
+	score = challenge.stars
+	mode = "landing"
+	age = 0
+	if key=="bow": app.session.sound_requested.emit("duo_chord_b")
+	hint.emit("Na nosku!" if key=="bow" else "Hop!")
 
 func _finish() -> void:
 	finger = -1
@@ -122,6 +212,9 @@ func _gui_input(e: InputEvent) -> void:
 	if mode == "reward":
 		if pt.distance_to(_head()) <= 60: stroked.emit()
 		else: hint.emit("Pogłaszcz mnie po głowie.")
+		return
+	if key in Challenge.NAMES:
+		_challenge_press(pt,id)
 		return
 	if key == "spin":
 		if pt.distance_to(CENTER) < 33:
@@ -149,6 +242,9 @@ func _input(e: InputEvent) -> void:
 	if release and e.canceled:
 		show_mode("gesture")
 		hint.emit("Spróbujmy jeszcze raz.")
+		return
+	if key in Challenge.NAMES:
+		_challenge_move(pt,release)
 		return
 	if key == "spin":
 		var offset := pt - CENTER
@@ -201,13 +297,15 @@ static func oval(c: CanvasItem, at: Vector2, w: float, h: float) -> void:
 static func thumbnail(c: CanvasItem, pet: PetAnimator, command: String, pos: Vector2, scale_px: float) -> void:
 	oval(c,pos,26*scale_px,4*scale_px)
 	var clip: String = {"paw":"give_paw","spin":"spin","stay":"tail_wag_sit"}.get(command,CLIPS.get(command,"idle"))
-	var f := 5 if command == "paw" else (1 if command == "spin" else 2)
+	var f: int = {"paw":5,"spin":1,"roll":1,"bow":4}.get(command,2)
 	if command == "spin":
 		var center := pos - Vector2(0,23)*scale_px
 		c.draw_arc(center,27*scale_px,0.12,4.87,48,VIOLET,3,true)
 		var a := center + Vector2(5,-27)*scale_px
 		c.draw_colored_polygon([a+Vector2(7,1),a+Vector2(-3,-6),a+Vector2(-4,5)],VIOLET)
 	dog(c,pet,clip,f,pos,(0.267 if command=="spin" else 0.30)*scale_px)
+	if command=="roll": Props.prop(c,pos+Vector2(24,-32)*scale_px,3,23*scale_px)
+	if command=="bow": Props.prop(c,pos+Vector2(24,-19)*scale_px,0,22*scale_px)
 	if command == "paw": star(c,pos+Vector2(32,-23)*scale_px,6,Color("f38e22"))
 	if command == "stay": rabbit(c,pos+Vector2(32,0)*scale_px,0,0.96*scale_px)
 
@@ -241,7 +339,11 @@ func _ring() -> void:
 	canvas.draw_circle(at,17,Color("fffbee"))
 	canvas.draw_texture_rect(COOKIE,Rect2(at-Vector2(16,16),Vector2(32,32)),false)
 
+func _roll_x(t: float) -> float:
+	return lerpf(116,242,1-t if challenge.from_right else t)
+
 func _head() -> Vector2:
+	if key=="roll": return Vector2(_roll_x(1)+37,161)
 	return Vector2(234 if key=="spin" else 199,165 if scene!="night" else 205)
 
 func _path() -> float:
@@ -255,11 +357,12 @@ func _paint() -> void:
 	if not is_visible_in_tree() or mode.is_empty(): return
 	canvas.draw_texture_rect_region(RoomArtwork.ROOM_NIGHT if night else RoomArtwork.ROOM_DAY, Rect2(0,0,400,324),Rect2(490,141,890,721))
 	canvas.draw_texture_rect(RoomArtwork.RUG,Rect2(1,201,398,96),false,Color("ddd6ed") if night else Color.WHITE)
-	var active := mode in ["demo","assist","auto","gesture"]
+	var active := mode in ["demo","assist","auto","gesture","landing"]
 	var guide := mode in ["demo","assist","gesture"]
 	var final := mode in ["bridge","reward","salute","after"]
 	var party := final and mode!="bridge" and not scene.is_empty()
 	var x := 200.0 if key=="spin" else 162.0
+	if key=="roll": x = _roll_x(p)
 	var clip := "tail_wag_stand"
 	var frame := int(clock*7)
 	var lift := 0.0
@@ -274,6 +377,15 @@ func _paint() -> void:
 		elif key=="stay":
 			clip="idle_lie" if scene=="night" else "tail_wag_sit"
 			frame=int(clock*4)
+		elif key=="roll":
+			clip="roll"
+			frame=3 if p>0.86 else (2 if p>0.60 else (1 if p>0.27 else 0))
+			if challenge.from_right and frame in [0,2]: frame = 2-frame
+			if frame==1: lift = 7*sin(PI*(p-0.27)/0.33)
+		elif key=="bow":
+			clip="play_bow"
+			frame=0
+			if p>0: frame=roundi(4*smoothstep(0,0.26,p)+3*smoothstep(0.66,1,p))
 		elif CLIPS.has(key):
 			clip=CLIPS[key]
 			frame=mini(int(p*app.room.animator.skin.frames.get_frame_count(clip)),app.room.animator.skin.frames.get_frame_count(clip)-1)
@@ -300,6 +412,7 @@ func _paint() -> void:
 		frame=roundi(3.5+sin(clock*1.55)*3.5)
 	oval(canvas,Vector2(x,251),65,10)
 	dog(canvas,app.room.animator,clip,frame,Vector2(x,249-lift),0.75)
+	if active and key=="bow": Props.bloom(canvas,challenge,flight,clock,guide,p)
 	if guide and key=="stay": _hand()
 	if guide and key=="spin": _ring()
 	var bx := 69.0 if crossed else 312.0
@@ -307,7 +420,13 @@ func _paint() -> void:
 	var hop := 0.0
 	var face_right := crossed
 	var asleep := (scene=="night" and party) or (mode=="rest" and app.session.is_sleeping())
-	if key=="stay" and active:
+	if key=="roll":
+		bx=351
+		by=227
+		if active: hop = 19*absf(sin(p*PI*2))
+	if key in Challenge.NAMES and final and age<0.81:
+		hop=absf(sin(age*PI/0.405))*(28 if score==3 else 14)
+	elif key=="stay" and active:
 		var u := _path()
 		bx=322-249*u
 		by=278-16*cos(u*TAU)
@@ -319,12 +438,17 @@ func _paint() -> void:
 	var bunny := (16 if p<0.55 else 17) if hop>3 else (25 if fmod(clock,4.2)<0.21 else 0)
 	if asleep: bunny=31 if fmod(clock,3.2)<0.3 else 30
 	rabbit(canvas,Vector2(bx,by-hop),bunny,2.22,face_right)
-	if mode=="demo":
+	if guide and key=="roll": Props.trail(canvas,challenge,challenge.progress,clock,mode=="gesture" and finger!=-1)
+	if mode=="demo" and (key!="bow" or flight>=challenge.flight_time()-0.15 and p<0.2):
 		var pt := CENTER+Vector2.from_angle(start+TAU*p)*ORBIT if key=="spin" else (STOP if key=="stay" else PALM)
+		if key=="roll": pt=challenge.track(p)
+		if key=="bow": pt=Challenge.FLOWER
 		canvas.draw_circle(pt,10,Color("40285688"))
 		canvas.draw_circle(pt,7,Color.WHITE)
 	if clean_photo: return
 	canvas.draw_style_box(rounded,Rect2(Vector2.ZERO,BASE).grow(24))
+	if mode in ["reward","salute","bridge"] and key in Challenge.NAMES:
+		Props.finale(canvas,key,clock,age,Vector2(x,183),score==3)
 	if mode in ["reward","salute","bridge"] and not asleep:
 		for i in 7:
 			var a := i*TAU/7

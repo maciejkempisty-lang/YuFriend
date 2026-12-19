@@ -55,11 +55,48 @@ static func refusal(pet: PetState) -> String:
 			return "Lek już dostałam. Poleżę jeszcze chwilę."
 	return ""
 
+# Refuse an optional bowl only until the first sign of relief. A real need
+# always wins, even if the player just started sitting with the dog.
+static func appetite_issue(pet: PetState) -> String:
+	if kind(pet) != SAD or pet.care_episode.stage > 0 or float(pet.needs.fullness) <= 25: return ""
+	if pet.care_episode.helping: return "Poleżmy razem. Zjem za chwilę."
+	return "Nie mam apetytu. Pocieszysz mnie?"
+
+static func can_soothe(s: GameSession) -> bool:
+	if not s.active or not s.writable or s.suspended or not s.emotional_foreground or s.in_yard or s.busy() or not s.can_pet(): return false
+	if not urgent(s.pet).is_empty(): return false
+	match kind(s.pet):
+		SAD: return not s.pet.care_episode.helping
+		"": return s.wellbeing.settling_left <= 0 and (s.wellbeing.misses_company() or s.feeling_state() == 1)
+	return false
+
+# Run only at the end of the three gestures, after checking the live state.
+# Company eases loneliness, but never substitutes for food, hygiene or medicine.
+func noses(s: GameSession) -> bool:
+	if not can_soothe(s): return false
+	var before := s.pet.to_dict()
+	if kind(s.pet) == SAD: settled(s.pet.care_episode)
+	s.wellbeing.shared_time("bobik_comfort", 8)
+	s.wellbeing.comfort(true)
+	SharedActivities.rest_after(s.pet, Time.get_unix_time_from_system())
+	if not s.commit_action(before, "Nie udało się zapisać tej chwili. Spróbuj ponownie."): return false
+	s._cancel_invitation()
+	s._cancel_motion()
+	s.player_activity()
+	s.activity = "idle"
+	s.activity_left = 0
+	s.pose = "stand"
+	s.clip_requested.emit("tail_wag_stand")
+	s.sound_requested.emit("pet_happy")
+	s.say("Dobrze mi z wami. Już mi lepiej!")
+	s.changed.emit()
+	return true
+
 static func request(pet: PetState) -> Array:
 	var e := pet.care_episode
 	if kind(pet) == SAD:
 		if e.helping:
-			return ["Masz moją łapkę. Już mi lepiej. Zostań jeszcze chwilkę." if e.stage == 1 else "Poleżmy razem przez chwilę.", "", ""]
+			return ["Masz moją łapkę. Już mi lepiej. Wraca mi apetyt." if e.stage == 1 else "Poleżmy razem przez chwilę.", "", ""]
 		var message := "Tęskniłam za Tobą. Posiedzisz ze mną chwilę?" if e.get("from_absence", false) else "Jakoś mi smutno. Posiedzisz ze mną?"
 		if e.get("prolonged", false): message = "Długo byłam sama. Smutno mi. Posiedzisz ze mną?"
 		return [message, "sit", "Posiedź ze mną"]

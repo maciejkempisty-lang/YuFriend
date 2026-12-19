@@ -10,6 +10,8 @@ const BOWLS = preload("res://assets/art/environments/japandi/bowls.png")
 const TOYS = preload("res://assets/art/environments/japandi/toys.png")
 const GUITAR = preload("res://assets/art/environments/japandi/guitar.png")
 const RUG = preload("res://assets/art/environments/japandi/rug.png")
+const HAY := preload("res://assets/sprites/bobik/hay.png")
+const HAY_RECT := Rect2(300,222,108,72)
 const PIXEL := RoomLayout.PIXEL_SIZE
 const ROPE_HANDLE := Vector2(27, 33)
 var night := false
@@ -92,6 +94,7 @@ func _draw_room() -> void:
 	# The collectible rug takes this same spot when selected in the Album.
 	if not decor.has("rug"):
 		draw_texture_rect(RUG, Rect2(510, 267, 462, 105), false, Color("c2b9d1") if night else Color.WHITE)
+	draw_texture_rect(HAY,HAY_RECT,false,Color("c2b9d1") if night else Color.WHITE)
 	draw_texture_rect(GUITAR, GUITAR_RECT, false, Color("a393b6") if night else Color.WHITE)
 	if not night:
 		# Broken light from the two shoji panels reaches the floor and the rug.

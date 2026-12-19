@@ -14,6 +14,10 @@ Zrzuty z Godota na Macu pokazują [odświeżony interfejs po wersji 86](docs/int
 
 ## Stan na 19 grudnia 2026
 
+**YuFriend 0.1.0 (109) · zapis v19.** [Jak pocieszyć Glorię i gdzie znaleźć sianko Bobika](docs/wdrozenie-109.md). Kiedy Glorii jest smutno, dotknij **Pociesz**. Przytul ją, posiedź obok lub zaproś Bobika na noski. Królik czasem pobiegnie za Glorią, zakręci się na dywanie i sam zajrzy do koszyka z siankiem.
+
+**YuFriend 0.1.0 (108) · zapis v19.** W **Treningu** wybierz [Turlaj się lub Ukłon](docs/wdrozenie-108.md). Prowadź gwiazdkę po dywanie albo pomóż motylkowi usiąść na nosie Glorii. Po opanowaniu komendy spróbuj trzech ruchów w Bisie dnia.
+
 **YuFriend 0.1.0 (107) · zapis v19.** [Gloria, pokaż!](docs/wdrozenie-107.md) łączy trzy lekcje gestów, dziewięć domowych sztuczek i sześć scenek z Bobikiem. Poproś o łapkę, pogłaszcz Glorię po głowie albo wybierz własne powitanie.
 
 **YuFriend 0.1.0 (104) · zapis v19.** W domu wybierz **Pobaw się → Bobik → [Razem na kocyk!](docs/wdrozenie-104.md)**. Jednym ruchem prowadzisz oboje. Pokonaj 30 plansz, znajdź najkrótszą drogę i spróbuj zagadki dnia.

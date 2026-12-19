@@ -84,6 +84,8 @@ var panels: Dictionary = {}
 var name_label: Button
 var portrait: Button
 var wellbeing_dialog: AcceptDialog
+var wellbeing_help: Button
+var comfort_panel := preload("res://scripts/ui/comfort_panel.gd").new()
 var wellbeing_button: WellbeingButton
 var cuddle_dialog: AcceptDialog
 var cuddle_view: CuddleView
@@ -800,7 +802,7 @@ func _refresh_companion(delta: float = 0.0) -> void:
 	var data := companion_voice.describe(session, delta if companion_card.visible and companion_card.modulate.a > 0 else 0.0)
 	if data.kind in ["thought","memory"] and session.can_answer_idea():
 		data = {"kind":"thought","text":"Schowałam piłkę przy koszu. Zgadniesz gdzie?","action":"idea","label":"Zobacz","enabled":true}
-	if data.kind == "care" and bubble_left > 0 and session.last_message == CareEpisode.refusal(session.pet):
+	if data.kind == "care" and bubble_left > 0 and not session.last_message.is_empty() and session.last_message in [CareEpisode.refusal(session.pet), CareEpisode.appetite_issue(session.pet)]:
 		data.text = session.last_message
 	if data != companion_data:
 		companion_data = data
@@ -1389,6 +1391,7 @@ func _build_dialogs() -> void:
 	play_dialog.visibility_changed.connect(update_shade)
 	cuddle_dialog.visibility_changed.connect(update_shade)
 	wellbeing_dialog.visibility_changed.connect(update_shade)
+	comfort_panel.visibility_changed.connect(update_shade)
 
 func _build_play_dialogs() -> void:
 	add_child(play_menu)
@@ -1454,6 +1457,7 @@ func _dialog_open() -> bool:
 func _update_attention() -> void:
 	if is_instance_valid(modal_shade): modal_shade.visible = _dialog_open() and not club.visible and not bobik_panel.visible and not leaf_panel.visible and not home_panel.visible and not tricks.visible
 	session.studio_open = tricks.visible and tricks.is_inside_tree()
+	session.comfort_open = comfort_panel.visible
 	session.set_training_view(selected_tab == "training")
 	session.emotional_foreground = app_foreground
 	session.attention_available = app_foreground and selected_tab == "care" and not _dialog_open() and not room.overview and not yard_menu.visible
@@ -1742,7 +1746,7 @@ func _fit_room() -> void:
 	# Keep the camera stable when a message moves between the card and the panel.
 	var panel_height := (yard_height if session.in_yard else 192.0) if selected_tab == "care" else 274.0
 	if selected_tab == "care" and reunion_link.visible: panel_height += 14
-	if selected_tab == "training" and not training_steps[0].get_parent().visible: panel_height -= 30
+	if selected_tab == "training" and not tricks.landing.visible and not training_steps[0].get_parent().visible: panel_height -= 30
 	var panel_top := nav_y - panel_height - 8 - warning_space
 	if selected_tab == "journal":
 		panel_x = safe_rect.position.x + 12
@@ -1787,7 +1791,7 @@ func _fit_room() -> void:
 	tricks.layout()
 	_position_feedback()
 	_position_companion()
-	for dialog in [profile_dialog, text_dialog, reunion_dialog, play_menu, play_dialog, cuddle_dialog, wellbeing_dialog, grooming_dialog]:
+	for dialog in [profile_dialog, text_dialog, reunion_dialog, play_menu, play_dialog, cuddle_dialog, wellbeing_dialog, comfort_panel, grooming_dialog]:
 		if dialog != null and dialog.visible: _position_dialog(dialog, dialog.size)
 	if first_meeting != null and first_meeting.visible: _position_dialog(first_meeting, Vector2i(340, 290))
 	if settings_dialog != null and settings_dialog.visible: _fit_settings()
@@ -1897,6 +1901,7 @@ func _celebrate_mastery() -> void:
 func _choose_trick(key: String) -> void:
 	if session.training.phase != "idle": return
 	tricks.show_legacy(true)
+	_fit_room()
 	selected_trick = key
 	guidance_toggle.set_pressed_no_signal(training_preferences.sit if key == "sit" else training_preferences.other)
 	training_feedback_left = 0
@@ -1908,6 +1913,7 @@ func _care_action(key: String) -> void:
 		if room.in_yard: room.set_yard(false)
 	if key == "train": _select_tab("training")
 	elif key == "play": _show_play_menu()
+	elif key == "pet" and CareEpisode.can_soothe(session): comfort_panel.open()
 	elif key == "pet" and not session.is_sleeping(): session.start_cuddle()
 	else: session.act(key)
 
@@ -2235,6 +2241,9 @@ func _refresh() -> void:
 		button.cooldown_ratio = clampf(button.cooldown_left / float(GameSession.CARE_COOLDOWNS.get(key, 1)), 0, 1)
 		button.accessibility_name = "%s. %s %d procent.%s" % [ACTION_LABELS[key], NEED_LABELS[need], roundi(button.need_value), " Kolejny przyrost za %d sekund." % ceili(button.cooldown_left) if button.cooldown_left > 0 else ""]
 		button.queue_redraw()
+	if CareEpisode.can_soothe(session):
+		care_buttons.pet.caption = "Pociesz"
+		care_buttons.pet.accessibility_name = "Pociesz. Wybierz, jak spędzimy chwilę razem."
 	if session.is_sleeping():
 		care_buttons.rest.caption = "Obudź"
 		care_buttons.rest.accessibility_name = "Obudź. Energia %d procent." % roundi(pet.needs.energy)
@@ -2505,6 +2514,7 @@ func _notification(what: int) -> void:
 		haptics.backgrounded = true
 		if is_instance_valid(bath_dialog): bath_dialog.hide()
 		if is_instance_valid(gesture_dialog): gesture_dialog.hide()
+		comfort_panel.hide()
 		home_panel.close()
 		leaf_panel.close()
 		bobik_panel.close()
@@ -2520,6 +2530,7 @@ func _notification(what: int) -> void:
 		effects.set_backgrounded(false)
 		haptics.backgrounded = false
 	elif what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		comfort_panel.hide()
 		haptics.backgrounded = true
 		yard_menu.close()
 		if session.training.marker_mode and session.training.phase != "idle":
@@ -3148,6 +3159,16 @@ func _build_cuddle_dialog() -> void:
 	wellbeing_dialog.ok_button_text = "Zamknij"
 	wellbeing_dialog.min_size = Vector2i(280, 150)
 	add_child(wellbeing_dialog)
+	wellbeing_help = wellbeing_dialog.add_button("Pociesz", true, "help")
+	for btn in [wellbeing_help, wellbeing_dialog.get_ok_button()]:
+		btn.custom_minimum_size.y = 48
+		btn.add_theme_stylebox_override("normal", _style(ACCENT if btn == wellbeing_help else SOFT, 12, 12))
+	wellbeing_help.add_theme_stylebox_override("hover", _style(PRESSED, 12, 12))
+	for key in ["font_color", "font_hover_color", "font_focus_color"]:
+		wellbeing_help.add_theme_color_override(key, CREAM)
+	wellbeing_dialog.custom_action.connect(_wellbeing_action)
+	add_child(comfort_panel)
+	comfort_panel.setup(self)
 	cuddle_dialog = AcceptDialog.new()
 	cuddle_dialog.title = "Chwila bliskości"
 	cuddle_dialog.ok_button_text = "Zakończ"
@@ -3176,6 +3197,20 @@ func _show_cuddle() -> void:
 	cuddle_dialog.popup()
 	_position_dialog(cuddle_dialog, Vector2i(350, 430))
 
+func _wellbeing_choice() -> String:
+	if session.is_sleeping() or session.busy() or session.suspended or not session.writable or session.in_yard: return ""
+	if CareEpisode.can_soothe(session): return "Pociesz"
+	if CareEpisode.priority(session.pet) != "care": return ""
+	return CareEpisode.request(session.pet)[2]
+
+func _wellbeing_action(action: StringName) -> void:
+	if action != &"help" or not wellbeing_dialog.visible: return
+	var choice := _wellbeing_choice()
+	wellbeing_dialog.hide()
+	if choice.is_empty() or wellbeing_help.text != choice: return
+	if choice == "Pociesz": comfort_panel.open()
+	else: session.episode.care(session, CareEpisode.next_action(session))
+
 func _show_wellbeing() -> void:
 	var need := session.wellbeing.lowest_part()
 	var explanation := "Miło mi z Tobą. Możemy się przytulić albo pobawić."
@@ -3193,6 +3228,11 @@ func _show_wellbeing() -> void:
 	if not condition.is_empty():
 		explanation = CompanionVoice.condition_detail(session.pet)
 		if session.is_sleeping(): explanation = "Teraz śpię. Po pobudce będę potrzebowała pomocy.\n\n" + explanation
+	var choice := _wellbeing_choice()
+	wellbeing_help.visible = not choice.is_empty()
+	wellbeing_help.text = choice
+	if choice == "Pociesz" and not CareEpisode.appetite_issue(session.pet).is_empty():
+		explanation += "\n\nGdy trochę się uspokoję, wróci mi apetyt."
 	wellbeing_dialog.title = "Samopoczucie · " + wellbeing_button.text
 	wellbeing_dialog.dialog_text = explanation
 	wellbeing_dialog.popup()

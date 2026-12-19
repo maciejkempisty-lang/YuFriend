@@ -215,7 +215,13 @@ func _body_language() -> void:
 	if motion != _paw_motion and sprite.material is ShaderMaterial:
 		_paw_motion = motion
 		sprite.material.set_shader_parameter("paw_motion", motion)
-	if resting_cue == "weak" and current == "sit_idle":
+	if resting_cue == "sad" and current == "sit_idle":
+		# A slow sigh, followed by a small dip towards the paws.
+		var t := fposmod(pose_seconds, 5.2)
+		var dip := smoothstep(0.7, 1.65, t) - smoothstep(2.8, 4.1, t)
+		sprite.rotation = (-1 if facing_left else 1) * (0.025 + 0.058 * dip)
+		sprite.position = sprite.position.rotated(sprite.rotation)
+	elif resting_cue == "weak" and current == "sit_idle":
 		# Fold down at the hips while keeping both feet planted.
 		var slump := 0.09 + 0.025 * sin(pose_seconds * 2.4)
 		sprite.scale.y *= 1.0 - slump

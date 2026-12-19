@@ -129,6 +129,7 @@ var play := SkillPlaySystem.new()
 var local_clock: Callable = PersonalitySystem.local_now
 var _trick_wait := 10.0
 var studio_open := false
+var comfort_open := false
 var training_view_active := false
 var _reward_from_training := false
 var night_sleep := false
@@ -430,7 +431,7 @@ func reunion_greeting(away: float) -> Dictionary:
 
 # Samodzielna decyzja psa: odpoczynek, zachowanie wynikające z nawyku albo spacer.
 func _spontaneous(roll: float = -1.0) -> void:
-	if portal_active or bobik_play or studio_open: return
+	if portal_active or bobik_play or studio_open or comfort_open: return
 	if not writable or suspended or training_view_active or is_sleeping(): return
 	if not CareEpisode.kind(pet).is_empty():
 		episode.present(self)
@@ -585,6 +586,18 @@ func arrive_at(token: int) -> void:
 	var by_player := _pending_by_player
 	_pending_action = ""
 	_pending_by_player = false
+	var refusal := ""
+	if action == "feed": refusal = CareEpisode.appetite_issue(pet)
+	if action in ["play", "toys", "bored"]: refusal = CareEpisode.play_issue(pet)
+	if not refusal.is_empty():
+		_cancel_invitation()
+		activity = "idle"
+		activity_left = 0
+		_travel_left = 0
+		episode.present(self)
+		say(refusal)
+		changed.emit()
+		return
 	if not by_player and invitation.get("kind") in ["ball", "tug"] and action in ["bored", "toys"]:
 		activity = "initiative"
 		invitation.carrying = true
@@ -747,6 +760,10 @@ func act(action: String, by_player: bool = true) -> bool:
 	if is_sleeping():
 		say("Najpierw delikatnie obudź pieska.")
 		return false
+	if action == "feed" and not CareEpisode.appetite_issue(pet).is_empty():
+		say(CareEpisode.appetite_issue(pet))
+		if by_player and not pet.care_episode.helping: sound_requested.emit("whine")
+		return false
 	var satisfied := _satisfied_message(action)
 	if not satisfied.is_empty():
 		say(satisfied)
@@ -814,6 +831,7 @@ func destination_reached() -> void:
 			_sequence_id = ""
 			activity = "idle"
 			_brain_left = 6.0
+			if CareEpisode.kind(pet) == CareEpisode.SAD: episode.reaction_left = 1.35
 		show_favorite_stroke()
 		return
 	if str(invitation.get("kind", "")).begins_with("yard_"):

@@ -2,6 +2,16 @@
 
 [Mapa dokumentacji](README.md)
 
+## Pocieszanie i codzienne zajęcia Bobika · wersja 109
+
+[Chwila bliskości](wdrozenie-109.md) daje wybór między przytuleniem, posiedzeniem razem i noskami z Bobikiem. Podczas smutku Gloria odzyskuje apetyt po pierwszych siedmiu sekundach siedzenia, a ochotę na zabawę po drugim etapie. Przy sytości do 25% przyjmuje posiłek od razu. Podanie leku, wody i kocyka można rozpocząć także z opisu samopoczucia.
+
+Bobik sam wybiera obroty, serię podskoków i wizyty przy sianku. Przy zwykłym spacerze może dołączyć do Glorii po krótkim namyśle. Te animacje nie zmieniają potrzeb ani wyników.
+
+## Pięć gestów w treningu · wersja 108
+
+[Wersja 108](wdrozenie-108.md) uzupełnia trzy ćwiczenia o **Turlaj się** i **Ukłon**. Pierwsze mierzy przejście śladu palca przez gwiazdki, drugie odległość motyla od środka kwiatka przy dotknięciu. Każdy z trzech wariantów ma własny rekord do trzech gwiazdek. Po osiągnięciu 100% opcjonalny **Bis dnia** łączy trzy warianty jednej komendy i przywraca formę raz, po ostatnim ruchu. Scenka **Gwiazda salonu** pozwala przećwiczyć obrót, turlanie i ukłon po kolei.
+
 ## Trening i sztuczki w domu · wersja 107
 
 W [pakietach 105–107](wdrozenie-107.md) trzy lekcje na dywanie rozliczają naukę w chwili udanego gestu. W Domu gracz może poprosić o dowolną z dziewięciu opanowanych komend, przypiąć trzy skróty i złożyć ruchy w scenki z Bobikiem. Formę przywraca ukończony ruch lub cała scenka. Oglądanie powitania jest bezpłatne i bez nagród. Opisane dalej losowanie i okno nagrody dotyczą starszych ćwiczeń.

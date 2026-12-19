@@ -3,14 +3,16 @@ extends Control
 const Studio := preload("res://scripts/systems/trick_studio.gd")
 const Field := preload("res://scripts/ui/trick_field.gd")
 const Routine := preload("res://scripts/systems/duet_routine.gd")
-const COLOURS := {"paw":"ffe5b9","spin":"e6d9fc","stay":"d3f0e5"}
+const COLOURS := {"paw":"ffe5b9","spin":"e6d9fc","stay":"d3f0e5","roll":"ffedab","bow":"ffdcd9"}
 const INSTRUCTIONS := {
 	"paw":"Przytrzymaj palec na dłoni, aż spocznie na niej łapka.",
 	"spin":"Zatocz palcem koło wokół pieska. W lewo albo w prawo.",
-	"stay":"Przytrzymaj dłoń. Gdy Bobik przejdzie na drugą stronę, puść palec."
+	"stay":"Przytrzymaj dłoń. Gdy Bobik przejdzie na drugą stronę, puść palec.",
+	"roll":"Przeciągnij dużą gwiazdkę do strzałki. Zbierz po drodze trzy małe gwiazdki.",
+	"bow":"Dotknij kwiatka, gdy wleci w niego motyl. Im bliżej środka, tym więcej gwiazdek."
 }
-const CUES := {"paw":"Podaj mi dłoń!","spin":"Zakręcimy się?","stay":"Przepuścimy Bobika?"}
-const ENDINGS := {"paw":"Łapka w dłoni!", "spin":"Ale obrót!", "stay":"Brawo, Bobiku!"}
+const CUES := {"paw":"Podaj mi dłoń!","spin":"Zakręcimy się?","stay":"Przepuścimy Bobika?","roll":"Złap dużą gwiazdkę!","bow":"Czekaj na motylka…"}
+const ENDINGS := {"paw":"Łapka w dłoni!", "spin":"Ale obrót!", "stay":"Brawo, Bobiku!", "roll":"Piękny fikołek!", "bow":"Motylek na nosku!"}
 const TYPES := {"pet":"Głaski", "treat":"Ciastko", "praise":"Brawo!", "play":"Zabawa"}
 const REPLIES := {"pet":"Jeszcze za uszkiem…", "treat":"Mniam!", "praise":"Ale radość!", "play":"Jeszcze raz?"}
 var app: GameUI
@@ -40,6 +42,7 @@ var pending_visit := true
 var visit_wait := 0.0
 var paused_at := -1
 var variants := 0
+var star_round := 0
 var lesson := false
 var photo_saved := false
 var revision := 0
@@ -56,10 +59,10 @@ func _button(text: String, action: Callable, strong := false) -> Button:
 	b.clip_text = true
 	return b
 
-func _card(key: String, action: Callable) -> Button:
+func _card(key: String, action: Callable, compact := false, wide := false) -> Button:
 	var b := _button("",action)
 	b.texture_filter = TEXTURE_FILTER_NEAREST
-	b.custom_minimum_size.y = 111
+	b.custom_minimum_size.y = 54 if wide else (92 if compact else 111)
 	var bg := Color(COLOURS.get(key,"ffe3cf"))
 	for state in ["normal","hover","pressed"]:
 		var shape := app._style(bg.darkened(0.10) if state=="pressed" else bg,18,0)
@@ -70,17 +73,36 @@ func _card(key: String, action: Callable) -> Button:
 		var label := app._label(TrainingSystem.LABELS[key] if i==0 else "",14-i*2,app.INK,true)
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.set_anchors_preset(Control.PRESET_TOP_WIDE)
-		label.offset_top = 65+i*20
+		label.offset_top = (6 if wide else (47 if compact else 65))+i*20
+		if wide: label.offset_left = 46
 		b.add_child(label)
 	b.draw.connect(func():
-		var scale_px := minf(1.0,b.size.x/94)
-		Field.thumbnail(b,app.room.animator,key,Vector2(b.size.x/2-(12 if key=="stay" else 0),60),scale_px))
+		var scale_px := minf(0.73 if compact else 1.0,b.size.x/94)
+		var feet := Vector2(b.size.x/2-(12 if key=="stay" else 0),44 if compact else 60)
+		if wide: scale_px = minf(0.78,b.size.x/205)
+		Field.thumbnail(b,app.room.animator,key,Vector2(28,42) if wide else feet,scale_px))
 	return b
+
+func _cards(parent: VBoxContainer, training: bool, embedded := false) -> void:
+	var groups := [Studio.DEFAULTS, Studio.Challenges.NAMES.keys()] if training else [Studio.favorites(app.session)]
+	for group in groups:
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation",6)
+		parent.add_child(row)
+		for key in group:
+			var action := _from_training.bind(key) if embedded else choose.bind(key,training)
+			var b := _card(key,action,embedded,group.size()==2)
+			row.add_child(b)
+			if embedded: tiles[key] = b
+			else:
+				buttons[key] = b
+				_status(b,key,training)
 
 func _status(b: Button, key: String, training: bool) -> void:
 	var pet := app.session.pet
 	var value := float(pet.skills[key].mastery)
 	var text := ("Powtórz" if training else "Pokaż") if value>=100 else ("%d%% · Ćwicz" % int(value))
+	if training and value>=100 and key in Studio.Challenges.NAMES: text = "Graj o gwiazdki"
 	if TrainingSystem.unlock_reason(pet,key)!="": text = "Jak zacząć?"
 	var label := b.get_child(1) as Label
 	label.text = text
@@ -96,16 +118,10 @@ func training_sheet(ui: GameUI, original: VBoxContainer) -> VBoxContainer:
 	wrap.add_child(landing)
 	wrap.add_child(legacy)
 	legacy.hide()
-	landing.add_theme_constant_override("separation",8)
+	landing.add_theme_constant_override("separation",5)
 	proposal = _button("",_suggest,true)
 	landing.add_child(proposal)
-	var cards := HBoxContainer.new()
-	cards.add_theme_constant_override("separation",6)
-	landing.add_child(cards)
-	for key in Studio.PILOTS:
-		var b := _card(key,_from_training.bind(key))
-		cards.add_child(b)
-		tiles[key] = b
+	_cards(landing,true,true)
 	var row := HBoxContainer.new()
 	landing.add_child(row)
 	row.add_child(_button("Wszystkie",open.bind("all_training")))
@@ -256,7 +272,7 @@ func _process(delta: float) -> void:
 	if field.mode=="bridge" and field.age>=0.62: _step()
 	if field.mode=="reward" and (s.is_sleeping() or not CareEpisode.kind(s.pet).is_empty()): _blocked(Studio.reason(s))
 	if field.mode=="salute" and auto_greeting and field.age>=1.8: close()
-	if field.mode in ["gesture","assist","demo","auto"] and (s.is_sleeping() or CareEpisode.priority(s.pet)!=""):
+	if field.mode in ["gesture","assist","demo","auto","landing"] and (s.is_sleeping() or CareEpisode.priority(s.pet)!=""):
 		_blocked(Studio.reason(s))
 
 # Speech and care always have priority. On a short screen the same action
@@ -426,7 +442,7 @@ func menu(which: String) -> void:
 	if page.begins_with("all_"):
 		title.text = "Wszystkie sztuczki"
 		_text("Wybierz ruch do ćwiczenia." if training else "Dotknij serca, żeby przypiąć sztuczkę w Domu.")
-		for key in Studio.PILOTS + ["sit","come","lie","bow","roll","bark"]:
+		for key in Studio.PILOTS + ["sit","come","lie","bark"]:
 			var why_locked := TrainingSystem.unlock_reason(pet,key)
 			var value := int(pet.skills[key].mastery)
 			var action := ("Powtórz" if training else "Pokaż") if value>=100 else "Ćwicz · %d%%" % value
@@ -452,12 +468,7 @@ func menu(which: String) -> void:
 	heading.size_flags_horizontal = SIZE_EXPAND_FILL
 	bar.add_child(heading)
 	_add("all","Wszystkie",menu.bind("all_"+page),false,bar)
-	var cards := _row()
-	for key in (Studio.PILOTS if training else favorites):
-		var b := _card(key,choose.bind(key,training))
-		_status(b,key,training)
-		cards.add_child(b)
-		buttons[key] = b
+	_cards(contents,training)
 	var pick := Studio.suggestion(pet,app.session._local_now())
 	if training or pick=="":
 		var key := Studio.next_lesson(pet)
@@ -558,6 +569,14 @@ func _scene(id: String, preview := false) -> void:
 		return
 	_begin()
 
+func _encore() -> void:
+	if field.finger!=-1 or field.mode not in ["gesture","reward","after"]: return
+	if not run.begin_encore(app.session,field.key):
+		_blocked(Studio.reason(app.session))
+		return
+	lesson = true
+	_begin()
+
 func _begin() -> void:
 	photo_saved = false
 	field.scene = run.scene
@@ -567,13 +586,24 @@ func _begin() -> void:
 	if run.scene=="star": app.session.sound_requested.emit("duo_chord_p")
 	_step()
 
-func _step() -> void:
+func _step(chosen := -1) -> void:
 	_clear()
 	var pet := app.session.pet
 	var key: String = run.moves[run.step]
 	var label: String = TrainingSystem.LABELS[key]
 	var value := float(pet.skills[key].mastery)
 	field.key = key
+	var card := {}
+	field.challenge.mirrored = false
+	if run.encore_day>=0:
+		field.challenge.route = run.encore_route()
+		# Each roll starts at the end of the previous one.
+		field.challenge.mirrored = (field.challenge.route==1)!=(run.step==1)
+	elif run.practicing:
+		card = Studio.challenge(app.session,key)
+		field.challenge.route = card.next if chosen<0 else chosen
+	elif key in Studio.Challenges.NAMES:
+		field.challenge.route = star_round%3 if run.scene=="star" else 0
 	field.trail = clampf((97.0-value)/50.0,0.0,1.0)
 	field.crossing = 0 if value<50 else (1 if value<80 else variants%3)
 	title.text = label
@@ -588,7 +618,12 @@ func _step() -> void:
 		return
 	field.show_mode("gesture")
 	cue.text = CUES[key]
-	if run.scene!="": _text("%d z %d   ·   %s" % [run.step+1,run.moves.size(),label],true)
+	if run.encore_day>=0:
+		var variant_name: String = Studio.Challenges.NAMES[key][field.challenge.route]
+		_text("Bis dnia   ·   %d z 3   ·   %s" % [run.step+1,variant_name],true)
+		var best := Studio.daily_best(app.session,key,run.encore_day)
+		_text("Gwiazdki   %d/9      Rekord dzisiaj   %d/9" % [run.total,best])
+	elif run.scene!="": _text("%d z %d   ·   %s" % [run.step+1,run.moves.size(),label],true)
 	elif run.learning:
 		_text("Nauka   ·   %d%%" % int(value),true)
 		var bar := ProgressBar.new()
@@ -598,22 +633,59 @@ func _step() -> void:
 		bar.add_theme_stylebox_override("fill",app._style(Color("178672"),6,0))
 		bar.add_theme_stylebox_override("background",app._style(Color("e9decd"),6,0))
 		contents.add_child(bar)
+	elif run.practicing:
+		var options := _row()
+		var label_choice := app._label("Wybierz trasę" if key=="roll" else "Wybierz lot",18,app.INK,true)
+		label_choice.size_flags_horizontal = SIZE_EXPAND_FILL
+		options.add_child(label_choice)
+		var button := _add("encore","Bis dnia ×3",_encore,true,options)
+		button.accessibility_name = "Bis dnia, trzy ruchy z rzędu"
 	else: _text("Powtórka" if lesson else "Zróbmy to razem!",true)
+	if run.practicing: _routes(key,card.best)
 	_text(INSTRUCTIONS[key])
 	var row := _row()
 	_add("demo","Zobacz jak",_demonstrate.bind(false),false,row)
-	_add("assist","Z pomocą",_demonstrate.bind(true),true,row)
-	_add("back","Wróć do wyboru",menu.bind(page))
+	if run.encore_day>=0:
+		_add("practice","Wróć do ćwiczeń",choose.bind(key,true),false,row)
+	else:
+		_add("assist","Z pomocą",_demonstrate.bind(true),true,row)
+		if not run.practicing: _add("back","Wróć do wyboru",menu.bind(page))
+
+func _routes(key: String, best: Array) -> void:
+	var row := _row()
+	for i in 3:
+		var selected := field.challenge.route==i
+		var b := _add("route%d"%i,"",_switch_route.bind(i),false,row)
+		b.custom_minimum_size.y = 58
+		var label: String = Studio.Challenges.NAMES[key][i]
+		b.accessibility_name = "%s, rekord %d z 3%s" % [label,best[i],", wybrano" if selected else ""]
+		b.texture_filter = TEXTURE_FILTER_NEAREST
+		var style := app._style(Color(COLOURS[key]) if selected else Color("eeebf7"),14,0)
+		if selected:
+			style.set_border_width_all(2)
+			style.border_color = Field.VIOLET
+		for state in ["normal","hover"]: b.add_theme_stylebox_override(state,style)
+		var name_label := app._label(label,14,app.INK,true)
+		name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		name_label.set_anchors_preset(Control.PRESET_TOP_WIDE)
+		name_label.offset_top = 6
+		b.add_child(name_label)
+		b.draw.connect(func(): Field.Props.rating(b,Vector2(b.size.x/2,39),best[i],21))
+
+func _switch_route(idx: int) -> void:
+	if field.mode!="gesture" or field.finger!=-1 or not run.practicing or idx==field.challenge.route: return
+	_step(idx)
 
 func _demonstrate(assist: bool) -> void:
 	if field.mode not in ["gesture","demo"] or field.finger != -1: return
+	if assist and run.encore_day>=0: return
 	field.show_mode("assist" if assist else "demo")
 	cue.text = "Razem!" if assist else "Śledź biały punkt"
 
 func _performed() -> void:
 	if not visible or field.mode!="bridge": return
 	var s := app.session
-	if not run.accept(s,run.step,field.key):
+	if not run.accept(s,run.step,field.key,field.challenge.route,field.score):
 		if auto_greeting: close()
 		else: _blocked(run.error if run.error!="" else "Spróbujmy jeszcze raz.")
 		return
@@ -622,11 +694,13 @@ func _performed() -> void:
 		if not run.watching: variants += 1
 	if not run.finished:
 		cue.text = "Wolna!" if field.key=="stay" else "Pięknie!"
+		if run.encore_day>=0: cue.text = "Już %d z 9!" % run.total
 		s.sound_requested.emit("duo_b" if run.step==1 else "duo_p")
 		return
 	if run.watching: _salute()
 	else:
-		s.sound_requested.emit("duo_final" if run.scene=="star" else "success")
+		if run.scene=="star": star_round += 1
+		s.sound_requested.emit("duo_final" if run.scene=="star" or run.stars==3 or run.total==9 else "success")
 		field.show_mode("reward")
 		_rewards()
 
@@ -640,16 +714,40 @@ func _salute() -> void:
 		_add("back","Wróć do scenek",menu.bind("scenes"),true)
 
 func _result() -> String:
+	if run.encore_day>=0: return "Bis dnia   ·   %d/9" % run.total
 	if run.scene!="": return "Dobranoc!" if run.scene=="night" else "Brawa dla duetu!"
 	if run.mastered: return "Umiem „%s”!" % TrainingSystem.LABELS[field.key]
 	if run.learning: return "Udało się!   ·   %d%%" % int(app.session.pet.skills[field.key].mastery)
 	if field.double_spin: return "Podwójny obrót!"
 	return ENDINGS.get(field.key,"Brawo!")
 
+func _score_line() -> void:
+	if run.encore_day>=0:
+		if not run.saved: _text("Nie udało się zapisać wyniku bisu.")
+		elif run.total==9: _text("Wszystkie gwiazdki! Bobik skacze z radości.")
+		elif run.record: _text("Nowy rekord dnia!")
+		else: _text("Twój rekord dzisiaj   ·   %d/9" % Studio.daily_best(app.session,field.key,run.encore_day))
+		return
+	if run.stars<0: return
+	var bar := _row()
+	var symbols := Control.new()
+	symbols.texture_filter = TEXTURE_FILTER_NEAREST
+	symbols.custom_minimum_size = Vector2(90,31)
+	symbols.draw.connect(func(): Field.Props.rating(symbols,Vector2(45,15),run.stars,29))
+	bar.add_child(symbols)
+	var message := "Nowy rekord!" if run.record else "Ale frajda!"
+	if run.stars==0: message = "Spróbuj po śladzie."
+	if run.stars==3: message = "Wszystkie gwiazdki!"
+	if not run.saved: message = "Nie zapisano wyniku."
+	var text := app._label(message,14,app.INK,true)
+	text.accessibility_name = "%d z 3. "%run.stars+message
+	bar.add_child(text)
+
 func _rewards() -> void:
 	_clear()
 	cue.text = "Wolna!" if field.key=="stay" and run.scene=="" else "Udało się!"
 	_text(_result(),true)
+	_score_line()
 	_text("Dotknij głowy pieska lub wybierz nagrodę. Masz czas.")
 	var row := _row()
 	for kind in TYPES:
@@ -664,6 +762,10 @@ func _rewards() -> void:
 			b.add_theme_stylebox_override("normal",app._style(Color("ffe3ae"),14,2))
 			b.accessibility_name += ", ulubiona nagroda"
 	if run.scene!="": _finish_buttons()
+	elif field.key in Studio.Challenges.NAMES:
+		var actions := _row()
+		_add("again",_again_label(),_again,true,actions)
+		_add("back","Wybór sztuczek",menu.bind(page),false,actions)
 	else: _add("back","Wróć do wyboru",menu.bind(page))
 
 func _finish_buttons() -> void:
@@ -686,6 +788,7 @@ func _after() -> void:
 	_clear()
 	cue.text = REPLIES[run.reward]
 	_text(_result(),true)
+	_score_line()
 	if run.scene!="": _finish_buttons()
 	else:
 		var matched := ""
@@ -695,12 +798,21 @@ func _after() -> void:
 		elif run.learning: _text("Postęp zapisany. Dokończymy, kiedy zechcesz.")
 		else: _text("Miło spędzić chwilę razem.")
 	var row := _row()
-	_add("again","Jeszcze raz",_again,false,row)
+	_add("again",_again_label(),_again,false,row)
 	_add("back","Scenki" if page=="scenes" else "Sztuczki",menu.bind(page),true,row)
 	if run.reward=="play": _add("play_menu","Wybierz zabawę",_play)
 
+func _again_label() -> String:
+	if run.encore_day>=0: return "Powtórz bis"
+	if run.scene=="" and field.key in Studio.Challenges.NAMES:
+		if not lesson: return "Ćwicz palcem"
+		if run.saved: return "Dalej · "+Studio.Challenges.NAMES[field.key][(field.challenge.route+1)%3]
+	return "Jeszcze raz"
+
 func _again() -> void:
-	if run.scene!="": _scene(run.scene)
+	if run.encore_day>=0: _encore()
+	elif run.scene!="": _scene(run.scene)
+	elif field.key in Studio.Challenges.NAMES: choose(field.key,true)
 	else: choose(field.key,lesson)
 
 func _play() -> void:

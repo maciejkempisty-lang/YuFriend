@@ -478,6 +478,9 @@ func _interact(point: Vector2) -> void:
 	if action == "bobik":
 		bobik.tap()
 		return
+	if action=="hay":
+		bobik.daily.visit()
+		return
 	if action == "guitar":
 		_play_guitar()
 		return
@@ -530,6 +533,7 @@ func action_at(point: Vector2) -> String:
 	if _hits_pet(where): return "rest" if animator.pose == "sleep" else "pet"
 	# The painted door extends behind the guitar. Leave its handle accessible.
 	if guitar_rect().has_point(point): return "guitar"
+	if bobik.daily.can_visit and RoomArtwork.HAY_RECT.has_point(where): return "hay"
 	if bobik.can_interact and bobik.touch_rect(self).has_point(point): return "bobik"
 	for id in RoomLayout.STATIONS:
 		if id != "ball" and station_touch_rect(id).has_point(point): return RoomLayout.STATIONS[id].action

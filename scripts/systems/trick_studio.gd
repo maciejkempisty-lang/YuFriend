@@ -1,7 +1,9 @@
 extends RefCounted
 
 # Teaching, asking and watching use the same animations but settle differently.
-const PILOTS := ["paw", "spin", "stay"]
+const Challenges := preload("res://scripts/systems/trick_challenge.gd")
+const DEFAULTS := ["paw", "spin", "stay"]
+const PILOTS := DEFAULTS + ["roll", "bow"]
 const SCENES := {
 	"hello": ["Na powitanie", ["spin", "paw"]],
 	"bobik": ["Przodem, Bobiku!", ["stay", "spin"]],
@@ -22,6 +24,12 @@ var watching := false
 var finished := false
 var reward := ""
 var mastered := false
+var practicing := false
+var encore_day := -1
+var total := 0
+var stars := -1
+var record := false
+var saved := false
 var gain := 0.0
 var error := ""
 
@@ -67,13 +75,34 @@ func belongs(s: GameSession) -> bool:
 
 static func favorites(s: GameSession) -> Array:
 	var config := ConfigFile.new()
-	if config.load(s.storage.path + ".games.cfg") != OK or config.get_value("tricks","owner","") != s.pet.pet_id: return PILOTS.duplicate()
+	if config.load(s.storage.path + ".games.cfg") != OK or config.get_value("tricks","owner","") != s.pet.pet_id: return DEFAULTS.duplicate()
 	var saved: Variant = config.get_value("tricks","favorites",[])
 	if saved is Array and saved.size()==3:
 		for key in saved:
-			if key not in PetState.TRICK_KEYS or saved.count(key)!=1: return PILOTS.duplicate()
+			if key not in PetState.TRICK_KEYS or saved.count(key)!=1: return DEFAULTS.duplicate()
 		return saved.duplicate()
-	return PILOTS.duplicate()
+	return DEFAULTS.duplicate()
+
+# Best performance belongs to one pet and one profile. A new playthrough
+# never changes the skill schema, home pins, welcome routine or other games.
+static func challenge(s: GameSession, key: String) -> Dictionary:
+	var empty := {"next":0,"best":[0,0,0]}
+	if not Challenges.NAMES.has(key): return empty
+	var config := ConfigFile.new()
+	if config.load(s.storage.path + ".games.cfg") != OK or config.get_value("tricks","owner","") != s.pet.pet_id: return empty
+	var result: Variant = config.get_value("tricks",key,{})
+	if not result is Dictionary or not result.get("next") is int or result.next not in [0,1,2]: return empty
+	if not result.get("best") is Array or result.best.size()!=3: return empty
+	for value in result.best:
+		if not value is int or value < 0 or value > 3: return empty
+	return result
+
+static func daily_best(s: GameSession, key: String, day: int) -> int:
+	var config := ConfigFile.new()
+	if config.load(s.storage.path + ".games.cfg") != OK or config.get_value("tricks","owner","") != s.pet.pet_id: return 0
+	var result: Variant = config.get_value("tricks","encore_"+key,{})
+	if not result is Dictionary or result.get("day")!=day or not result.get("best") is int: return 0
+	return clampi(result.best,0,9)
 
 static func _preference(s: GameSession, setting: String, value: Variant) -> bool:
 	if not s.active or not s.writable or s.suspended: return false
@@ -114,6 +143,12 @@ func begin(s: GameSession, key: String, lesson := false, id := "", preview := fa
 	step = 0
 	learning = id == "" and not known(s.pet,key)
 	watching = preview
+	encore_day = -1
+	total = 0
+	practicing = lesson and id=="" and Challenges.NAMES.has(key)
+	stars = -1
+	record = false
+	saved = false
 	finished = false
 	mastered = false
 	gain = 0.0
@@ -122,11 +157,27 @@ func begin(s: GameSession, key: String, lesson := false, id := "", preview := fa
 	if not preview: s.player_activity()
 	return true
 
-func accept(s: GameSession, index: int, key: String) -> bool:
+# A daily encore is one performance of a mastered trick. Each day has
+# a stable order, with no partial form credit, streak or missed-day debt.
+func begin_encore(s: GameSession, key: String) -> bool:
+	if not Challenges.NAMES.has(key) or not known(s.pet,key) or not begin(s,key,true): return false
+	encore_day = PersonalitySystem.day_of(s._local_now())
+	practicing = false
+	moves = [key,key,key]
+	return true
+
+func encore_route() -> int:
+	var order := [[0,1,2],[1,2,0],[2,0,1],[0,2,1],[1,0,2],[2,1,0]]
+	return order[posmod(encore_day+(2 if moves[0]=="bow" else 0),6)][step]
+
+func accept(s: GameSession, index: int, key: String, route := -1, score := -1) -> bool:
 	if finished or index != step or step >= moves.size() or moves[step] != key or not belongs(s): return false
 	error = reason(s)
 	if not error.is_empty(): return false
 	if not learning and not known(s.pet, key): return false
+	if encore_day>=0:
+		if score<0 or score>3 or route!=encore_route(): return false
+		if step+1<moves.size(): total += score
 	if step + 1 < moves.size() or watching:
 		step += 1
 		finished = step == moves.size()
@@ -149,7 +200,7 @@ func accept(s: GameSession, index: int, key: String) -> bool:
 		DailyAdventure.record(s.pet, "trick", local)
 		s.wellbeing.shared_time("training")
 	else:
-		for command in moves: PracticeSystem.refresh_form(s.pet, command, local)
+		for command in ([key] if encore_day>=0 else moves): PracticeSystem.refresh_form(s.pet, command, local)
 	if not s.commit_action(before, "Zapis nie powiódł się. Spróbuj ponownie."):
 		error = "Nie udało się zapisać ruchu. Powtórz ten krok."
 		mastered = false
@@ -157,6 +208,18 @@ func accept(s: GameSession, index: int, key: String) -> bool:
 		return false
 	step += 1
 	finished = true
+	if encore_day>=0:
+		total += score
+		var best := daily_best(s,key,encore_day)
+		record = total>best
+		saved = not record or _preference(s,"encore_"+key,{"day":encore_day,"best":total})
+	elif practicing and route in [0,1,2] and score>=0 and score<=3:
+		stars = score
+		var card := challenge(s,key)
+		record = score>card.best[route]
+		if record: card.best[route] = score
+		card.next = (route+1)%3
+		saved = _preference(s,key,card)
 	s.changed.emit()
 	return true
 
